@@ -24,7 +24,7 @@ export function readTile(data: ArrayBuffer): Tile {
   for (let c = 0; c < 3; c++) {
     const mine = head.strands.filter((s) => s[4] === c);
     const V = mine.reduce((a, s) => a + s[0] * (s[1] + 1), 0), I = mine.reduce((a, s) => a + (s[0] - 1) * s[1] * 6, 0); // prettier-ignore
-    const centre = new Float32Array(V * 3), out = new Int8Array(V * 4), normal = new Int8Array(V * 4), size = new Float32Array(V), uv = new Float32Array(V * 2), light = new Uint8Array(V * 4), index = new Uint32Array(I); // prettier-ignore
+    const centre = new Float32Array(V * 3), out = new Int8Array(V * 4), normal = new Int8Array(V * 4), size = new Float32Array(V), uv = new Float32Array(V * 2), light = new Uint8Array(V * 4), index = new Uint32Array(I), stand = new Float32Array(V * 2); // prettier-ignore
     let v = 0, i = 0; // prettier-ignore
     for (const [len, m, kind, closed] of mine) {
       const P: THREE.Vector3[] = [];
@@ -39,7 +39,7 @@ export function readTile(data: ArrayBuffer): Tile {
         frames.push({ a: a.clone(), b: b.clone(), t: t.clone(), r: (rad[node + k] / 65535) * head.rmax });
       }
       const mean = frames.reduce((s, f) => s + f.r, 0) / len, turns = Math.max(1, Math.round((2 * Math.PI * mean) / BARK[kind])); // prettier-ignore
-      const side = (P.reduce((s, q) => s + q.x, 0) < 0 ? -1 : 1) * 127; // the way this strand gives when something has to pass
+      const mx = P.reduce((s, q) => s + q.x, 0) / len, my = P.reduce((s, q) => s + q.y, 0) / len; // where this strand stands: all of it gives the same way when something has to pass
       let along = 0;
       const first = v;
       for (let k = 0; k < len; k++) {
@@ -53,7 +53,7 @@ export function readTile(data: ArrayBuffer): Tile {
           const rn = f.r * (0.5 + fac[ring + k * m + ((jj + 1) % m)] / 255), rp = f.r * (0.5 + fac[ring + k * m + ((jj + m - 1) % m)] / 255); // prettier-ignore
           const slope = (rn - rp) / (2 * Math.max(r, 1e-5) * ((2 * Math.PI) / m)); // ribs lean the normal round the root
           const nx = dx - slope * (-sn * f.a.x + cs * f.b.x), ny = dy - slope * (-sn * f.a.y + cs * f.b.y), nz = dz - slope * (-sn * f.a.z + cs * f.b.z), l = Math.hypot(nx, ny, nz); // prettier-ignore
-          centre.set([P[k].x, P[k].z, -P[k].y], v * 3); out.set([dx * 127, dz * 127, -dy * 127, side], v * 4); normal.set([(nx / l) * 127, (nz / l) * 127, (-ny / l) * 127, 0], v * 4); // prettier-ignore
+          centre.set([P[k].x, P[k].z, -P[k].y], v * 3); out.set([dx * 127, dz * 127, -dy * 127, 0], v * 4); stand.set([mx, -my], v * 2); normal.set([(nx / l) * 127, (nz / l) * 127, (-ny / l) * 127, 0], v * 4); // prettier-ignore
           size[v] = !closed && (k === 0 || k === len - 1) ? r * 0.04 : !closed && kind === 1 && (k === 1 || k === len - 2) ? r * 0.7 : r; uv.set([(j / m) * turns, along / BARK[kind] + seed * 0.37], v * 2); light.set([key[w], sky[w], kind * 85, seed], v * 4); // prettier-ignore
           if (k < len - 1 && j < m) { const p = first + k * (m + 1) + j, q = p + m + 1; index.set([p, q, p + 1, p + 1, q, q + 1], i); i += 6; } // prettier-ignore
           v++;
@@ -69,6 +69,7 @@ export function readTile(data: ArrayBuffer): Tile {
     g.setAttribute("aSize", new THREE.BufferAttribute(size, 1));
     g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
     g.setAttribute("aLight", new THREE.BufferAttribute(light, 4, true));
+    g.setAttribute("aStand", new THREE.BufferAttribute(stand, 2));
     g.setIndex(new THREE.BufferAttribute(index, 1));
     g.userData.light = [head.keyMax, head.skyMax];
     curtains.push([g, thin(g, mine)]);

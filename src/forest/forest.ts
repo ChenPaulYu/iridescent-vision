@@ -9,7 +9,7 @@ import { readTile, type Tile } from "./tubes";
 export const METRE = 26;
 
 const vertex = /* glsl */ `
-attribute vec4 aOut; attribute float aSize; attribute vec4 aLight;
+attribute vec4 aOut; attribute vec2 aStand; attribute float aSize; attribute vec4 aLight;
 uniform float uTime, uPixel, uTension, uFrame; uniform vec3 uHer, uHand; uniform vec2 uHandPull;
 centroid varying vec3 vN, vP; centroid varying vec2 vUv; centroid varying vec4 vL; centroid varying float vThin, vDepth;
 #include <common>
@@ -23,10 +23,10 @@ void main() {
   c.z += loose * .22 * sin(uTime * .47 + c.y * .04 + ph * 2.);
   // she parts the roots, and what bends under her pull goes taut
   vec3 q = (c - uHer) / vec3(15., 31., 17.); float r = length(q);
-  if (r < 1.6) { float k = 1. - smoothstep(.55, 1.6, r); vec2 d = normalize(q.xz * vec2(1., .8) + vec2(aOut.w * .22, 0.)); c.xz += d * k * 9. * (1. + .25 * uTension); }
+  if (r < 1.6) { float k = 1. - smoothstep(.55, 1.6, r); vec2 st = (im * vec4(aStand.x, 0., aStand.y, 1.)).xz, d = normalize(q.xz * vec2(1., .8) + vec2(st.x < uHer.x ? -.22 : .22, 0.)); c.xz += d * k * 9. * (1. + .25 * uTension); }
   // nothing may stand between the lens and her: roots that cross the line of sight are bent aside
   vec3 eye = cameraPosition, ax = uHer - eye; float len = length(ax), al = dot(c - eye, ax) / (len * len); float d = max(al, 0.) * len, wide = d * uFrame, door = 1. - smoothstep(.70, .965, al), gap = wide * (.80 + .14 * sin(aLight.w * 40.)) * door;
-  float mid = eye.x + ax.x * clamp(al, 0., 1.), rx = c.x - mid; c.x = mid + aOut.w * sqrt(rx * rx + gap * gap); // the curtain opens like a door as she comes to it
+  vec2 dir = normalize(ax.xz + vec2(1e-4, 0.)), perp = vec2(-dir.y, dir.x), stand = (im * vec4(aStand.x, 0., aStand.y, 1.)).xz; float rx = dot(c.xz - eye.xz, perp), sd = dot(stand - eye.xz, perp) < 0. ? -1. : 1.; c.xz += perp * (sd * sqrt(rx * rx + gap * gap) - rx); // the curtain opens like a door, whichever side the lens comes from
   vec3 h = c - uHand; float hk = exp(-dot(h, h) / 620.) * uTension; c.xy += uHandPull * hk * (.35 + .65 * loose);
   vec4 mv = viewMatrix * vec4(c, 1.);
   float px = -mv.z * uPixel, r0 = aSize * ${METRE.toFixed(1)}, rr = max(r0, px * .75);
@@ -109,7 +109,7 @@ export class Forest {
 
   /** `ahead` and `climbed` are metres travelled along the passage and up the roots. */
   place(ahead: number, climbed: number, camera: THREE.PerspectiveCamera, far = 13.5): void {
-    const { depth, height } = this.tile, D = depth / 3, eye = camera.position.z / METRE; // prettier-ignore
+    const { depth, height } = this.tile, D = depth / 3, eye = camera.position.z / METRE, away = camera.position.length() / METRE; // prettier-ignore
     const half = Math.tan((camera.fov * Math.PI) / 360);
     this.meshes.forEach((pair, c) => {
       const n = [0, 0];
@@ -118,7 +118,7 @@ export class Forest {
         const z0 = i * depth - (((ahead % depth) + depth) % depth), near = z0 + c * D, end = near + D; // prettier-ignore
         if (end < -eye - 0.3 || near > far) continue;
         const level = !this.plain && near < 3.1 && end > -0.7 ? 0 : 1; // all of it only round her
-        const reach = (Math.max(end + eye, 0.5) * half + 1.4) * 1.05;
+        const reach = (Math.max(end + away, 0.5) * half * 1.15 + Math.abs(camera.position.y / METRE) * 1.4 + 1.5) * 1.05;
         for (let j = -4; j <= 4 && n[level] < 24; j++) {
           const h0 = j * height - (((climbed % height) + height) % height) - 2.25; // 2.25 m up the tile is the middle of the opening
           if (h0 > reach || h0 + height < -reach) continue;
