@@ -1,28 +1,28 @@
 {
-  "name": "Iridescent-Vision",
-  "version": "1.0.0",
-  "description": "",
+  "name": "iridescent-vision",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "An interactive music video: a goddess remade by every age that believed in her.",
   "homepage": "https://chenpaulyu.github.io/iridescent-vision/",
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
-    "start": "vite --host 0.0.0.0",
-    "build": "vite build",
-    "preview": "vite preview",
+    "dev": "vite --host 127.0.0.1 --port 5174",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4174",
     "deploy": "gh-pages -d dist"
   },
-  "author": "",
-  "license": "ISC",
-  "devDependencies": {
-    "gh-pages": "^6.2.0",
-    "vite": "^6.0.5"
-  },
   "dependencies": {
-    "body-scroll-lock": "^2.7.0",
-    "cannon": "^0.6.2",
-    "dat.gui": "^0.7.9",
-    "oimo": "^1.0.9",
-    "three": "^0.110.0",
-    "tone": "^13.8.25",
-    "webfont": "^9.0.0"
+    "@audiorective/core": "3.0.0-beta.2",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "gh-pages": "^6.2.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.0.0",
+    "vitest": "^4.0.18"
   }
 }

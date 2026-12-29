@@ -1,0 +1,53 @@
+/**
+ * The score: when everything happens, in seconds of the song. Frozen on 2026-12-29 from the first release (legacy/app.js);
+ * tests/score.test.ts holds a second copy, so a cue cannot drift unnoticed. Pictures are functions of these times.
+ */
+export const CUE = {
+  /** The seed is touched: song, forest and the soft mask begin. */
+  begin: 0,
+  /** Two seconds of gathering light before the first change. */
+  gather: 27.5,
+  /** Flash. The soft body hardens into a magnet, the metal wakes. */
+  magnet: 29.5,
+  /** "Can you see the light": the eye closes and snaps open. */
+  light: 45,
+  /** She is pulled upward. */
+  surge: 64,
+  /** The picture snaps to black in the middle of the climb. */
+  black: 65.3,
+  /** She is glass. */
+  glass: 67.5,
+  /** The light in the hand returns. */
+  handLight: 69.8,
+  shake: 98.4,
+  /** The mask comes away and turns to ash. */
+  flake: 113.5,
+  shakeAgain: 120,
+  rise: 124,
+  turn: 127,
+  /** The stone chamber. */
+  chamber: 129,
+} as const;
+
+/** The magnet lets go of the metal and draws it back, without a click. */
+export const SCATTER = [29.5, 37.5, 45.5, 53.5, 61.5] as const;
+
+/** Beats of darkness behind the head while it shakes. */
+export const BLINK = [98.4, 100.25, 102.1, 103.95, 120, 120.8, 121.6, 122.4, 124] as const;
+export const BLINK_LENGTH = 0.1;
+
+export const SONG_LENGTH = 128.52;
+
+export const clamp = (x: number, a = 0, b = 1): number => Math.min(b, Math.max(a, x));
+export const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+export const smooth = (x: number): number => { const t = clamp(x); return t * t * (3 - 2 * t); }; // prettier-ignore
+/** 0 before `at`, 1 after `at + length`, eased. */
+export const ramp = (t: number, at: number, length: number): number => smooth((t - at) / length);
+/** Rises at once at `at` and falls away: 1 to 0 over `length`. */
+export const decay = (t: number, at: number, length: number): number => (t < at ? 0 : (1 - clamp((t - at) / length)) ** 2);
+/** Keyframes `[time, value]` with eased steps between them. */
+export function keys(t: number, k: readonly (readonly [number, number])[]): number {
+  if (t <= k[0][0]) return k[0][1];
+  for (let i = 1; i < k.length; i++) if (t < k[i][0]) return mix(k[i - 1][1], k[i][1], smooth((t - k[i - 1][0]) / (k[i][0] - k[i - 1][0])));
+  return k[k.length - 1][1];
+}

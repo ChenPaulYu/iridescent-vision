@@ -1,0 +1,98 @@
+/** What the visitor's hand does. The gestures are those of the first release: pull her, throw the metal, turn the sky, light the glass, catch the words. */
+import * as THREE from "three";
+import { engine, once } from "./audio/engine";
+import { PORTRAIT_LINK } from "./chamber/chamber";
+import { clamp, CUE } from "./score";
+import type { Show } from "./show";
+
+export function listen(show: Show, canvas: HTMLCanvasElement): (dt: number) => void {
+  const at = new THREE.Vector2(0, 0), ray = new THREE.Raycaster(), plane = new THREE.Plane(), out = new THREE.Vector3(), inv = new THREE.Matrix4(); // prettier-ignore
+  const down = new Map<number, { x: number; y: number }>();
+  let pressed = false, pulling = false, moved = 0, wasMoved = false, over = false, song = 0, pinch = 0, lastTap = 0; // prettier-ignore
+  const aim = (e: PointerEvent): void => { at.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(at, show.camera); }; // prettier-ignore
+  const soft = (): boolean => show.time < CUE.magnet, iron = (): boolean => show.time >= CUE.magnet && show.time < CUE.glass, inside = (): boolean => show.time >= CUE.chamber; // prettier-ignore
+  const { pull, letGo, fly, hum, hits, roll } = engine;
+
+  const drag = (): void => {
+    // she follows the hand on a plane ten units in front of her
+    const n = show.camera.position.clone().sub(show.mask.position).normalize();
+    plane.setFromNormalAndCoplanarPoint(n, show.mask.position.clone().addScaledVector(n, 10));
+    if (!pulling) {
+      const hit = ray.intersectObject(show.mask, false)[0];
+      if (!hit) return;
+      pulling = true;
+      show.springs.grab(hit.point.clone().applyMatrix4(inv.copy(show.mask.matrixWorld).invert()));
+      once(pull);
+      canvas.style.cursor = "grabbing";
+    }
+    if (ray.ray.intersectPlane(plane, out)) show.springs.drag(out.clone().applyMatrix4(inv.copy(show.mask.matrixWorld).invert()));
+  };
+  const drop = (): void => {
+    if (pulling) { show.springs.release(); pull.stopAll(); once(letGo); } // prettier-ignore
+    pulling = pressed = false;
+    canvas.style.cursor = "";
+  };
+  const scatter = (all: boolean): void => { show.swarm.scatter(all); fly.trigger(); }; // prettier-ignore
+
+  canvas.addEventListener("pointerdown", (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    down.set(e.pointerId, { x: e.clientX, y: e.clientY }); aim(e); show.handSeen = Math.max(show.handSeen, 0.5); moved = 0; // prettier-ignore
+    if (down.size === 2) { const [a, b] = [...down.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); drop(); return; } // prettier-ignore
+    if (e.button !== 0) return;
+    pressed = true;
+    if (soft()) drag();
+    else if (iron()) { const now = e.timeStamp; scatter(now - lastTap < 320); lastTap = now; } // prettier-ignore
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    const p = down.get(e.pointerId), dx = p ? e.clientX - p.x : 0, dy = p ? e.clientY - p.y : 0; // prettier-ignore
+    if (p) { p.x = e.clientX; p.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy); } // prettier-ignore
+    if (down.size === 2) { const [a, b] = [...down.values()], d = Math.hypot(a.x - b.x, a.y - b.y); zoom((d - pinch) * 0.006); pinch = d; return; } // prettier-ignore
+    aim(e); wasMoved = true; // prettier-ignore
+    if (pressed && inside()) { show.look.angle -= dx * 0.0042; show.look.tilt = clamp(show.look.tilt + dy * 0.0035, -1.25, 1.25); } // prettier-ignore
+  });
+  const up = (e: PointerEvent): void => {
+    down.delete(e.pointerId);
+    if (pressed && inside() && moved < 6) {
+      const word = ray.intersectObjects(show.chamber.free, false)[0];
+      if (word) show.chamber.pin(word.object, show.time);
+      else if (ray.intersectObject(show.chamber.portrait, false)[0]) window.open(PORTRAIT_LINK, "_blank", "noopener");
+    }
+    drop();
+  };
+  canvas.addEventListener("pointerup", up);
+  canvas.addEventListener("pointercancel", up);
+  canvas.addEventListener("pointerleave", () => { wasMoved = false; if (!pressed) over = false; }); // prettier-ignore
+  const zoom = (d: number): void => { if (inside()) show.look.far = clamp(show.look.far * (1 - d * 0.6), 24, 150); else show.lean = clamp(show.lean + d * 0.35); }; // prettier-ignore
+  canvas.addEventListener("wheel", (e) => { e.preventDefault(); zoom(-Math.sign(e.deltaY) * Math.min(0.3, Math.abs(e.deltaY) * 0.0022)); }, { passive: false }); // prettier-ignore
+  window.addEventListener("keydown", (e) => { if (e.key === "ArrowLeft") show.turn = -1; if (e.key === "ArrowRight") show.turn = 1; }); // prettier-ignore
+
+  let hitAt = 0;
+  show.swarm.onHit = (k) => { const s = hits[Math.floor(Math.random() * hits.length)]; hitAt++; s.trigger({ velocity: 0.35 + 0.65 * k }); }; // prettier-ignore
+  show.swarm.onRoll = () => once(roll);
+
+  /** Once a frame. */
+  return (dt) => {
+    ray.setFromCamera(at, show.camera);
+    if (pressed && soft()) drag();
+    else if (pulling) drop();
+    // the light hangs between the visitor and her
+    plane.setFromNormalAndCoplanarPoint(show.camera.getWorldDirection(new THREE.Vector3()).negate(), show.camera.position.clone().setLength(30));
+    if (ray.ray.intersectPlane(plane, out)) show.hand.lerp(out, 1 - Math.exp(-dt * 9));
+    show.handSeen += ((wasMoved || pressed ? 1 : 0.25) - show.handSeen) * (1 - Math.exp(-dt * 2.5));
+    // glass that is lit sings: three notes in turn, for as long as the light moves on it
+    const singing = show.time >= CUE.handLight && show.time < CUE.shake;
+    if (singing && wasMoved) over = ray.intersectObject(show.mask, false).length > 0;
+    if (singing && wasMoved && over) once(hum[song]);
+    else if (hum[song].cells.activeVoices.value > 0 && (!singing || !wasMoved || !over)) { hum[song].stopAll(); song = (song + 1) % hum.length; } // prettier-ignore
+    wasMoved = false;
+    if (inside()) {
+      const face = !pressed && ray.intersectObject(show.chamber.portrait, false).length > 0;
+      canvas.style.cursor = face || ray.intersectObjects(show.chamber.free, false).length ? "pointer" : pressed ? "grabbing" : "grab";
+      const v = show.look, way = show.turn; // prettier-ignore
+      // the portrait winds the room up; whirled fast enough, the words come home
+      v.speed = face ? Math.min(46, v.speed + dt * 14) : v.speed + (0.8 - v.speed) * (1 - Math.exp(-dt * 2.2));
+      if (!pressed) v.angle -= v.speed * way * dt * 0.105;
+      if (v.speed > 30) show.chamber.gather(show.time);
+    }
+  };
+}
