@@ -57,7 +57,7 @@ export class Instrument {
   readonly metal: THREE.ShaderMaterial;
   readonly plasma: THREE.ShaderMaterial;
   private readonly rings: { mesh: THREE.Mesh; speed: number; lean: number; phase: number }[] = [];
-  private readonly halo: THREE.Points;
+  readonly halo: THREE.Points;
   constructor() {
     this.metal = new THREE.ShaderMaterial({
       side: THREE.DoubleSide, transparent: true, uniforms: { ...worldUniforms, uShow: { value: 0 }, uTime: { value: 0 }, uNone: { value: 0 } },
@@ -98,7 +98,6 @@ export class Instrument {
       const turn = r.phase + spin * r.speed * 9, lean = r.lean + 0.13 * Math.sin(spin * 0.8 + r.phase) + shake * 0.12; // prettier-ignore
       r.mesh.quaternion.copy(face).multiply(q.setFromAxisAngle(Z, turn)).multiply(new THREE.Quaternion().setFromAxisAngle(X, lean)).multiply(new THREE.Quaternion().setFromAxisAngle(Z, spin * r.speed * 4 - turn)); // prettier-ignore
     }
-    this.halo.position.y = -7;
     this.halo.rotation.set(0.30 + 0.07 * Math.sin(spin * 0.5) + shake * 0.05, 0, 0.10 + 0.05 * Math.cos(spin * 0.37));
   }
 }

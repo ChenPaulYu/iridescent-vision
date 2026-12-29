@@ -13,7 +13,7 @@ const POEMS = [
 ]; // prettier-ignore
 export const PORTRAIT_LINK = "https://www.facebook.com/events/1852794901530594/";
 /** Where the first line waits, straight in front of whoever comes in. */
-const FIRST = new THREE.Vector3(-9, 9, -4), alone0 = (c: { line: number }, i: number): number => (c.line === 0 && i % 2 === 0 ? 1 : 0); // prettier-ignore
+const FIRST = new THREE.Vector3(-20, 6, 6), alone0 = (c: { line: number }, i: number): number => (c.line === 0 && i % 2 === 0 ? 1 : 0); // prettier-ignore
 const HOLD = 12, WHOLE = 10, SIZE = new THREE.Vector3(400, 280, 400), FACE = '600 %px "Gelasio", Georgia, serif'; // prettier-ignore
 
 interface Charm { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; line: number; w: number[]; a: number[]; p: number[]; clock: number; caught: boolean; pin: number; hush: number; seat: THREE.Vector3 } // prettier-ignore
@@ -132,11 +132,12 @@ export class Chamber {
       const l = this.lines[c.line];
       c.pin = Math.min(1, Math.max(0, c.pin + (c.caught ? 0.03 : -0.055) * k)); c.hush = Math.min(1, Math.max(0, c.hush + (l.caught && !c.caught ? 0.05 : -0.05) * k)); c.clock += dt * hurry; // prettier-ignore
       const g = ease(c.pin), f = (d: number, m: number): number => (Math.sin(c.clock * c.w[d] + c.p[d]) + 0.45 * Math.sin(c.clock * c.w[d] * m + c.p[d] * 1.7)) * c.a[d] * 0.72; // prettier-ignore
-      c.mesh.position.set(f(0, 2.33), 28 + f(1, 2.1), f(2, 2.61)).lerp(FIRST, alone0(c, i) * (1 - Math.min(1, Math.max(0, (now - 138) / 7)))).lerp(c.seat, g);
+      c.mesh.position.set(f(0, 2.33), 28 + f(1, 2.1), f(2, 2.61)).lerp(FIRST, alone0(c, i) * (1 - Math.min(1, Math.max(0, (now - 143) / 8)))).lerp(c.seat, g);
       c.mesh.lookAt(camera.position);
+      c.mesh.scale.setScalar(1 + 0.5 * alone0(c, i) * (1 - Math.min(1, Math.max(0, (now - 143) / 8))));
       c.mesh.rotateZ(Math.sin(now * 0.45 + i * 1.7) * 0.1 * (1 - g));
       const breath = 0.62 + 0.3 * Math.sin(now * 0.5 + i * 1.7), left = HOLD - (now - l.since); // prettier-ignore
-      const alone = c.line === 0 && i % 2 === 0, come = Math.min(1, Math.max(0, (now - (alone ? 130.4 : 135 + i * 0.7)) / 2.5)); // one line is there first, the others gather quietly round it // prettier-ignore
+      const alone = c.line === 0 && i % 2 === 0, come = Math.min(1, Math.max(0, (now - (alone ? 130.2 : 139.5 + i * 0.7)) / 2.5)); // one line is there first, the others gather quietly round it // prettier-ignore
       let o = (breath + (1.25 - breath) * g) * (alone ? 1.15 : mix(0.42, 0.8, Math.min(1, Math.max(0, (now - 150) / 10)))) * come * (1 - c.hush) * (1 - show);
       if (c.caught && !done && left < 3) o *= 0.55 + 0.45 * Math.sin(now * 9);
       c.mesh.material.uniforms.uShow.value = o; c.mesh.material.uniforms.uHeat.value = g; // prettier-ignore

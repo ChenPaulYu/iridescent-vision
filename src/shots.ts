@@ -14,6 +14,8 @@ export interface Shot {
   /** Height of the picture in degrees. */
   fov?: number;
   roll?: number;
+  /** Starts from rest and gathers speed. */
+  slow?: boolean;
   /** The black room instead of the haze. */
   dark?: boolean;
 }
@@ -24,11 +26,11 @@ export const SHOTS: readonly Shot[] = [
   // I: she waits in the roots
   { at: -1, from: [34, 26, 262], to: [6, 6, 176], aim: [20, 12, 0], aimTo: [0, 0, 0], fov: 34 },
   { at: beat(2), from: [-52, 6, 56], to: [-44, 0, 60], aim: [-1, -5, 2], fov: 36, roll: -0.05 },
-  { at: beat(3), from: [9, 9, 58], to: [-3, 11, 50], aim: [0, 16, 4], aimTo: [0, 17, 4], fov: 30 },
+  { at: beat(3), from: [30, 17, 48], to: [20, 17, 47], aim: [0.5, 15.5, 4], aimTo: [0, 16, 4], fov: 30 },
   { at: beat(4), from: [34, -16, 62], to: [25, -9, 66], aim: [0, 1, 4], fov: 40, roll: 0.07 },
   { at: beat(5), from: [-14, -8, 124], to: [-6, -3, 104], aim: [0, 0, 0] },
-  { at: beat(6), from: [84, -26, 52], to: [72, -16, 66], aim: [0, 0, 0], fov: 34, roll: 0.06 },
-  { at: beat(7), from: [13, 14, 36], to: [9, 15, 31], aim: [4, 16.6, 6], aimTo: [3.6, 17, 6], fov: 26 },
+  { at: beat(6), from: [-40, 24, 62], to: [-30, 20, 60], aim: [0, 10, 2], fov: 34, roll: 0.06 },
+  { at: beat(7), from: [12, 18, 38], to: [7, 18, 32], aim: [2.6, 16.6, 6], aimTo: [2.4, 17, 6], fov: 27 },
   // II: iron
   { at: CUE.magnet, from: [0, 1, 128], to: [0, 1, 150] },
   { at: beat(9), from: [40, 62, 88], to: [26, 70, 84], aim: [0, 0, 0], roll: -0.10 },
@@ -43,7 +45,7 @@ export const SHOTS: readonly Shot[] = [
   // III: glass
   { at: CUE.glass, from: [0, -4, 122], to: [0, -1, 104] },
   { at: beat(19), from: [-34, 18, 52], to: [-22, 15, 56], aim: [0, 13, 0], fov: 34 },
-  { at: beat(20), from: [44, -26, 26], to: [36, -30, 36], aim: [0, 2, 4], fov: 46, roll: 0.20 },
+  { at: beat(20), from: [34, 15, 26], to: [26, 13, 32], aim: [3, 14, 7], fov: 34, roll: 0.10 },
   { at: beat(21), from: [-14, 24, 36], to: [-6, 20, 33], aim: [-3.5, 17, 5], fov: 30 },
   { at: beat(22), from: [0, -4, 78], to: [0, -6, 62], aim: [0, -5, 0], dark: true, fov: 36 },
   { at: beat(23), from: [-56, 16, 66], to: [-46, 14, 72], aim: [0, 3, 0], fov: 34, roll: -0.05 },
@@ -53,14 +55,15 @@ export const SHOTS: readonly Shot[] = [
   { at: CUE.shake, from: [30, -30, 96], to: [22, -26, 88], roll: 0.05 },
   { at: beat(26.5), from: [-30, 12, 66], to: [-26, 10, 62], aim: [0, 8, 0], roll: 0.12 },
   { at: beat(27), from: [6, -4, 84], to: [0, -2, 72], dark: true },
-  { at: beat(28), from: [-14, -46, 84], to: [4, -48, 76], dark: true, aim: [0, 2, 0] },
+  { at: beat(28), from: [6, -6, 74], to: [2, -4, 70], dark: true, aim: [0, 0, 0] },
+  { at: beat(28.5), from: [-14, -46, 84], to: [4, -48, 76], dark: true, aim: [0, 2, 0] },
   { at: beat(29), from: [18, 20, 62], to: [8, 8, 56], aim: [0, 7, 0], dark: true, roll: 0.06 },
   // IV: fire, and who was behind it
   { at: CUE.flake, from: [0, 2, 112], to: [8, 2, 98] },
   { at: beat(31), from: [6, 6, 122], to: [2, 4, 112], aim: [24, 6, 0], aimTo: [30, 8, 0], fov: 38 },
   { at: CUE.shakeAgain, from: [64, -12, 92], to: [54, -8, 88], dark: true, roll: 0.10 },
   { at: beat(32.5), from: [0, -2, 72], to: [0, -4, 62], aim: [0, 0, 0], fov: 36 }, // she looks at us, and nothing moves but her
-  { at: beat(33.5), from: [0, -8, 96], to: [0, -22, 170] },
+  { at: beat(33.5), from: [0, -4, 62], to: [0, -14, 128], fov: 36, slow: true } // the same picture goes on, and she recedes into the light,
 ];
 
 /** Which shot runs at `t`, and how much of it has passed. */
