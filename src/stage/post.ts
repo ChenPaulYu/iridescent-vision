@@ -73,6 +73,8 @@ export class Post {
   readonly whiteColor = new THREE.Color("#f3ecff");
   readonly shadow = new THREE.Color(0.012, 0.009, 0.026);
   readonly target: THREE.WebGLRenderTarget;
+  /** Where the finished picture goes: the screen, or a place where nobody sees it. */
+  sink: THREE.WebGLRenderTarget | null = null;
   private readonly half: THREE.WebGLRenderTarget[];
   private readonly chain: THREE.WebGLRenderTarget[] = [];
   private readonly up: THREE.WebGLRenderTarget[] = [];
@@ -116,6 +118,6 @@ export class Post {
     this.chain.forEach((t, i) => { set(this.down, { tIn: from.texture, uFirst: i === 0 ? 1 : 0, uKnee: L.knee }); this.draw(this.down, t, from); from = t; }); // prettier-ignore
     for (let i = this.chain.length - 2; i >= 0; i--) { set(this.rise, { tIn: from.texture, tAdd: this.chain[i].texture }); this.draw(this.rise, this.up[i], from); from = this.up[i]; } // prettier-ignore
     set(this.print, { tColor: this.target.texture, tBlur: blur.texture, tBloom: from.texture, tPrep: prep.texture, uExposure: L.exposure, uBloom: L.bloom, uGrain: L.grain, uTime: L.time, uVignette: L.vignette, uFringe: L.fringe, uWhite: L.white, uBlack: L.black, uRipple: L.ripple, uRippleT: L.rippleT, uAspect: this.target.width / this.target.height, uSat: L.sat, uIris: L.iris, uStreak: L.streak }); // prettier-ignore
-    this.draw(this.print, null, this.target);
+    this.draw(this.print, this.sink, this.target);
   }
 }

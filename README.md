@@ -23,6 +23,7 @@ src/
 ├── shots.ts          the cut: every camera, each beginning on a beat or a cue
 ├── show.ts           paints the picture that belongs to second t
 ├── input.ts          the visitor's hand
+├── opening/          the words of the first page, and the seed that lights the roots before the song
 ├── audio/engine.ts   the song and the noises, on @audiorective/core
 ├── forest/           the root forest: one lit tile that repeats along the passage and upward
 ├── her/              her two bodies, the springs of the soft mask, and one material for all four ages
