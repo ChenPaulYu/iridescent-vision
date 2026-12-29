@@ -75,7 +75,7 @@ export class Instrument {
           vec3 c = (f0 + (1. - f0) * fr) * (studio(rf, .24) * .42 + haze(rf) * uHaze * .34); c = mix(c, vec3(.030, .022, .060) + vec3(.55, .42, 1.2) * .10, s * .92);
           float dist = length(cameraPosition - vW); vec3 air = mix(vec3(.004, .0035, .011), haze(-v) , uHaze); c = mix(c, air, (1. - exp(-pow(max(dist - 120., 0.) * .0034, 1.4))) * .85); c = mix(c, vec3(1.25, 1.2, 1.35), uDawn); gl_FragColor = vec4(c, uShow); }`,
     }); // prettier-ignore
-    const spec: [number, number, number, number, [number, number, number]][] = [[58, 3.0, 1.0, 0.045, [0.40, 0.0, 0]], [50, 2.2, 0.8, -0.075, [0.52, 2.2, 0]], [43.5, 1.6, 0.7, 0.11, [0.46, 4.3, 0]]]; // prettier-ignore
+    const spec: [number, number, number, number, [number, number, number]][] = [[58, 3.0, 1.0, 0.045, [0.40, 0.0, 0]], [43.5, 1.6, 0.7, 0.11, [0.46, 4.3, 0]]]; // prettier-ignore
     for (const [r, w, h, speed, tilt] of spec) { const mesh = new THREE.Mesh(band(r, w, h), this.metal); mesh.renderOrder = 3; this.rings.push({ mesh, speed, lean: tilt[0], phase: tilt[1] }); this.group.add(mesh); } // prettier-ignore
     // the ring of light: thousands of sparks that follow one circle and are torn away from it
     const n = 42000, seed = new Float32Array(n * 4); for (let i = 0; i < n * 4; i++) seed[i] = Math.random(); // prettier-ignore

@@ -58,7 +58,7 @@ export class Swarm {
       vertexShader: /* glsl */ `varying vec3 vN, vW, vL; void main() { mat4 m = modelMatrix * instanceMatrix; vec4 w = m * vec4(position, 1.); vW = w.xyz; vL = position + vec3(instanceMatrix[3].w); vN = normalize(mat3(m) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: /* glsl */ `varying vec3 vN, vW, vL; uniform vec3 uKey, uDim; uniform float uShow; ${NOISE} ${WORLD}
         void main() { vec3 v = normalize(cameraPosition - vW), n0 = normalize(vN); float px = length(fwidth(vL)), fine = 1. - smoothstep(.05, .22, px); vec3 dg = dnoise(vL * 2.6) * .13 + dnoise(vL * 9.) * .05 * fine; vec3 n = normalize(n0 - (dg - n0 * dot(dg, n0))); vec3 fw = fwidth(n0); float haste = min(dot(fw, fw) * .7, .25);
-          float tone = fbm3(vL * 1.6), rough = mix(.07, .26, tone) + haste; vec3 f0 = mix(vec3(.42, .40, .46), vec3(.66, .63, .70), tone), rf = reflect(-v, n), st = studio(rf, rough); st = st / (1. + st.b * .30); float fr = pow(1. - max(dot(n, v), 0.), 5.);
+          float tone = fbm3(vL * 1.6), rough = mix(.24, .09, tone) + haste; vec3 f0 = mix(vec3(.17, .165, .20), vec3(.56, .54, .61), tone * tone * 1.5), rf = reflect(-v, n), st = studio(rf, rough); st = st / (1. + st.b * .30); float fr = pow(1. - max(dot(n, v), 0.), 5.);
           vec3 back = haze(rf) * uHaze * .5, c = (f0 + (1. - f0) * fr) * (st * .80 + back); vec3 L = normalize(vec3(-.52, .74, .60)), h = normalize(L + v); c += f0 * uKey * (pow(max(dot(n, h), 0.), 40.) * .10 + max(dot(n, L), 0.) * .006);
           c *= .35 + .65 * smoothstep(-.9, .5, n0.y + dot(n0, v)); float dirt = smoothstep(.52, .75, fbm3(vL * 2.7 + 4.)); c = mix(c, vec3(.010, .008, .012), dirt * .6); c = c * uDim * uShow; float air = 1. - exp(-pow(max(length(cameraPosition - vW) - 60., 0.) * .0062, 1.3)); c = mix(c, mix(haze(-v), vec3(1.25, 1.2, 1.35), uDawn), air * uHaze); gl_FragColor = vec4(c, 1.); }`,
     });
@@ -194,7 +194,7 @@ export class Swarm {
     const m = new THREE.Matrix4(), at = new THREE.Vector3(), s = new THREE.Vector3(); // prettier-ignore
     for (let i = 0; i < N; i++) {
       const mesh = this.meshes[i % 4];
-      m.compose(at.set(this.p[i * 3], this.p[i * 3 + 1], this.p[i * 3 + 2]).add(offset), this.q[i], s.setScalar(this.size[i] * (0.45 + 0.55 * Math.min(1, Math.max(0, grow * 1.6 - ((i * 0.618) % 1) * 0.6)))));
+      m.compose(at.set(this.p[i * 3], this.p[i * 3 + 1], this.p[i * 3 + 2]).add(offset), this.q[i], s.setScalar(this.size[i] * (this.size[i] > 1.6 ? 1.12 : i % 3 ? 0.62 : 0.95) * (0.45 + 0.55 * Math.min(1, Math.max(0, grow * 1.6 - ((i * 0.618) % 1) * 0.6)))));
       mesh.setMatrixAt(i >> 2, m);
     }
     for (const mesh of this.meshes) mesh.instanceMatrix.needsUpdate = true;

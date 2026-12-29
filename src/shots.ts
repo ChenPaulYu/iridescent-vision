@@ -32,7 +32,8 @@ export const SHOTS: readonly Shot[] = [
   // I: she sleeps in the roots
   { at: -1, from: [34, 26, 262], to: [6, 6, 176], aim: [20, 12, 0], aimTo: [0, 0, 0], fov: 34 },
   { at: beat(2), from: [-66, -8, 50], to: [-30, -10, 58], aim: [2, -8, 4], aimTo: [0, -7, 4], fov: 32, roll: -0.05 }, // along the carved face, the living one out of sight
-  { at: beat(3), from: [24, 2, 40], to: [15, 5, 38], aim: [0, 4.5, 6], aimTo: [0, 8.6, 6], fov: 23, roll: 0.04 }, // the pendant, and then breath on a mouth
+  { at: beat(3), from: [24, 2, 40], to: [15, 5, 38], aim: [0, 4.5, 6], aimTo: [0, 11.2, 6], fov: 23, roll: 0.04 }, // from the pendant up over a breathing mouth
+  { at: beat(3.5), from: [-8, 22, 38], to: [-5, 22.5, 35], aim: [-1.2, 16.6, 8], fov: 24 }, // she sleeps
   { at: beat(4), from: [6, 17, 40], to: [3, 17, 34], aim: [-0.4, 16.6, 7], fov: 25 }, // she opens her eyes
   { at: beat(5), from: [58, -34, 84], to: [36, -40, 92], aim: [0, 2, 0], fov: 36, roll: 0.10 },
   { at: beat(6), from: [-28, 13, 50], to: [-19, 16, 48], aim: [-1.5, 14.5, 4], fov: 30 },
@@ -43,7 +44,7 @@ export const SHOTS: readonly Shot[] = [
   { at: beat(10), from: [-34, -30, 24], to: [-30, -2, 28], aim: [-1, -14, 7], aimTo: [-1, -4, 7], fov: 33, roll: -0.08 },
   { at: beat(11), from: [36, -22, 30], to: [33, -21, 32], aim: [4, -12, 7], fov: 32, roll: 0.06 }, // one lump, from arrival to parting
   { at: CUE.light, from: [-12, -10, 84], to: [-6, -4, 76], aim: [0, 3, 0], fov: 36 },
-  { at: beat(13), from: [48, 25, 20], to: [40, 25, 32], aim: [2, 17, 3], fov: 31, roll: -0.08 },
+  { at: beat(13), from: [30, 25, 34], to: [27, 23, 36], aim: [3.4, 17.6, 4], fov: 30, roll: -0.06 },
   { at: beat(14), from: [-16, 24, 42], to: [-13, 22, 43], aim: [-3.4, 16.8, 7], fov: 32, roll: 0.06 },
   { at: beat(15), from: [34, -58, 76], to: [12, -62, 80], aim: [0, 4, 0], roll: -0.06 },
   { at: beat(16), from: [-34, -6, 32], to: [-30, -4, 38], aim: [-5, -4, 6], fov: 34 },
@@ -54,12 +55,12 @@ export const SHOTS: readonly Shot[] = [
   { at: beat(20), from: [40, -22, 136], to: [22, -22, 128], aim: [0, -36, 0], fov: 54 }, // from the water, where she hangs upside down
   { at: beat(21), from: [16, 17, 40], aim: [2.6, 16.2, 7], fov: 25, lock: true, dark: true, bare: true }, // one glass eye
   { at: beat(22), from: [-6, -14, 132], to: [-4, -15, 116], aim: [0, -8, 0], dark: true, fov: 36 },
-  { at: beat(23), from: [-96, -14, 52], to: [40, -10, 100], aim: [0, 0, 0], fov: 38, roll: -0.04 }, // round her, low over the water
+  { at: beat(23), from: [-62, -20, 88], to: [56, -14, 94], aim: [0, 0, 0], fov: 38, roll: -0.04 }, // round her, low over the water
   { at: beat(24), from: [34, 84, 66], to: [10, 90, 62], aim: [0, -8, 0], dark: true, fov: 40, roll: 0.14 }, // from above: circles in circles
   { at: beat(25), from: [-20, 4, 130], to: [-46, 34, 330], aim: [0, 0, 0], aimTo: [-22, -8, 0], fov: 36 },
   // she is struck; the lens holds still, so that it is she who moves
   { at: CUE.shake, from: [22, -22, 112], to: [20, -22, 108], aim: [0, -6, 0], fov: 38, roll: 0.03 },
-  { at: beat(27), from: [-44, 10, 94], to: [-42, 9, 92], aim: [0, -4, 0], fov: 38, dark: true },
+  { at: beat(27), from: [-22, -31, 104], to: [-18, -31, 100], aim: [0, -14, 0], fov: 42, dark: true },
   { at: beat(28), from: [8, 4, 124], to: [4, 2, 116], dark: true, aim: [2, -12, 0] },
   { at: beat(29), from: [-34, -30, 86], to: [-26, -31, 80], dark: true, aim: [0, -6, 0], roll: 0.08 },
   { at: beat(29.5), from: [13, 3, 42], to: [11, 2, 36], aim: [3.2, -0.6, 9], fov: 27, dark: true, hold: true, bare: true }, // the eye that breaks

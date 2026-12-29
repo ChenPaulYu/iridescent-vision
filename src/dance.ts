@@ -16,8 +16,8 @@ const CHOP: readonly number[] = [111.57, 111.78, 111.9, 112.25, 112.6, 112.97, 1
 export interface Blow { at: number; force: number; x: number; y: number; z: number; tilt: number; turn: number } // prettier-ignore
 const b = (at: number, force: number, x: number, y: number, z: number, tilt: number, turn: number): Blow => ({ at, force, x, y, z, tilt, turn }); // prettier-ignore
 export const BLOWS: readonly Blow[] = [
-  b(98.4, 0.5, 8, -1, 0, -0.10, 0.22), b(100.25, -0.62, -7, -2.5, 3, 0.16, -0.30), b(102.13, 0.78, 8, -3, -6, -0.20, -0.42), b(104.02, -0.9, -3, -5, 9, 0.26, -0.16),
-  b(105.91, 1.35, 17, -8, 2, -0.46, 0.55), b(107.8, -0.6, 7, -9, 4, -0.20, 0.1), b(109.69, -0.95, -13, -9.5, 3, 0.40, -0.5), b(111.57, 0.6, -2, -11, 4, 0.16, -0.12), b(112.52, 0.5, 3, -11, 5, -0.12, 0.06),
+  b(98.4, 0.5, 8, -1, 0, -0.10, 0.22), b(100.25, -0.62, -7, -2.5, 3, 0.16, -0.30), b(102.13, 0.78, 8, -3, -6, -0.20, -0.42), b(104.02, -1.0, -2, -13, 4, 0.10, -0.10),
+  b(105.91, 1.35, 16, -7, 14, -0.50, 0.55), b(107.8, -0.6, 5, -9, 6, -0.30, 0.1), b(109.69, -0.95, -14, -10.5, 6, 0.46, -0.5), b(111.57, 0.6, -2, -11, 4, 0.16, -0.12), b(112.52, 0.5, 3, -11, 5, -0.12, 0.06),
 ]; // prettier-ignore
 
 /** Arrives hard and stays: she is heavy, and nothing pulls her back. */
@@ -39,6 +39,8 @@ export const wrench = (t: number): number => RASP.reduce((s, at, i) => s + (i % 
 export const kink = (t: number): number => (t < BEEP[0] || t > 83.2 ? 0 : t < BEEP[1] ? 2.2 : t < BEEP[2] ? -2.8 : 3.6);
 /** The room itself turns inside out for a moment at every beep. */
 export const alarm = (t: number): boolean => BEEP.some((b) => t >= b && t < b + 0.13);
+/** How much of the shell is gone. */
+export const lost = (t: number): number => BLOWS.reduce((s, w, i) => s + clamp((t - w.at) / 0.06) * (0.012 + 0.0085 * i), 0) + 0.10 * chop(t);
 /** 0 to 1 in steps: how far the last fracture has opened. */
 export const chop = (t: number): number => CHOP.reduce((s, at) => s + clamp((t - at) / 0.05) * (0.8 + 0.2 * Math.exp(-6 * Math.max(0, t - at))), 0) / CHOP.length;
 
@@ -48,10 +50,11 @@ export interface Visit { touch: number; part: number; at: V3; size: number; from
 export const VISITS: readonly Visit[] = [
   { touch: 30.28, part: 37.5, at: [-6.6, 16.6, 8.9], size: 3.6, from: [-46, 26, 60], to: [-60, 10, 40], draw: 5 },
   { touch: 42.08, part: 44.3, at: [6.0, -12.2, 7.2], size: 3.9, from: [60, -30, 50], to: [66, 8, -26], draw: 10 },
+  { touch: 49.55, part: 52.9, at: [7.9, 22.4, 5.2], size: 3.8, from: [70, 40, 60], to: [66, 14, -10], draw: 8 },
   { touch: 53.32, part: 56.73, at: [-7.2, 22.6, 7.6], size: 3.9, from: [-50, 50, 50], to: [-70, 14, -18], draw: 11 },
 ];
 /** The long falling note of 32.6 to 34.0 drags the first lump, and her cheek with it, down; when the voice returns it snaps back. */
-const SLIDE = { from: 32.6, to: 33.98, by: [-1.4, -10.5, 2.2] as V3 };
+const SLIDE = { from: 32.6, to: 34.5, by: [-1.4, -10.5, 2.2] as V3 };
 /** Where the rubber is taken hold of, how far around, and how far it is pulled out. */
 export interface Hold { at: V3; reach: number; pull: V3 } // prettier-ignore
 const none: Hold = { at: [0, 0, 0], reach: 1, pull: [0, 0, 0] };
