@@ -54,7 +54,7 @@ export class Swarm {
       fragmentShader: /* glsl */ `varying vec3 vN, vW, vL; uniform vec3 uKey, uDim; uniform float uShow; ${NOISE} ${WORLD}
         void main() { vec3 v = normalize(cameraPosition - vW), n = normalize(vN + (vec3(vnoise(vL * 7.), vnoise(vL * 7. + 9.), vnoise(vL * 7. + 21.)) - .5) * .34);
           float fold = fbm(vL * 2.2), rough = .10 + .22 * fold; vec3 f0 = mix(vec3(.60, .58, .66), vec3(.80, .77, .84), fold), rf = reflect(-v, n); float fr = pow(1. - max(dot(n, v), 0.), 5.);
-          vec3 c = (f0 + (1. - f0) * fr) * studio(rf, rough) * (.45 + .75 * fold); vec3 h = normalize(normalize(vec3(-.35, .86, .62)) + v); c += f0 * uKey * pow(max(dot(n, h), 0.), 60.) * .55;
+          vec3 c = (f0 + (1. - f0) * fr) * min(studio(rf, rough), vec3(2.2)) * (.20 + .34 * fold); vec3 h = normalize(normalize(vec3(-.35, .86, .62)) + v); c += f0 * uKey * pow(max(dot(n, h), 0.), 60.) * .16;
           float rust = smoothstep(.56, .72, fbm(vL * 1.3 + 4.)); c = mix(c, vec3(.030, .022, .034) * (1. + 3. * max(n.y, 0.)), rust * .55); gl_FragColor = vec4(c * uDim * uShow, 1.); }`,
     });
     for (let k = 0; k < 4; k++) { const m = new THREE.InstancedMesh(lump(k * 31 + 5), this.material, N / 4); m.frustumCulled = false; this.meshes.push(m); this.group.add(m); } // prettier-ignore
@@ -66,7 +66,7 @@ export class Swarm {
     this.rnd = random(7);
     const r = this.rnd;
     for (let i = 0; i < N; i++) {
-      this.size[i] = 0.7 + 2.3 * r() ** 2.6;
+      this.size[i] = 0.75 + 2.9 * r() ** 2.4;
       const a = r() * 6.283, d = 60 + r() * 60; // prettier-ignore
       this.p.set([Math.cos(a) * d, (r() - 0.5) * 120, Math.sin(a) * d * 0.8 - 10], i * 3);
       this.v.set([0, 0, 0], i * 3);

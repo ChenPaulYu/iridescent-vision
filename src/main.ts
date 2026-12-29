@@ -19,7 +19,7 @@ size();
 
 try {
   let sound = 0, parts = 0; // prettier-ignore
-  const grow = (): void => opening.progress(sound * 0.5 + (parts / 6) * 0.5);
+  const grow = (): void => opening.progress(sound * 0.5 + (parts / 7) * 0.5);
   await Promise.all([loadSound((d, n) => { sound = d / n; grow(); }), show.load(base, () => { parts++; grow(); })]); // prettier-ignore
   if (!query.has("still")) show.warm();
 } catch (error) {

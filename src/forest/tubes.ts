@@ -9,7 +9,7 @@ export interface Tile {
 interface Head { depth: number; height: number; lo: number[]; hi: number[]; rmax: number; keyMax: number; skyMax: number; verts: number; nodes: number; strands: [number, number, number, number, number][] } // prettier-ignore
 
 /** Around how many metres of bark one turn of the texture covers. */
-const BARK = [0.62, 0.3, 0.2, 0.2];
+const BARK = [1.15, 0.62, 0.2, 0.2];
 
 export function readTile(data: ArrayBuffer): Tile {
   const n = new DataView(data).getUint32(0, true);
@@ -38,6 +38,7 @@ export function readTile(data: ArrayBuffer): Tile {
         frames.push({ a: a.clone(), b: b.clone(), t: t.clone(), r: (rad[node + k] / 65535) * head.rmax });
       }
       const mean = frames.reduce((s, f) => s + f.r, 0) / len, turns = Math.max(1, Math.round((2 * Math.PI * mean) / BARK[kind])); // prettier-ignore
+      const side = (P.reduce((s, q) => s + q.x, 0) < 0 ? -1 : 1) * 127; // the way this strand gives when something has to pass
       let along = 0;
       const first = v;
       for (let k = 0; k < len; k++) {
@@ -51,8 +52,8 @@ export function readTile(data: ArrayBuffer): Tile {
           const rn = f.r * (0.5 + fac[ring + k * m + ((jj + 1) % m)] / 255), rp = f.r * (0.5 + fac[ring + k * m + ((jj + m - 1) % m)] / 255); // prettier-ignore
           const slope = (rn - rp) / (2 * Math.max(r, 1e-5) * ((2 * Math.PI) / m)); // ribs lean the normal round the root
           const nx = dx - slope * (-sn * f.a.x + cs * f.b.x), ny = dy - slope * (-sn * f.a.y + cs * f.b.y), nz = dz - slope * (-sn * f.a.z + cs * f.b.z), l = Math.hypot(nx, ny, nz); // prettier-ignore
-          centre.set([P[k].x, P[k].z, -P[k].y], v * 3); out.set([dx * 127, dz * 127, -dy * 127, 0], v * 4); normal.set([(nx / l) * 127, (nz / l) * 127, (-ny / l) * 127, 0], v * 4); // prettier-ignore
-          size[v] = r; uv.set([(j / m) * turns, along / BARK[kind] + seed * 0.37], v * 2); light.set([key[w], sky[w], kind * 85, seed], v * 4); // prettier-ignore
+          centre.set([P[k].x, P[k].z, -P[k].y], v * 3); out.set([dx * 127, dz * 127, -dy * 127, side], v * 4); normal.set([(nx / l) * 127, (nz / l) * 127, (-ny / l) * 127, 0], v * 4); // prettier-ignore
+          size[v] = !closed && (k === 0 || k === len - 1) ? r * 0.04 : !closed && kind === 1 && (k === 1 || k === len - 2) ? r * 0.7 : r; uv.set([(j / m) * turns, along / BARK[kind] + seed * 0.37], v * 2); light.set([key[w], sky[w], kind * 85, seed], v * 4); // prettier-ignore
           if (k < len - 1 && j < m) { const p = first + k * (m + 1) + j, q = p + m + 1; index.set([p, q, p + 1, p + 1, q, q + 1], i); i += 6; } // prettier-ignore
           v++;
         }

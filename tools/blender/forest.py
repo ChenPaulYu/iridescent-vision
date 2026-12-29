@@ -4,30 +4,30 @@ The tile repeats: DEPTH metres along the passage (three curtains) and HEIGHT met
 centre line; each ring point carries a radius byte and two light bytes (light in the passage, open sky). src/forest/tubes.ts
 rebuilds exactly the same rings, so the order and the ring basis here and there must agree.
 """
-import bpy, sys, json, struct, numpy as np
+import bpy, os, sys, json, struct, numpy as np
 OUT = sys.argv[1]; FAST = len(sys.argv) > 2
 rng = np.random.default_rng(29)
 DEPTH, HEIGHT, CURT = 9.0, 4.8, 3
 TAU = 2 * np.pi; H0, H1 = .55, 4.15                     # foot and crown of each opening
-GATE = np.array([[1.5, .60], [4.5, .50], [7.5, .55]])     # depth and half width of the three curtains
+GATE = np.array([[1.5, .80], [4.5, .70], [7.5, .75]])     # depth and half width of the three curtains
 
 def width(h, y):
     u = np.clip((np.mod(h, HEIGHT) - H0) / (H1 - H0), 0, 1)
-    shape = np.sin(np.pi * u ** .80) ** 1.7
+    shape = np.sin(np.pi * u ** .80) ** 1.45
     d = np.abs(np.mod(y[..., None] - GATE[:, 0] + DEPTH / 2, DEPTH) - DEPTH / 2); g = np.exp(-(d / .62) ** 2)
-    w = (g * GATE[:, 1]).sum(-1) + (1 - np.clip(g.sum(-1), 0, 1)) * .80      # roomier between the curtains
+    w = (g * GATE[:, 1]).sum(-1) + (1 - np.clip(g.sum(-1), 0, 1)) * .95      # roomier between the curtains
     return w * shape
 def waves(h, k, amp):                                     # sway that repeats with the tile
     out = np.zeros((k, h.shape[-1]))
-    for n, a in ((1, 1.), (2, .6), (3, .34), (5, .15), (8, .06)):
+    for n, a in ((1, .8), (2, .7), (3, .5), (5, .28), (8, .14), (13, .05)):
         out += a * np.sin(TAU * n * h / HEIGHT + rng.uniform(0, TAU, (k, 1))) * rng.uniform(.4, 1.2, (k, 1))
     return out * amp[:, None]
 def flow(x0, y0, h, ax, ay):
     """lines pushed apart by the opening and drawn together where it closes"""
     a = np.abs(x0)[:, None]; hm = np.mod(h, HEIGHT); w = width(h, np.broadcast_to(y0[:, None], h.shape))
     foot = np.exp(-(np.minimum(hm, HEIGHT - hm) / .62) ** 2)          # 1 where the curtain is closed
-    gather = 1 - .72 * foot * np.exp(-(a / .8) ** 1.5)
-    x = np.sign(x0)[:, None] * np.sqrt((a * gather) ** 2 + w ** 2 * np.exp(-a * 1.35)) + ax
+    gather = 1 - .50 * foot * np.exp(-(a / .55) ** 1.5)
+    x = np.sign(x0)[:, None] * np.sqrt((a * gather) ** 2 + w ** 2 * np.exp(-a * 1.9)) + ax
     y = y0[:, None] + ay + .16 * np.sin(TAU * h / HEIGHT + x0[:, None] * 3) * np.exp(-a)
     return np.stack([x, y, h], -1)
 def side(k, lo, hi, p=1.): return np.where(np.arange(k) % 2 == 0, 1, -1) * (lo + (hi - lo) * rng.random(k) ** p)
@@ -37,20 +37,20 @@ def add(P, R, ring, kind, closed):
     for p, r in zip(P, R): S.append(dict(p=p, r=np.broadcast_to(r, (len(p),)).astype(float), ring=ring, kind=kind, closed=closed))
 # 0 trunks: each curtain is framed by a few old ones, more stand behind
 n = 97; h = np.linspace(0, HEIGHT, n)[None]
-y = np.concatenate([GATE[np.repeat(np.arange(3), 7), 0] + rng.normal(0, .22, 21), rng.uniform(0, DEPTH, 23)])
-x = np.concatenate([np.tile([.10, -.13, .30, -.34, .62, -.58, .95], 3) + rng.normal(0, .04, 21), side(23, 1.15, 4.6, .8)])
-k = len(y); r = np.where(np.abs(x) < .7, rng.uniform(.045, .105, k), rng.uniform(.10, .27, k))
-add(flow(x, y, h.repeat(k, 0), waves(h, k, rng.uniform(.015, .05, k)), waves(h, k, rng.uniform(.02, .06, k))), r[:, None] * (1 + .10 * waves(h, k, np.ones(k))), 18, 0, True)
+y = np.concatenate([GATE[np.repeat(np.arange(3), 13), 0] + rng.normal(0, .20, 39), rng.uniform(0, DEPTH, 18)])
+x = np.concatenate([np.tile([.10, -.14, .34, -.30, .62, -.70, 1.0, -1.1, 1.45, -1.6, 2.1, -2.2, 2.9], 3) + rng.normal(0, .07, 39), side(18, 1.6, 4.8, .8)])
+k = len(y); r = np.where(np.abs(x) < .8, rng.uniform(.045, .105, k), rng.uniform(.08, .23, k)); r[rng.random(k) < .25] *= .55
+add(flow(x, y, h.repeat(k, 0), waves(h, k, rng.uniform(.03, .08, k)), waves(h, k, rng.uniform(.03, .08, k))), r[:, None] * (1 + .16 * waves(h, k, np.ones(k))), 18, 0, True)
 # 1 ropes: several roots that twist round one another, as in old banyans
 n = 65; h = np.linspace(0, HEIGHT, n)[None]
-for _ in range(54):
+for _ in range(66):
     m = rng.integers(3, 7); c = side(1, .12, 3.4, 1.4) * rng.choice([-1, 1]); yy = np.array([GATE[rng.integers(3), 0] + rng.normal(0, .35) if rng.random() < .6 else rng.uniform(0, DEPTH)])
     base = flow(c, yy, h, waves(h, 1, np.array([.045])), waves(h, 1, np.array([.05])))[0]; tw = rng.choice([-1, 1]) * rng.integers(1, 3); ph = rng.uniform(0, TAU)
     for j in range(m):
         rr = rng.uniform(.011, .034); a = TAU * (j / m + tw * h[0] / HEIGHT) + ph + .5 * np.sin(TAU * h[0] / HEIGHT * 2 + j); d = .026 + rr * .9 + .012 * np.sin(TAU * 3 * h[0] / HEIGHT + j * 2)
         add((base + np.stack([np.cos(a) * d, np.sin(a) * d, 0 * a], -1))[None], [rr], 8, 1, True)
 # 1 single roots
-k = 150; y = np.where(rng.random(k) < .55, GATE[rng.integers(0, 3, k), 0] + rng.normal(0, .4, k), rng.uniform(0, DEPTH, k)); x = side(k, .03, 3.8, 1.5)
+k = 190; y = np.where(rng.random(k) < .55, GATE[rng.integers(0, 3, k), 0] + rng.normal(0, .4, k), rng.uniform(0, DEPTH, k)); x = side(k, .03, 3.8, 1.5)
 P1 = flow(x, y, h.repeat(k, 0), waves(h, k, rng.uniform(.012, .06, k)), waves(h, k, rng.uniform(.012, .06, k))); R1 = .007 + .030 * rng.random(k) ** 2
 add(P1, R1[:, None], 7, 1, True)
 # 1 roots growing across and fusing with a neighbour
@@ -67,7 +67,7 @@ for _ in range(600):
     if made == 74: break
 # 2 hanging bundles whose ends fray into a beard
 n2 = 30; tips = []
-for _ in range(88):
+for _ in range(112):
     top = rng.uniform(.4, HEIGHT); ln = rng.uniform(.8, 2.6); hh = np.linspace(top + .5, top - ln, n2)[None]; c = side(1, .05, 3.2, 1.3) * rng.choice([-1, 1]); yy = rng.uniform(0, DEPTH, 1)
     for j in range(rng.integers(3, 8)):
         lc = c + rng.normal(0, .035); ly = yy + rng.normal(0, .035); t = np.linspace(0, 1, n2)
@@ -79,8 +79,8 @@ for _ in range(88):
             tips.append(q0 + v * s + wob - np.array([0, 0, 1]) * s ** 2 * 1.2)
 for q in tips: add(q[None], [np.linspace(.0022, .0007, 9)], 3, 3, False)
 # 3 threads that cross the opening itself: the woven veil of the film
-n3 = 41; h3 = np.linspace(0, HEIGHT, n3)[None]; k = 210; y = rng.uniform(0, DEPTH, k); x = side(k, .0, 2.4, 1.6)
-add(flow(x, y, h3.repeat(k, 0), waves(h3, k, rng.uniform(.01, .07, k)), waves(h3, k, rng.uniform(.01, .07, k))), (.0014 + .0036 * rng.random(k) ** 2)[:, None], 3, 3, True)
+n3 = 41; h3 = np.linspace(0, HEIGHT, n3)[None]; k = 260; y = rng.uniform(0, DEPTH, k); x = side(k, .0, 2.6, 1.3)
+add(flow(x, y, h3.repeat(k, 0), waves(h3, k, rng.uniform(.01, .07, k)), waves(h3, k, rng.uniform(.01, .07, k))), (.0016 + .0052 * rng.random(k) ** 2.4)[:, None], 3, 3, True)
 
 # ---- rings: the same basis as src/forest/tubes.ts
 def rings(s):
@@ -91,7 +91,7 @@ def rings(s):
     th = TAU * np.arange(m) / m; hz = p[:, 2:3]; f = np.ones((n, m))
     if s['kind'] < 2:
         q = rng.uniform(0, TAU); tw = rng.integers(-2, 3)
-        for c, amp in (((2, .15), (3, .12), (5, .09), (7, .05)) if m > 12 else ((2, .16), (3, .10))): f += amp * np.sin(c * th + q * c + TAU * tw * hz / HEIGHT + .7 * np.sin(TAU * 2 * hz / HEIGHT + q))
+        for c, amp in (((2, .17), (3, .15), (5, .13), (7, .09)) if m > 12 else ((2, .20), (3, .15))): f += amp * np.sin(c * th + q * c + TAU * tw * hz / HEIGHT + .7 * np.sin(TAU * 2 * hz / HEIGHT + q))
         f *= 1 + .10 * np.sin(TAU * 4 * hz / HEIGHT + q) * np.sin(TAU * hz / HEIGHT + q * 2)
         if s['closed']: f[-1] = f[0]
     s['f'] = np.clip(f, .5, 1.5); r = (s['r'][:, None] * s['f'])[..., None]
@@ -119,7 +119,7 @@ for dy in (-1, 0, 1):
             area((.05, g + dy * DEPTH + 1.2, 3.75 + dz * HEIGHT), (0, g + dy * DEPTH + .3, 1.8 + dz * HEIGHT), .35, .5, 26)
             area((-.55, g + dy * DEPTH - 1.25, 3.3 + dz * HEIGHT), (.35, g + dy * DEPTH, 2. + dz * HEIGHT), .3, .3, 20)
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; bg = w.node_tree.nodes['Background']; bg.inputs[0].default_value = (0, 0, 0, 1)
-sc.render.engine = 'CYCLES'; pr = bpy.context.preferences.addons['cycles'].preferences; pr.compute_device_type = 'OPTIX'; pr.get_devices(); sc.cycles.device = 'GPU'; sc.cycles.samples = 48 if FAST else 512; sc.cycles.max_bounces = 4
+sc.render.engine = 'CYCLES'; pr = bpy.context.preferences.addons['cycles'].preferences; pr.compute_device_type = 'OPTIX'; pr.get_devices(); sc.cycles.device = 'GPU' if not os.environ.get('CPU') else 'CPU'; sc.cycles.samples = 48 if FAST else 512; sc.cycles.max_bounces = 4
 bpy.context.view_layer.objects.active = o; o.select_set(True)
 def bake(kind, **kw):
     ca = me.color_attributes.new(kind, 'FLOAT_COLOR', 'POINT'); me.color_attributes.active_color = ca; bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, target='VERTEX_COLORS'); c = np.empty(len(V) * 4, 'f'); me.color_attributes[kind].data.foreach_get('color', c); return c.reshape(-1, 4)[:, :3].mean(1)
@@ -138,4 +138,4 @@ j = json.dumps(head, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4)
 with open(OUT, 'wb') as f:
     f.write(struct.pack('<I', len(j))); f.write(j); f.write(((nodes - lo) / (hi - lo) * 65535 + .5).astype('<u2').tobytes()); f.write((rad / rad.max() * 65535 + .5).astype('<u2').tobytes())
     f.write(((fac - .5) * 255 + .5).astype('u1').tobytes()); f.write(kb.tobytes()); f.write(sb.tobytes())
-import os; print('bytes', os.path.getsize(OUT))
+print('bytes', os.path.getsize(OUT))

@@ -10,8 +10,8 @@ export const METRE = 26;
 
 const vertex = /* glsl */ `
 attribute vec4 aOut; attribute float aSize; attribute vec4 aLight;
-uniform float uTime, uPixel, uTension; uniform vec3 uHer, uHand; uniform vec2 uHandPull;
-varying vec3 vN, vP; varying vec2 vUv; varying vec4 vL; varying float vThin, vDepth;
+uniform float uTime, uPixel, uTension, uFrame; uniform vec3 uHer, uHand; uniform vec2 uHandPull;
+centroid varying vec3 vN, vP; centroid varying vec2 vUv; centroid varying vec4 vL; centroid varying float vThin, vDepth;
 #include <common>
 void main() {
   mat4 im = modelMatrix * instanceMatrix;
@@ -22,8 +22,11 @@ void main() {
   c.x += loose * (.28 * sin(uTime * .55 + c.y * .035 + ph) + .10 * sin(uTime * 1.27 + c.y * .09 + ph * 3.));
   c.z += loose * .22 * sin(uTime * .47 + c.y * .04 + ph * 2.);
   // she parts the roots, and what bends under her pull goes taut
-  vec3 q = (c - uHer) / vec3(19., 34., 21.); float r = length(q);
-  if (r < 1.6) { float k = 1. - smoothstep(.55, 1.6, r); vec2 d = normalize(q.xz + vec2(sign(c.x - uHer.x) * .02 + .001, 0.)); c.xz += d * k * 15. * (1. + .25 * uTension); }
+  vec3 q = (c - uHer) / vec3(15., 31., 17.); float r = length(q);
+  if (r < 1.6) { float k = 1. - smoothstep(.55, 1.6, r); vec2 d = normalize(q.xz * vec2(1., .8) + vec2(aOut.w * .22, 0.)); c.xz += d * k * 9. * (1. + .25 * uTension); }
+  // nothing may stand between the lens and her: roots that cross the line of sight are bent aside
+  vec3 eye = cameraPosition, ax = uHer - eye; float len = length(ax), al = dot(c - eye, ax) / (len * len); float d = max(al, 0.) * len, wide = d * uFrame, door = 1. - smoothstep(.70, .965, al), gap = wide * (.80 + .14 * sin(aLight.w * 40.)) * door;
+  float mid = eye.x + ax.x * clamp(al, 0., 1.), rx = c.x - mid; c.x = mid + aOut.w * sqrt(rx * rx + gap * gap); // the curtain opens like a door as she comes to it
   vec3 h = c - uHand; float hk = exp(-dot(h, h) / 620.) * uTension; c.xy += uHandPull * hk * (.35 + .65 * loose);
   vec4 mv = viewMatrix * vec4(c, 1.);
   float px = -mv.z * uPixel, r0 = aSize * ${METRE.toFixed(1)}, rr = max(r0, px * .75);
@@ -35,26 +38,26 @@ void main() {
 
 const fragment = /* glsl */ `
 uniform sampler2D uBark, uBarkN, uFine, uFineN;
-uniform vec3 uKey, uSky, uFog, uGlow; uniform vec2 uScale; uniform float uFogDensity, uWet, uFade, uDim; uniform vec3 uLamp, uLampColor;
-varying vec3 vN, vP; varying vec2 vUv; varying vec4 vL; varying float vThin, vDepth;
+uniform vec3 uKey, uSky, uFog, uGlow; uniform vec2 uScale; uniform float uFogDensity, uWet, uFade, uDim; uniform vec3 uLamp, uLampColor, uMoon, uMoonColor;
+centroid varying vec3 vN, vP; centroid varying vec2 vUv; centroid varying vec4 vL; centroid varying float vThin, vDepth;
 #include <common>
 vec3 bend(vec3 n, vec3 p, vec2 uv, vec3 t) { // normal map without stored tangents
   vec3 dx = dFdx(p), dy = dFdy(p); vec2 ux = dFdx(uv), uy = dFdy(uv); vec3 a = cross(dy, n), b = cross(n, dx);
-  vec3 T = a * ux.x + b * uy.x, B = a * ux.y + b * uy.y; float m = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-12));
-  return normalize(T * m * t.x + B * m * t.y + n * t.z);
+  vec3 T = a * ux.x + b * uy.x, B = a * ux.y + b * uy.y; float q = max(dot(T, T), dot(B, B)); if (!(q > 1e-14)) return n; float m = inversesqrt(q); vec3 r = T * m * t.x + B * m * t.y + n * max(t.z, .25); float l = dot(r, r);
+  return l > 1e-6 ? r * inversesqrt(l) : n;
 }
 void main() {
-  float kind = vL.z * 3.;
+  float kind = vL.z * 3.; vec2 lit = clamp(vL.xy, 0., 1.);
   vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
   vec3 v = normalize(-vP), albedo; float rough;
   if (kind < 1.5) {
     bool old = kind < .5;
     vec4 t = old ? texture2D(uBark, vUv) : texture2D(uFine, vUv); vec3 nm = (old ? texture2D(uBarkN, vUv) : texture2D(uFineN, vUv)).xyz * 2. - 1.;
-    float near = 1. - smoothstep(180., 330., vDepth); nm.xy *= (old ? 1.7 : 1.2) * near;
-    n = bend(n, vP, vUv, normalize(nm)); albedo = old ? t.rgb * 1.55 : t.rgb * .62; rough = t.a;
+    float near = 1. - smoothstep(180., 330., vDepth); nm.xy *= (old ? 2.6 : 2.0) * near;
+    n = bend(n, vP, vUv, normalize(nm)); albedo = old ? pow(t.rgb, vec3(1.5)) * 5.2 : pow(t.rgb, vec3(1.7)) * 1.05; rough = t.a;
     albedo = mix(vec3(dot(albedo, vec3(.3, .6, .1))), albedo, .55); // the bark keeps a little of its own brown, the light does the rest
   } else { albedo = vec3(.20, .17, .16) * (.6 + .8 * vL.w); rough = .55; }
-  float key = vL.x * vL.x * uScale.x, sky = vL.y * vL.y * uScale.y;
+  float key = pow(lit.x, 2.7) * uScale.x * 1.35, sky = pow(lit.y, 3.2) * uScale.y; // deeper than traced: the film lives in its blacks
   // damp runs down the roots in long uneven streaks
   float damp = smoothstep(.35, .8, .5 + .5 * sin(vUv.x * 6.2831 + vL.w * 40. + sin(vUv.y * 1.7) * 1.4)) * smoothstep(.2, .7, .5 + .5 * sin(vUv.y * .9 + vL.w * 70.));
   damp = mix(.25, 1., damp) * uWet; albedo *= mix(1., .55, damp); rough = mix(rough, .16, damp * .8);
@@ -64,10 +67,13 @@ void main() {
   float a2 = pow(max(rough, .12), 4.); vec3 sp = vec3(0.);
   for (int i = 0; i < 2; i++) { vec3 h = normalize((i == 0 ? up : l2) + v); float nh = max(dot(n, h), 0.), d = nh * nh * (a2 - 1.) + 1.; sp += (i == 0 ? 1. : .6) * a2 / (PI * d * d) * vec3(1.) * max(dot(n, i == 0 ? up : l2), 0.); }
   float fres = .04 + .96 * pow(1. - max(dot(n, v), 0.), 5.);
-  col += uKey * key * min(sp, vec3(24.)) * .055 * (.4 + damp) + (uKey * key + uSky * sky) * fres * .22 * (1. - rough);
+  col += uKey * key * min(sp, vec3(5.)) * .055 * (.4 + damp) + (uKey * key + uSky * sky) * fres * .22 * (1. - rough);
   // light that she carries, or that the hand carries
   vec3 L = uLamp - vP; float d2 = dot(L, L); L = normalize(L); float wrap = max(dot(n, L) * .8 + .2, 0.);
-  col += albedo * uLampColor * wrap / (1. + d2 * .0016) * (.35 + 1.3 * vL.y);
+  col += albedo * uLampColor * wrap / (1. + d2 * .0016) * (.35 + 1.3 * lit.y);
+  // the moon rakes across the bark from high on the left; roots further back stand in the shade of those before them
+  vec3 M = uMoon - vP; float md = length(M); M /= md; float shade = smoothstep(.06, .55, lit.y) * (.35 + .65 * lit.y), mw = max(dot(n, M), 0.); vec3 mh = normalize(M + v); float mn = max(dot(n, mh), 0.), mg = mn * mn * (a2 - 1.) + 1.;
+  vec3 ml = uMoonColor * shade / (1. + md * md * .00006); col += (albedo * mw + min(a2 / (PI * mg * mg), 6.) * .035 * (.35 + damp) * mw) * ml;
   float fog = 1. - exp(-pow(max(vDepth - 60., 0.) * uFogDensity, 1.35));
   col = mix(col, uFog + uGlow * key * .05, fog);
   gl_FragColor = vec4(col * uDim, vThin * uFade);
@@ -76,10 +82,10 @@ void main() {
 export class Forest {
   readonly group = new THREE.Group();
   readonly uniforms = {
-    uTime: { value: 0 }, uPixel: { value: 0.001 }, uTension: { value: 0 }, uHer: { value: new THREE.Vector3(0, 3, 0) }, uHand: { value: new THREE.Vector3(0, 0, -999) }, uHandPull: { value: new THREE.Vector2() },
+    uTime: { value: 0 }, uPixel: { value: 0.001 }, uFrame: { value: 0.6 }, uTension: { value: 0 }, uHer: { value: new THREE.Vector3(0, 3, 0) }, uHand: { value: new THREE.Vector3(0, 0, -999) }, uHandPull: { value: new THREE.Vector2() },
     uBark: { value: null as THREE.Texture | null }, uBarkN: { value: null as THREE.Texture | null }, uFine: { value: null as THREE.Texture | null }, uFineN: { value: null as THREE.Texture | null },
-    uKey: { value: new THREE.Color(0.62, 0.52, 1) }, uSky: { value: new THREE.Color(0.1, 0.09, 0.2) }, uFog: { value: new THREE.Color(0.004, 0.0035, 0.011) }, uGlow: { value: new THREE.Color(0.3, 0.25, 0.6) },
-    uScale: { value: new THREE.Vector2(1, 1) }, uFogDensity: { value: 0.0042 }, uWet: { value: 0.8 }, uFade: { value: 1 }, uDim: { value: 1 }, uLamp: { value: new THREE.Vector3() }, uLampColor: { value: new THREE.Color(0, 0, 0) },
+    uKey: { value: new THREE.Color(0.62, 0.52, 1) }, uSky: { value: new THREE.Color(0.1, 0.09, 0.2) }, uFog: { value: new THREE.Color(0.0028, 0.0024, 0.0085) }, uGlow: { value: new THREE.Color(0.3, 0.25, 0.6) },
+    uScale: { value: new THREE.Vector2(1, 1) }, uFogDensity: { value: 0.0036 }, uWet: { value: 0.8 }, uFade: { value: 1 }, uDim: { value: 1 }, uLamp: { value: new THREE.Vector3() }, uLampColor: { value: new THREE.Color(0, 0, 0) }, uMoon: { value: new THREE.Vector3() }, uMoonColor: { value: new THREE.Color() },
   }; // prettier-ignore
   private meshes: THREE.InstancedMesh[] = [];
   private tile!: Tile;
