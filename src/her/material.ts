@@ -122,7 +122,7 @@ void main() {
   }
   // ---- ash: she burns away from the edges in curling flakes; a violet ember runs ahead of the hole
   if (uAsh > .0001) {
-    vec2 fl = cells(vR * .34); float order = fbm(vR * .075 + 5.) * .62 + h31(floor(vR * .34 * 3.)) * .05 + fl.x * .10 + (vR.y + 22.) / 51. * .30; float a = uAsh * 1.22 - .08, d = order - a;
+    vec2 fl = cells(vR * .34); float order = fbm(vR * .075 + 5.) * .62 + (vnoise(vR * .95 + 40.) - .5) * .09 + fl.x * .10 + (vR.y + 22.) / 51. * .30; float a = uAsh * 1.22 - .08, d = order - a;
     if (d < 0.) discard;
     float ember = exp(-d * 60.), char_ = smoothstep(.16, .02, d); vec3 ashc = vec3(.020, .019, .023) * (.6 + .8 * vnoise(vR * 1.7)); col = mix(col, ashc * (.5 + studio(iv * n, .8) * .8), char_ * .92); alpha = mix(alpha, 1., char_); col += vec3(2.3, 1.0, 2.2) * ember * 1.7;
   }

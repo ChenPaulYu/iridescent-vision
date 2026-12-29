@@ -1,5 +1,5 @@
 /**
- * The score: when everything happens, in seconds of the song. Frozen on 2026-12-29 from the first release (legacy/app.js);
+ * The score: when everything happens, in seconds of the song. Frozen on 2026-12-29 from the first release;
  * tests/score.test.ts holds a second copy, so a cue cannot drift unnoticed. Pictures are functions of these times.
  */
 export const CUE = {
