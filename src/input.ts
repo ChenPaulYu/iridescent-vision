@@ -18,10 +18,10 @@ export function listen(show: Show, canvas: HTMLCanvasElement): (dt: number) => v
     const n = show.camera.position.clone().sub(show.mask.position).normalize();
     plane.setFromNormalAndCoplanarPoint(n, show.mask.position.clone().addScaledVector(n, 10));
     if (!pulling) {
-      const hit = ray.intersectObject(show.mask, false)[0];
+      const hit = show.meets(ray);
       if (!hit) return;
       pulling = true;
-      show.springs.grab(hit.point.clone().applyMatrix4(inv.copy(show.mask.matrixWorld).invert()));
+      show.springs.grab(hit.clone().applyMatrix4(inv.copy(show.mask.matrixWorld).invert()));
       once(pull);
       canvas.style.cursor = "grabbing";
     }
@@ -81,9 +81,11 @@ export function listen(show: Show, canvas: HTMLCanvasElement): (dt: number) => v
     show.handSeen += ((wasMoved || pressed ? 1 : 0.25) - show.handSeen) * (1 - Math.exp(-dt * 2.5));
     // glass that is lit sings: three notes in turn, for as long as the light moves on it
     const singing = show.time >= CUE.handLight && show.time < CUE.shake;
-    if (singing && wasMoved) over = ray.intersectObject(show.mask, false).length > 0;
+    if (singing && wasMoved) over = show.meets(ray) !== null;
     if (singing && wasMoved && over) once(hum[song]);
     else if (hum[song].cells.activeVoices.value > 0 && (!singing || !wasMoved || !over)) { hum[song].stopAll(); song = (song + 1) % hum.length; } // prettier-ignore
+    if (soft() && wasMoved && !pressed) canvas.style.cursor = show.meets(ray) ? "grab" : ""; // she can be taken hold of
+    else if (!soft() && !inside() && !pressed) canvas.style.cursor = "";
     wasMoved = false;
     if (inside()) {
       const face = !pressed && ray.intersectObject(show.chamber.portrait, false).length > 0;

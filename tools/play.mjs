@@ -16,7 +16,7 @@ try {
   ab("screenshot", `${out}/0-opening.png`);
   ab("click", "#opening .seed"); js(SPY); await wait(1800); // prettier-ignore
   let a = state(); say("the seed starts the song", a.t > 0.5 && a.t < 20, a); // prettier-ignore
-  mouse("move", cx, cy + 40); mouse("down"); mouse("move", cx + 60, cy + 10); await wait(250); mouse("move", cx + 150, cy - 40); await wait(500); // prettier-ignore
+  await go(16); mouse("move", cx, cy + 40); await wait(120); say("the hand says that she can be held", js("document.querySelector('canvas').style.cursor") === "grab"); mouse("down"); mouse("move", cx + 60, cy + 10); await wait(250); mouse("move", cx + 150, cy - 40); await wait(500); // prettier-ignore
   a = state(); ab("screenshot", `${out}/1-pull.png`); say("pulling her stretches and sounds", a.ten > 0.3 && a.n.pull === 1, a); // prettier-ignore
   mouse("up"); await wait(900); a = state(); say("letting go sounds and she springs back", a.n.letGo === 1 && a.ten < 0.15, a); // prettier-ignore
   mouse("move", 40, 40); mouse("down"); mouse("move", 90, 90); await wait(200); mouse("up"); a = state(); say("pulling at nothing does nothing", a.n.pull === 1, a.n); // prettier-ignore

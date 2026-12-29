@@ -58,7 +58,7 @@ export const SHOTS: readonly Shot[] = [
   { at: CUE.flake, from: [0, 2, 112], to: [8, 2, 98] },
   { at: beat(31), from: [6, 6, 122], to: [2, 4, 112], aim: [24, 6, 0], aimTo: [30, 8, 0], fov: 38 },
   { at: CUE.shakeAgain, from: [64, -12, 92], to: [54, -8, 88], dark: true, roll: 0.10 },
-  { at: beat(32.5), from: [-30, 8, 44], to: [-25, 7, 42], aim: [0, 5, 0], fov: 32, roll: -0.05 },
+  { at: beat(32.5), from: [-10, -2, 60], to: [-4, -2, 54], aim: [0, 1, 0], fov: 34, roll: -0.05 },
   { at: CUE.rise, from: [20, -8, 62], to: [10, -10, 72], aim: [0, 3, 0], fov: 36 },
   { at: beat(33.5), from: [0, -8, 96], to: [0, -22, 170] },
 ];

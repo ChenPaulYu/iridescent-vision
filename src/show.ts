@@ -34,6 +34,8 @@ export class Show {
   mask!: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   face!: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   springs!: Springs;
+  /** The coarse cage, for finding out what the hand touches. */
+  touch!: THREE.Mesh;
   private skin!: Skin;
   private ash!: Flakes;
   private faceAsh!: Flakes;
@@ -65,6 +67,10 @@ export class Show {
     this.skin = new Skin(maskShape);
     this.springs = new Springs(maskShape.cage, maskShape.faces);
     this.mask = new THREE.Mesh(this.skin.geometry, herMaterial());
+    const cage = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(this.springs.now, 3)).setIndex(new THREE.BufferAttribute(maskShape.faces, 1)); // prettier-ignore
+    cage.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 3, 0), 90);
+    this.touch = new THREE.Mesh(cage);
+    this.touch.matrixAutoUpdate = false;
     this.face = new THREE.Mesh(new Skin(faceShape).geometry, herMaterial());
     carve.anisotropy = 8; this.mask.material.uniforms.uCarve.value = this.face.material.uniforms.uCarve.value = carve; // prettier-ignore
     this.mask.material.uniforms.uBehind.value = this.behind.texture; // prettier-ignore
@@ -74,6 +80,12 @@ export class Show {
     this.spikes = filings(this.skin.geometry, 5200);
     this.mask.add(this.spikes);
     this.scene.add(this.dust, this.sky.mesh, this.forest.group, this.swarm.group, this.face, this.mask, this.instrument.group, this.ash.mesh, this.faceAsh.mesh, this.chamber.group);
+  }
+  /** Where a ray meets her, if it does. */
+  meets(ray: THREE.Raycaster): THREE.Vector3 | null {
+    this.mask.updateMatrixWorld();
+    this.touch.matrixWorld.copy(this.mask.matrixWorld);
+    return ray.intersectObject(this.touch, false)[0]?.point ?? null;
   }
   /** Compiles every material while the seed still glows, so that no cue has to wait for it. */
   warm(): void {
@@ -158,7 +170,7 @@ export class Show {
     const hard = t >= CUE.magnet ? 1 : 0, surge = Math.max(0, t - CUE.surge), gather = ramp(t, CUE.gather, 2) * (1 - hard); // prettier-ignore
     const flash = decay(t, CUE.magnet, 1.6), seen = decay(t, CUE.light + 0.34, 2.2); // prettier-ignore
     // she floats; a pull sways all of her
-    const L = this.springs.lean, T = this.springs.tension, lift = 92 * surge ** 3.1; // prettier-ignore
+    const L = this.springs.lean, T = this.springs.tension, lift = 58 * surge ** 3.6; // prettier-ignore
     this.mask.position.set(0.7 * Math.sin(t * 0.43) + L.x * 0.03, 0.9 * Math.sin(t * 0.61 + 1) + L.y * 0.03 + lift, 0);
     this.mask.rotation.set(0.030 * Math.sin(t * 0.37 + 2) - L.y * 0.0016, 0.055 * Math.sin(t * 0.29) + L.x * 0.0022, 0.014 * Math.sin(t * 0.33));
     const far = this.frame(t, new THREE.Vector3(0, 3 + Math.min(lift, 14) * 0.5, 0), surge); // prettier-ignore
@@ -166,7 +178,7 @@ export class Show {
     for (const u of [m, f]) { u.uSoft.value = 1 - hard; u.uMagnet.value = hard; u.uGlass.value = u.uAsh.value = 0; u.uTime.value = t; u.uAlpha.value = 1; } // prettier-ignore
     const dim = keys(t, [[0, 0.75], [2.5, 1]]) * (1 + gather * 0.5); // prettier-ignore
     this.spikes.visible = hard > 0; const K = this.spikes.material.uniforms; K.uTime.value = t; (K.uKey.value as THREE.Color).copy(m.uKey.value as THREE.Color); (K.uFill.value as THREE.Color).copy(m.uFill.value as THREE.Color); // prettier-ignore
-    (m.uKey.value as THREE.Color).setRGB(6.6, 5.7, 7.4).multiplyScalar(dim * (1 + flash * 3 + seen * 5)); (m.uFill.value as THREE.Color).setRGB(1.15, 1.2, 3.1).multiplyScalar(dim * (1 + seen * 2)); // prettier-ignore
+    (m.uKey.value as THREE.Color).setRGB(5.0, 4.5, 5.9).multiplyScalar(dim * (1 + flash * 3 + seen * 5)); (m.uFill.value as THREE.Color).setRGB(1.15, 1.2, 3.1).multiplyScalar(dim * (1 + seen * 2)); // prettier-ignore
     (m.uGaze.value as THREE.Vector2).set(clamp((this.hand.x - 0) / 70, -1, 1) * 0.34 * this.handSeen + 0.05 * wander(t, 0.7, 40), clamp((this.hand.y - 18) / 60, -1, 1) * 0.16 * this.handSeen + 0.03 * wander(t, 0.6, 41)); // prettier-ignore
     m.uFlash.value = gather * 0.16 + flash * 0.6; m.uField.value = 0.25 + 0.75 * Math.max(flash, decay(t % 8 < 0 ? 0 : ((t - CUE.magnet) % 8), 0, 1.6) * hard) + surge * 1.2; // prettier-ignore
     K.uField.value = (m.uField.value as number) * ramp(t, CUE.magnet + 0.1, 1.1); // prettier-ignore
@@ -183,7 +195,7 @@ export class Show {
     this.dust.material.uniforms.uTime.value = t; this.dust.material.uniforms.uShow.value = 0.10 + 0.25 * gather + seen + 0.12 * this.handSeen; // prettier-ignore
     worldUniforms.uHaze.value = 0; worldUniforms.uDawn.value = 0; // prettier-ignore
     P.focus = far - 4; P.range = far > 100 ? 34 : 9; P.aperture = far > 100 ? 0.72 : 0.6; P.ripple = 0.5 * Math.max(0, Math.sin((t - 1.4) * 1.5708)) ** 6 * (t < 27 ? 1 : 0.4) + gather * 0.8; P.rippleT = t; // prettier-ignore
-    P.white = flash ** 1.4 * (t < CUE.magnet + 0.05 ? 1 : 1) + seen ** 1.6; P.bloom = 0.5 + gather * 0.5 + flash * 1.6 + seen * 2.4; P.exposure = 1.12 + surge * 0.4; P.streak = clamp(surge - 0.35) * 0.9; // prettier-ignore
+    P.white = flash ** 1.4 * (t < CUE.magnet + 0.05 ? 1 : 1) + seen ** 1.6; P.bloom = 0.5 + gather * 0.5 + flash * 1.6 + seen * 2.4; P.exposure = 1.12 + surge * 0.4; P.streak = clamp((surge - 0.55) / 0.75) * 0.55; // prettier-ignore
     P.iris = t >= CUE.light && t < CUE.light + 0.34 ? smooth((t - CUE.light) / 0.34) : 0;
     P.black = smooth((t - CUE.black) / 0.12);
   }

@@ -77,7 +77,7 @@ void main() {
       vec3 en = normalize(wg + .10 * iv * vec3(0.)); c = e * (uKey * max(dot(en, L1), 0.) * .8 + uFill * .25 + uHandColor * .5) * ao + studio(reflect(-wv, en), .02) * (.035 + .9 * pow(1. - max(dot(en, wv), 0.), 5.)) * .30 + uKey * smoothstep(.17, .09, length(q - vec2(-.34, .30))) * .45; c *= mix(.25, 1., smoothstep(21.35, 20.75, vR.y)); }
     if (metal) { float hammer = vnoise(vR * 1.9), scratch = vnoise(vec3(vR.x * 21., vR.y * 2.5, vR.z * 9.)), line = 0.;
       if (pendant) { vec2 q = vR.xy - vec2(-.42, 3.2); float rd = length(vec2(q.x, q.y + 3.2)); line = smoothstep(.10, .03, abs(fract(rd * 1.35) - .5)) * step(.5, on.z) * smoothstep(1.9, 1.5, abs(q.x)); }
-      vec3 hg = dnoise(vR * 1.9) * (pendant ? .42 : .10); vec3 mm = iv * normalize(n - normalMatrix * (hg - on * dot(hg, on))); float tarnish = smoothstep(.35, .70, fbm(vR * .9 + 4.)) * (1. - .6 * smoothstep(.7, 1., vI.y)); bool horn_ = !pendant && vR.y < -5. && abs(vR.x + .42) > 4.;
+      vec3 hg = dnoise(vR * .9) * (pendant ? .30 : .10); vec3 mm = iv * normalize(n - normalMatrix * (hg - on * dot(hg, on))); float tarnish = smoothstep(.35, .70, fbm(vR * .9 + 4.)) * (1. - .6 * smoothstep(.7, 1., vI.y)); bool horn_ = !pendant && vR.y < -5. && abs(vR.x + .42) > 4.;
       vec3 f1 = horn_ ? vec3(.30, .235, .20) * mix(.30, 1., smoothstep(6.2, 7.3, vR.z)) : mix(vec3(.80, .66, .58), vec3(.20, .14, .17), tarnish + line * .5); float mr = horn_ ? .34 : mix(.20, .50, tarnish); vec3 re = reflect(-wv, mm); mr = sqrt(mr * mr + haste); c = f1 * studio(re, mr) * (horn_ ? .22 : .72) * ao; for (int i = 0; i < 2; i++) { vec3 L = i == 0 ? L1 : L2; c += f1 * (i == 0 ? uKey : uFill) * min(ggx(max(dot(mm, normalize(L + wv)), 0.), mr * mr), 5.) * max(dot(mm, L), 0.) * .16 * ao; } if (horn_) c += vec3(.030, .020, .018) * uKey * max(dot(mm, L1), 0.) * ao; }
     col += c * uSoft * uForestDim;
   }
@@ -90,7 +90,7 @@ void main() {
     c += (f0 + (1. - f0) * fr) * studio(reflect(-wv, wn), rough) * .10 * ao * crease;
     float glint = step(.90, h31(floor(vR * 5.))) * pow(max(dot(normalize(wn + (h33(floor(vR * 5.)) - .5) * .8), normalize(L1 + wv)), 0.), 60.); c += glint * fine * uKey * .10 * ao;
     float th = acos(clamp((vR.y - 3.2) / 25.4, -.999, .999)), flow = fract(th / PI * 2. - uTime * .10), pulse = smoothstep(0., .16, flow) * smoothstep(.42, .16, flow); c += vec3(.055, .040, .170) * smoothstep(.05, .35, -cut) * (.35 + pulse * 1.6 + uField * 1.2) * ao; // the force glows faintly in the cuts
-    if (metal || eye) { vec3 hg = dnoise(vR * 1.9) * .40, st = studio(reflect(-wv, iv * normalize(n - normalMatrix * (hg - on * dot(hg, on)))), .24); c = eye ? vec3(.006, .005, .010) + st * .030 + vec3(.10, .07, .30) * smoothstep(1., .2, length((vR.xy - vec2(vR.x > 0. ? 3.55 : -4.35, 20.55)) / .9)) * (.25 + uField) : vec3(.26, .245, .30) * st / (1. + st.b * .5) * ao; }
+    if (metal || eye) { vec3 hg = dnoise(vR * .8) * .28, st = studio(reflect(-wv, iv * normalize(n - normalMatrix * (hg - on * dot(hg, on)))), .24); c = eye ? vec3(.006, .005, .010) + st * .030 + vec3(.10, .07, .30) * smoothstep(1., .2, length((vR.xy - vec2(vR.x > 0. ? 3.55 : -4.35, 20.55)) / .9)) * (.25 + uField) : vec3(.26, .245, .30) * st / (1. + st.b * .5) * ao; }
     col += c * uMagnet * uForestDim;
   }
   // ---- glass, with liquid metal creeping over it
@@ -116,7 +116,7 @@ void main() {
       // the casting is broken off at the neck
       float torn = vR.y + 13.5 + 4.5 * fbm3(vR * .28) + 1.2 * vnoise(vR * 1.3); if (torn < 1.8) discard; g += vec3(.75, .50, .42) * uKey * .02 * smoothstep(.45, .05, torn - 1.8);
     }
-    if (metal || eye) { cover = 1.; vec3 hg = dnoise(vR * 1.5) * .46; vec3 hm = iv * normalize(n - normalMatrix * (hg - on * dot(hg, on))), wm = world(reflect(-wv, hm), .06 + haste); mc = vec3(.80, .74, .84) * wm / (1. + wm.b * .30) * mix(.25, 1., ao * vI.y); if (eye) mc *= .5; }
+    if (metal || eye) { cover = 1.; vec3 hg = dnoise(vR * .8) * .30; vec3 hm = iv * normalize(n - normalMatrix * (hg - on * dot(hg, on))), wm = world(reflect(-wv, hm), .06 + haste); mc = vec3(.80, .74, .84) * wm / (1. + wm.b * .30) * mix(.25, 1., ao * vI.y); if (eye) mc *= .5; }
     vec3 c = mix(g, mc, cover); vec3 hl = uHandLight - vW; float hd = length(hl); c += uHandColor * (ggx(max(dot(wn, normalize(hl / hd + wv)), 0.), .16) * .030 + .05) / (1. + hd * hd * .0012);
     col = mix(col, c, uGlass); alpha = 1.;
   }

@@ -1,72 +1,67 @@
 # Iridescent Vision
 
-An interactive WebGL music-video experience about human civilization — journeying from the primitive age to the post-tech era. A goddess's head symbolizes everything we believed in across different times, leading us toward our next destination. And what is the future going to be? Maybe it's just a vision that keeps repeating itself.
+An interactive music video that runs in the browser. A goddess is remade by every age that believed in her: she waits as skin and carved ebony in a forest of roots, hardens into magnetic ore, turns to glass with liquid metal running over it, and burns away. What is left is a stone room with words in the air.
 
-**Live: <https://chenpaulyu.github.io/iridescent-vision/>**
+**Live: <https://chenpaulyu.github.io/iridescent-vision/>** (sound on)
 
-> Use Chrome, sound on. The piece is a single ~2-minute ritual driven by its soundtrack — click the ember to begin.
+## What you can do
 
-## The Four Acts
+| When | Gesture |
+|---|---|
+| 0:00 | Take hold of her and pull. Let go and she springs back. |
+| 0:29 | Click to throw off the metal that clings to her. A double click throws all of it. |
+| 1:08 | Move over the glass to light it and make it sing. The left and right arrow keys turn the view. |
+| 2:09 | Drag to look round. Touch a flying line to pin it to the ceiling; pin them all and the poem shows whole. Touch the portrait to meet the artist. |
 
-The goddess mask's material progression **is** the narrative spine: each age remakes her out of what it believes in.
+The wheel or a pinch leans in at any time. If you touch nothing, everything still happens on time.
 
-| Act | Age | Goddess | Environment | Interaction |
-|---|---|---|---|---|
-| **I · Awakening** | Primal | Soft rubber-gel body — touchable, embodied | Underwater silk tunnel, god rays breaking through the surface, drifting motes | Pull and deform the mask with the cursor; a light follows your hand |
-| **II · Ascension** | Agrarian → Industrial | Magnetized — dark magnetite with field lines converging at her poles | The same tunnel accelerating and brightening; orbiting spheres collide with her; the climax lifts her skyward | Click to scatter the spheres |
-| **III · Orbit** | Post-Tech | Refractive glass — light fractures inside her as she turns transparent | Blackout cut into a luminous void: astrolabe rings, Sri Yantra, cosmic dust | None — you become a witness |
-| **IV · Reflection** | Cyclical Future | Dissolves into gold dust — the dust the cycle will be reborn from | The dome decomposes; everything returns to ambient stillness | — |
-| **Coda** | — | — | A stone chamber: the poster of this age fused into carved walls, a rhymed epitaph (one of three, chosen at random each playthrough) chiseled overhead | Click the floating portrait to meet the artist |
-
-## Architecture
+## How it is built
 
 ```
 src/
-├── app.js                    # Orchestrator: Tone-driven timeline, mask materials, scene wiring
-├── core/
-│   ├── PostPipeline.js       # Bloom → ACES tonemap → film grain → vignette → chromatic aberration
-│   ├── PaletteCoordinator.js # One palette source of truth, broadcast to every subsystem
-│   └── easing.js             # Shared easing curves
-├── FiberForestBackground.js  # Acts I–II environment: silk-veil tunnel + drifting sparkles
-├── SoftVolume.js             # Act I: spring-mesh pull interaction (rubber body)
-├── Gravity.js                # Act II: Oimo physics spheres orbiting the magnetized mask
-├── GlassSkin.js              # Act III: cube-camera refraction + internal light-fracture shader
-├── HeadMove.js               # Acts III–IV: spline head choreography (shake / flake / up / rotate)
-├── CosmicDome.js             # Astrolabe, Sri Yantra, mantra field, shared dust-particle pool
-├── EnvironmentDome.js        # Palette-recolored luminance dome behind the glass acts
-├── Activity.js               # Coda: the inscribed stone chamber + portrait link
-└── textures/generated/       # AI-generated, hand-curated assets (see docs/asset-brief.md)
+├── score.ts          when everything happens, in seconds of the song (frozen by tests/score.test.ts)
+├── shots.ts          the cut: every camera, each beginning on a beat or a cue
+├── show.ts           paints the picture that belongs to second t
+├── input.ts          the visitor's hand
+├── audio/engine.ts   the song and the noises, on @audiorective/core
+├── forest/           the root forest: one lit tile that repeats along the passage and upward
+├── her/              her two bodies, the springs of the soft mask, and one material for all four ages
+├── metal/            the lumps that the magnet draws in, and the iron filings
+├── orbit/            haze, engraved rings, the ring of sparks
+├── ash/              the flakes she burns into
+├── chamber/          the carved room
+└── stage/post.ts     depth of field, glow, film grain
 ```
 
-Key design decisions:
+- **The picture is a function of song time.** Any second can be opened directly (`?t=85`), looks the same on every screen, and can be rendered frame by frame. Only what a visitor did is remembered.
+- **The light in the forest was traced in Blender** and is stored per vertex, so the browser draws thousands of roots without computing shadows.
+- **The glass really bends what stands behind it:** the scene is drawn once without the mask, and the mask reads that picture through its own thickness.
+- **Slow machines** lose sharpness first and then the finest roots, never smoothness.
 
-- **Everything is scheduled against `Tone.Transport`**, never wall-clock — visual cues can't drift from the soundtrack. The full ending timeline is documented in [`docs/vision.md`](docs/vision.md).
-- **Mask material relay** — `SoftVolume`, `Gravity` and `GlassSkin` each swap `mesh.material` wholesale for their act; per-act material identity lives in the material each mode owns, not in a shared base.
-- **Generated-asset pipeline** — matcaps, the dome, silk veil, particle sprite and the opening ember are AI-generated images curated against explicit acceptance checklists ([`docs/asset-brief.md`](docs/asset-brief.md)), then wired into custom shaders (tri-planar relief, view-space matcap sampling, luminance recoloring).
-- **One post-processing chain** (`PostPipeline`) carries the piece's analog register: capped-resolution bloom, ACES with a shadow-deepening S-curve, luminance-weighted animated grain, and an adaptive quality governor that steps pixel ratio down under sustained load.
-- **A logarithmic depth buffer** is required — the mask mesh has near-coincident shell faces that z-fight at scene distances under a standard depth buffer. Custom `ShaderMaterial`s must include the `logdepthbuf` shader chunks manually.
-
-Docs worth reading before touching visuals: [`docs/style-anchor.md`](docs/style-anchor.md) (palette and tone rules — the MV reference stills win every argument) and [`docs/vision.md`](docs/vision.md) (what happens in each beat and how it is implemented).
-
-## Run Locally
+## Work on it
 
 ```bash
-npm install        # install dependencies
-npm run dev        # dev server (Vite, port 5174)
-npm run build      # production bundle → dist/
-npm run preview    # preview the production build
-```
-
-## Deploy
-
-```bash
+npm install
+npm run dev         # http://localhost:5174
+npm test
 npm run build
-npm run deploy     # publish dist/ to the gh-pages branch
+npm run deploy      # publishes dist/ to GitHub Pages
 ```
 
-GitHub Pages serves from the `gh-pages` branch; `vite.config.js` uses relative asset paths (`base: './'`) so the subpath deployment works without extra configuration.
+| Tool | Makes |
+|---|---|
+| `tools/blender/forest.py` | `public/data/forest.bin`: grows and lights the roots |
+| `tools/blender/her.py` | `public/data/her.bin`: her bodies, from `art/models` |
+| `tools/carving.py` | the carving on the mask |
+| `tools/stone.py` | the carved walls |
+| `tools/shoot.mjs`, `tools/record.mjs` | exact stills, and the whole film frame by frame |
+| `tools/play.mjs` | plays the site with a real mouse and checks every gesture |
+
+The Blender scripts need `pip install bpy numpy` on Python 3.11 and a GPU. `docs/style-anchor.md` holds the rules for colour and tone; `docs/first-release/` describes the version this one replaces.
 
 ## Credits
 
-- **Original work, artwork, music & concept** — [Sonia Lai](https://github.com/Sonia-lai/Iridescent-Vision). This repository continues her project: the soundtrack, poster, portrait and the music-video reference frames are hers.
-- **Visual-quality pass, interaction & closing chamber** — [Paul Chen](https://github.com/ChenPaulYu).
+- **Song and original music video:** *Iridescent Vision*, [Sonia Calico feat. Taj Raiden](https://www.youtube.com/watch?v=ybhHULq5148); visuals of the video by Celso Urroz.
+- **First interactive version (2019):** Sonia Lai, [lojoyu](https://github.com/lojoyu) and [Paul Chen](https://github.com/ChenPaulYu). The mask, the head, the portrait and the sounds come from it ([original repository](https://github.com/Sonia-lai/Iridescent-Vision)).
+- **Remake (2026):** Paul Chen.
+- Bark and rock scans from [Poly Haven](https://polyhaven.com) (CC0). Typeface Gelasio (OFL).

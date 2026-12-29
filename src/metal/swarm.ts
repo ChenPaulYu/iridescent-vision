@@ -14,17 +14,19 @@ function random(seed: number): () => number {
   let s = seed;
   return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; // prettier-ignore
 }
-/** A ball of crumpled foil: folds run through each other at every size, with soft ridges and deep pits. */
+/** A ball of crumpled foil: big planes pressed flat by a hand, sharp ridges where they meet, and small creases that run across them. */
 function lump(seed: number): THREE.BufferGeometry {
-  const r = random(seed), g = mergeVertices(new THREE.IcosahedronGeometry(1, 18).deleteAttribute("uv").deleteAttribute("normal")), p = g.attributes.position as THREE.BufferAttribute, v = new THREE.Vector3(); // prettier-ignore
-  const folds = Array.from({ length: 34 }, (_, i) => { const f = 1.3 + i * 0.22; return { n: new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize().multiplyScalar(f), q: r() * 9, a: 0.105 / f ** 0.72 }; }); // prettier-ignore
-  const stretch = new THREE.Vector3(0.8 + r() * 0.3, 1 + r() * 0.35, 0.8 + r() * 0.3), w = new THREE.Vector3(); // prettier-ignore
+  const r = random(seed), g = mergeVertices(new THREE.IcosahedronGeometry(1, 20).deleteAttribute("uv").deleteAttribute("normal")), p = g.attributes.position as THREE.BufferAttribute, v = new THREE.Vector3(); // prettier-ignore
+  const dir = (): THREE.Vector3 => new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize();
+  const planes = Array.from({ length: 30 }, (_, i) => ({ n: dir(), d: i < 12 ? 0.62 + r() * 0.2 : 0.8 + r() * 0.14 })), pits = Array.from({ length: 11 }, () => ({ n: dir(), w: 0.10 + r() * 0.2, d: 0.10 + r() * 0.16 })); // prettier-ignore
+  const creases = Array.from({ length: 16 }, () => ({ n: dir().multiplyScalar(1.6 + r() * 3.4), q: r() * 9, a: 0.012 + r() * 0.030 })), stretch = new THREE.Vector3(0.8 + r() * 0.35, 1 + r() * 0.4, 0.8 + r() * 0.35); // prettier-ignore
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i).normalize();
-    w.copy(v).addScaledVector(new THREE.Vector3(Math.sin(v.y * 3 + seed), Math.sin(v.z * 3.7), Math.sin(v.x * 3.3)), 0.22);
-    let d = 0.94;
-    for (const f of folds) { const x = w.dot(f.n) + f.q, t = Math.abs(((x % 1) + 1) % 1 - 0.5) * 2; d += (0.5 - t) * f.a; } // prettier-ignore
-    v.multiplyScalar(Math.max(0.45, d)).multiply(stretch);
+    let d = 1.02;
+    for (const c of planes) { const k = v.dot(c.n); if (k > 0.12) d = Math.min(d, c.d / k); } // prettier-ignore
+    for (const c of pits) { const k = 1 - v.dot(c.n); if (k < c.w) d -= c.d * (1 - k / c.w); } // prettier-ignore
+    for (const c of creases) { const x = v.dot(c.n) + c.q, t = Math.abs((((x % 1) + 1) % 1) - 0.5) * 2; d -= c.a * Math.max(0, 1 - t * 3.2) - c.a * 0.4 * t; } // prettier-ignore
+    v.multiplyScalar(Math.max(0.4, d)).multiply(stretch);
     p.setXYZ(i, v.x, v.y, v.z);
   }
   g.computeVertexNormals();
@@ -54,9 +56,9 @@ export class Swarm {
       uniforms: { ...worldUniforms, uKey: { value: new THREE.Color(3.1, 2.7, 4.6) }, uShow: { value: 1 }, uDim: { value: new THREE.Color(1, 1, 1) } },
       vertexShader: /* glsl */ `varying vec3 vN, vW, vL; void main() { mat4 m = modelMatrix * instanceMatrix; vec4 w = m * vec4(position, 1.); vW = w.xyz; vL = position + vec3(instanceMatrix[3].w); vN = normalize(mat3(m) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: /* glsl */ `varying vec3 vN, vW, vL; uniform vec3 uKey, uDim; uniform float uShow; ${NOISE} ${WORLD}
-        void main() { vec3 v = normalize(cameraPosition - vW), n0 = normalize(vN); float px = length(fwidth(vL)), fine = 1. - smoothstep(.05, .22, px); vec3 dg = dnoise(vL * 5.) * .10 * fine; vec3 n = normalize(n0 - (dg - n0 * dot(dg, n0))); vec3 fw = fwidth(n0); float haste = min(dot(fw, fw) * .7, .25);
-          float tone = fbm3(vL * 1.6), rough = mix(.20, .42, tone) + haste; vec3 f0 = mix(vec3(.42, .40, .46), vec3(.66, .63, .70), tone), rf = reflect(-v, n), st = studio(rf, rough); st = st / (1. + st.b * .45); float fr = pow(1. - max(dot(n, v), 0.), 5.);
-          vec3 back = haze(rf) * uHaze * .5, c = (f0 + (1. - f0) * fr) * (st * .62 + back); vec3 L = normalize(vec3(-.52, .74, .60)), h = normalize(L + v); c += f0 * uKey * (pow(max(dot(n, h), 0.), 40.) * .10 + max(dot(n, L), 0.) * .022);
+        void main() { vec3 v = normalize(cameraPosition - vW), n0 = normalize(vN); float px = length(fwidth(vL)), fine = 1. - smoothstep(.05, .22, px); vec3 dg = dnoise(vL * 2.6) * .13 + dnoise(vL * 9.) * .05 * fine; vec3 n = normalize(n0 - (dg - n0 * dot(dg, n0))); vec3 fw = fwidth(n0); float haste = min(dot(fw, fw) * .7, .25);
+          float tone = fbm3(vL * 1.6), rough = mix(.07, .26, tone) + haste; vec3 f0 = mix(vec3(.42, .40, .46), vec3(.66, .63, .70), tone), rf = reflect(-v, n), st = studio(rf, rough); st = st / (1. + st.b * .30); float fr = pow(1. - max(dot(n, v), 0.), 5.);
+          vec3 back = haze(rf) * uHaze * .5, c = (f0 + (1. - f0) * fr) * (st * .80 + back); vec3 L = normalize(vec3(-.52, .74, .60)), h = normalize(L + v); c += f0 * uKey * (pow(max(dot(n, h), 0.), 40.) * .10 + max(dot(n, L), 0.) * .006);
           c *= .35 + .65 * smoothstep(-.9, .5, n0.y + dot(n0, v)); float dirt = smoothstep(.52, .75, fbm3(vL * 2.7 + 4.)); c = mix(c, vec3(.010, .008, .012), dirt * .6); c = c * uDim * uShow; float air = 1. - exp(-pow(max(length(cameraPosition - vW) - 60., 0.) * .0062, 1.3)); c = mix(c, mix(haze(-v), vec3(1.25, 1.2, 1.35), uDawn), air * uHaze); gl_FragColor = vec4(c, 1.); }`,
     });
     for (let k = 0; k < 4; k++) { const m = new THREE.InstancedMesh(lump(k * 31 + 5), this.material, N / 4); m.frustumCulled = false; this.meshes.push(m); this.group.add(m); } // prettier-ignore

@@ -1,6 +1,6 @@
 """her.py out.bin : welds the mask and the head within, sorts them into parts and traces how much light reaches every point."""
 import bpy, bmesh, sys, os, json, struct, math, numpy as np
-OUT = sys.argv[1]; SRC = os.path.join(os.path.dirname(__file__), '../../legacy/models/')
+OUT = sys.argv[1]; SRC = os.path.join(os.path.dirname(__file__), '../../art/models/')
 def load(f):
     bpy.ops.import_scene.gltf(filepath=SRC + f); o = [o for o in bpy.context.selected_objects if o.type == 'MESH'][0]
     bpy.context.view_layer.update(); o.data.transform(o.matrix_world); bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-3); bmesh.ops.triangulate(bm, faces=bm.faces); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.verts.ensure_lookup_table(); bm.verts.index_update()
@@ -37,7 +37,7 @@ def island(k):
     keep = A[2] == k; ix = np.full(len(Vm), -1); ix[keep] = np.arange(keep.sum()); f = A[1][keep[A[1]].all(1)]; return Vm[keep], ix[f]
 def thick(v, f, d):                                                            # the pendant's own outline, given a body and a rounded edge
     me = bpy.data.meshes.new('p'); me.from_pydata(v.tolist(), [], f.tolist()); o = bpy.data.objects.new('p', me); bpy.context.scene.collection.objects.link(o); bpy.context.view_layer.objects.active = o; o.select_set(True)
-    for t, kw in (('REMESH', dict(mode='VOXEL', voxel_size=.10)), ('SMOOTH', dict(factor=.6, iterations=9))):
+    for t, kw in (('REMESH', dict(mode='VOXEL', voxel_size=.12)), ('SMOOTH', dict(factor=.6, iterations=40))):
         if t == 'REMESH': s = o.modifiers.new('s', 'SOLIDIFY'); s.thickness = d; s.offset = 0; bpy.ops.object.modifier_apply(modifier='s')
         q = o.modifiers.new('q', t); [setattr(q, a, b) for a, b in kw.items()]; bpy.ops.object.modifier_apply(modifier='q')
     q = o.modifiers.new('d', 'DECIMATE'); q.ratio = min(1, 7000 / max(1, len(o.data.polygons) * 2)); bpy.ops.object.modifier_apply(modifier='d'); bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.triangulate(bm, faces=bm.faces); bm.verts.index_update(); V = np.array([x.co[:] for x in bm.verts]); F = np.array([[x.index for x in g.verts] for g in bm.faces]); bm.free(); bpy.data.objects.remove(o); return V, F
