@@ -1,0 +1,56 @@
+/**
+ * What her body does with the song. Every number here is a sound that can be heard: the bass that presses her flat, the rasp that wrenches her,
+ * the beeps that make the glass jump, the blows that knock her from one pose into the next. Measured with tools/song.py.
+ */
+import { clamp, ramp } from "./score";
+
+/** Bass strikes of the glass age, and how hard. */
+export const PRESS: readonly (readonly [number, number])[] = [[68.1, 0.8], [71.88, 1], [74.0, 0.6], [74.7, 0.6], [75.18, 0.55], [75.67, 1.1], [79.45, 1], [81.53, 0.7], [83.22, 0.8], [84.98, 0.5], [86.53, 0.5], [87.02, 0.8], [89.72, 0.7], [90.8, 0.9], [92.42, 0.5], [94.57, 0.8], [97.27, 0.6]];
+/** Rasping bursts: each wrenches her the other way. */
+const RASP: readonly number[] = [69.05, 69.27, 69.5, 69.75, 70.92, 71.05, 71.17, 71.27, 72.83, 73.05, 73.28, 74.93, 76.62, 76.82, 77.07, 77.32, 78.47, 78.72, 78.83, 79.3, 80.38, 80.6, 80.85, 83.7, 84.62, 85.57, 87.48, 88.4, 89.35, 91.25, 92.18, 93.13, 95.03, 95.97, 96.9];
+const BEEP: readonly number[] = [82.25, 82.62, 83.08];
+/** Lets go of her in the last seconds before the fire: one crack for every cut of the voice. */
+const CHOP: readonly number[] = [111.57, 111.78, 111.9, 112.25, 112.6, 112.97, 113.33];
+
+/** A blow: when, where it leaves her (side, down, towards the lens) and how far she tilts and turns. She is not put back. */
+export interface Blow { at: number; force: number; x: number; y: number; z: number; tilt: number; turn: number } // prettier-ignore
+const b = (at: number, force: number, x: number, y: number, z: number, tilt: number, turn: number): Blow => ({ at, force, x, y, z, tilt, turn }); // prettier-ignore
+export const BLOWS: readonly Blow[] = [
+  b(98.4, 0.5, 8, -1, 0, -0.10, 0.22), b(100.25, -0.62, -7, -2.5, 3, 0.16, -0.30), b(102.13, 0.78, 8, -3, -6, -0.20, -0.42), b(104.02, -0.9, -3, -5, 9, 0.26, -0.16),
+  b(105.91, 1.35, 17, -8, 2, -0.46, 0.55), b(107.8, -0.6, 7, -9, 4, -0.20, 0.1), b(109.69, -0.95, -13, -9.5, 3, 0.40, -0.5), b(111.57, 0.6, -2, -11, 4, 0.16, -0.12), b(112.52, 0.5, 3, -11, 5, -0.12, 0.06),
+]; // prettier-ignore
+
+/** Arrives hard, goes too far, and settles heavily. */
+const thrown = (e: number): number => (e <= 0 ? 0 : 1 - Math.exp(-5.2 * e) * Math.cos(14 * e));
+const ring = (e: number, f: number, d: number): number => (e < 0 || e > 3 ? 0 : Math.exp(-d * e) * Math.sin(f * e));
+
+/** Where the blows have left her by `t`. */
+export function pose(t: number): { x: number; y: number; z: number; tilt: number; turn: number } {
+  const p = { x: 0, y: 0, z: 0, tilt: 0, turn: 0 }, back = 1 - ramp(t, 113.5, 3.2); // prettier-ignore
+  let was: Blow = b(0, 0, 0, 0, 0, 0, 0);
+  for (const w of BLOWS) { const k = thrown(t - w.at) * back; p.x += (w.x - was.x) * k; p.y += (w.y - was.y) * k; p.z += (w.z - was.z) * k; p.tilt += (w.tilt - was.tilt) * k; p.turn += (w.turn - was.turn) * k; was = w; } // prettier-ignore
+  return p;
+}
+/** How much she is pressed together: above 0 flat and wide, below 0 long and thin. */
+export const press = (t: number): number => PRESS.reduce((s, [at, a]) => { const e = t - at; return e < 0 || e > 2 ? s : s + a * (Math.min(1, e / 0.035) * Math.exp(-5.5 * e) * Math.cos(13 * e)); }, 0);
+/** How far she is wrenched, and which way. */
+export const wrench = (t: number): number => RASP.reduce((s, at, i) => s + (i % 2 ? -1 : 1) * ring(t - at, 26, 9), 0);
+/** Jumps of the glass: three positions, one for each beep, held in between. */
+export const kink = (t: number): number => (t < BEEP[0] || t > 83.2 ? 0 : t < BEEP[1] ? 1 : t < BEEP[2] ? -1.3 : 1.8);
+/** 0 to 1 in steps: how far the last fracture has opened. */
+export const chop = (t: number): number => CHOP.reduce((s, at) => s + clamp((t - at) / 0.05) * (0.8 + 0.2 * Math.exp(-6 * Math.max(0, t - at))), 0) / CHOP.length;
+
+/** The single lumps that are watched from arrival to parting: touch, how long it holds on, where, how big, and the way it comes and goes. */
+export interface Visit { touch: number; part: number; at: readonly [number, number, number]; size: number; from: readonly [number, number, number]; to: readonly [number, number, number] } // prettier-ignore
+export const VISITS: readonly Visit[] = [
+  { touch: 30.28, part: 37.5, at: [-6.6, 16.6, 8.9], size: 3.6, from: [-46, 26, 60], to: [-70, 40, 50] },
+  { touch: 42.08, part: 44.3, at: [6.0, -12.2, 7.2], size: 3.9, from: [60, -30, 50], to: [70, 10, 70] },
+];
+/** Where that lump is at `t`, how deep it sits, and how much of the hollow is left after it has gone. */
+export function visit(v: Visit, t: number): { on: boolean; far: number; way: readonly [number, number, number]; dent: number } {
+  const before = v.touch - t, after = t - v.part; // prettier-ignore
+  if (before > 0.62 || after > 2.4) return { on: false, far: 1, way: v.from, dent: 0 };
+  if (before > 0) return { on: true, far: (before / 0.62) ** 1.15, way: v.from, dent: 0 };
+  if (after < 0) { const e = -before, pull = clamp(1 - -after / 0.55); return { on: true, far: 0.045 * pull * pull, way: v.to, dent: (1 + 0.75 * Math.exp(-6 * e) * Math.cos(17 * e)) * Math.min(1, e / 0.04) * (1 - 1.9 * pull * pull) }; } // it sinks in, rocks, and is dragged off with the rubber still holding on // prettier-ignore
+  return { on: after < 0.9, far: 0.045 + (after / 0.55) ** 1.3, way: v.to, dent: -0.9 * Math.exp(-7 * after) * Math.cos(15 * after) + 0.95 * Math.exp(-0.9 * after) * (1 - Math.exp(-9 * after)) };
+}

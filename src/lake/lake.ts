@@ -1,5 +1,6 @@
 /** Where the third age plays: black water under her, and an aisle of giant roots that fades into the haze. */
 import * as THREE from "three";
+import type { Blow } from "../dance";
 import { worldUniforms } from "../her/material";
 import { NOISE, WORLD } from "../util/glsl";
 
@@ -52,18 +53,20 @@ function roots(): THREE.BufferGeometry {
 }
 const DROPS = 640;
 /** The water she strikes up: every blow throws a crown of drops, and where they are follows from the time alone. */
-function splash(): THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial> {
+function splash(her: boolean): THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial> {
   const g = new THREE.BufferGeometry(), s = new Float32Array(DROPS * 4 * 4), R = rnd(3), who = new Float32Array(DROPS * 4); // prettier-ignore
   for (let i = 0; i < s.length; i++) s[i] = R(); for (let i = 0; i < who.length; i++) who[i] = i % 4; // prettier-ignore
   g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(DROPS * 12), 3)); g.setAttribute("aSeed", new THREE.BufferAttribute(s, 4)); g.setAttribute("aWho", new THREE.BufferAttribute(who, 1)); // prettier-ignore
   const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...worldUniforms, uTime: { value: 0 }, uPixel: { value: 800 }, uDrop: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, -99, 0)) } },
-    vertexShader: `attribute vec4 aSeed; attribute float aWho; uniform float uTime, uPixel; uniform vec4 uDrop[4]; varying float vA; void main() { vec4 d = uDrop[int(aWho + .5)]; float e = uTime - d.z - aSeed.w * .07, a = aSeed.x * 6.2832, pow_ = d.w * (.45 + .75 * aSeed.y * aSeed.y); vec3 v = vec3(cos(a) * (9. + 13. * aSeed.z), 52. * (.35 + .65 * aSeed.w), sin(a) * (9. + 13. * aSeed.z)) * pow_; vec3 p = vec3(d.x, ${LEVEL.toFixed(1)}, d.y) + vec3(cos(a), 0., sin(a)) * (4. + 5. * d.w) + v * e - vec3(0., 34. * e * e, 0.); vec4 mv = viewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv; float s = (.22 + 1.15 * pow(aSeed.z, 4.)); gl_PointSize = clamp(s * uPixel / -mv.z, 1., 14.); vA = step(0., e) * step(${LEVEL.toFixed(1)}, p.y) * step(.02, d.w) * clamp(s * uPixel / -mv.z, .25, 1.); }`,
+    vertexShader: `attribute vec4 aSeed; attribute float aWho; uniform float uTime, uPixel; uniform vec4 uDrop[4]; varying float vA; void main() {${her ? ` vec4 d = uDrop[int(aWho + .5)]; float e = uTime - d.z - aSeed.w * .10, f = abs(d.w), s_ = sign(d.w); vec3 v = vec3(s_ * (16. + 44. * aSeed.x * aSeed.x), 20. * (aSeed.y - .25), 30. * (aSeed.z - .4)) * (.5 + .7 * f); vec3 p = vec3(d.x + s_ * 7. + 5. * (aSeed.w - .5), d.y + (aSeed.y - .45) * 40., 2. + 10. * aSeed.z) + v * (e + .02) - vec3(0., 26. * e * e, 0.); vec4 mv = viewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv; float s = (.20 + .95 * pow(fract(aSeed.x * 17.3 + aSeed.y * 5.), 6.)) * step(fract(aSeed.z * 31.), .22 + .4 * f); gl_PointSize = clamp(s * uPixel / -mv.z, 0., 14.); vA = step(0., e) * step(LEVEL_, p.y) * step(.02, f) * step(.01, s) * smoothstep(1.7, 1.2, e) * clamp(s * uPixel / -mv.z, .25, 1.); } void unused() {`.replace("LEVEL_", LEVEL.toFixed(1)) : ""} vec4 d = uDrop[int(aWho + .5)]; float e = uTime - d.z - aSeed.w * .07, a = aSeed.x * 6.2832, pow_ = d.w * (.45 + .75 * aSeed.y * aSeed.y); vec3 v = vec3(cos(a) * (9. + 13. * aSeed.z), 52. * (.35 + .65 * aSeed.w), sin(a) * (9. + 13. * aSeed.z)) * pow_; vec3 p = vec3(d.x, ${LEVEL.toFixed(1)}, d.y) + vec3(cos(a), 0., sin(a)) * (4. + 5. * d.w) + v * e - vec3(0., 34. * e * e, 0.); vec4 mv = viewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv; float s = (.22 + 1.15 * pow(aSeed.z, 4.)); gl_PointSize = clamp(s * uPixel / -mv.z, 1., 14.); vA = step(0., e) * step(${LEVEL.toFixed(1)}, p.y) * step(.02, d.w) * clamp(s * uPixel / -mv.z, .25, 1.); }`,
     fragmentShader: `varying float vA; ${NOISE} ${WORLD} ${AIR} void main() { vec2 q = (gl_PointCoord - .5) * 2.; float r = dot(q, q); if (r > 1. || vA < .01) discard; vec3 n = vec3(q.x, -q.y, sqrt(1. - r)); float k = pow(max(dot(n, normalize(vec3(-.5, .7, .5))), 0.), 12.); vec3 c = mix(vec3(.05, .04, .11), vec3(.55, .45, .85), pow(1. - n.z, 1.5)) * (.6 + .8 * uHaze) + vec3(2.6, 2.4, 3.2) * k; gl_FragColor = vec4(mix(c, vec3(1.25, 1.2, 1.35), uDawn), vA * smoothstep(1., .8, r)); }` }); // prettier-ignore
   const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = 5; return p; // prettier-ignore
 }
 
 export class Lake {
-  readonly drops = splash();
+  readonly drops = splash(false);
+  /** Liquid metal thrown off her, away from the blow. */
+  readonly spray = splash(true);
   /** On slow machines the reflection is coarser. */
   plain = false;
   readonly group = new THREE.Group();
@@ -101,13 +104,13 @@ export class Lake {
           vec3 n = normalize(vec3(-g.x, 1., -g.y)); float nv = max(dot(n, -V), 0.02);
           vec2 m = vM.xy / vM.w * .5 + .5; vec3 vn = mat3(viewMatrix) * vec3(n.x, 0., n.z); vec2 o = vec2(vn.x, vn.y - vn.z * .6) * .55 / (1. + dist * .002);
           vec3 r = vec3(0.); float ws = 0.; for (int i = -3; i <= 3; i++) { float w = exp(-float(i * i) * .22); r += min(texture2D(uMirror, clamp(m + o + vec2(0., float(i) * .0028 * (.4 + dist * .004)), .002, .998)).rgb, vec3(12.)) * w; ws += w; } r /= ws;
-          float fr = .02 + .98 * pow(1. - nv, 5.); fr = mix(.10, .80, pow(fr, .85)); // blacker and brighter than water: a mirror of ink
+          float fr = .02 + .98 * pow(1. - nv, 5.); fr = mix(.17, .85, pow(fr, .85)); // blacker and brighter than water: a mirror of ink
           vec3 c = vec3(.004, .003, .012) + r * fr * vec3(.86, .84, .98);
           vec3 R = reflect(V, n); c += world(R, .1) * .05 * length(g) * 3.;
           float f = 1. - exp(-pow(dist / 900., 2.4)); vec3 hd = normalize(vec3(V.x, max(V.y, 0.) + .004, V.z)); gl_FragColor = vec4(mix(mix(c, air(hd), clamp(f, 0., 1.)), vec3(1.25, 1.2, 1.35), uDawn * uDawn * .9), 1.); }`,
     })); // prettier-ignore
     this.water.position.y = LEVEL; this.water.renderOrder = -4; this.water.frustumCulled = false; // prettier-ignore
-    this.group.add(this.drops, this.water, this.giants);
+    this.group.add(this.drops, this.spray, this.water, this.giants);
   }
   resize(w: number, h: number): void { const k = this.plain ? 0.28 : 0.5; this.mirror.setSize(Math.ceil(w * k), Math.ceil(h * k)); }
   /** The same view from under the water. */
@@ -120,13 +123,15 @@ export class Lake {
     const P = new THREE.Plane(new THREE.Vector3(0, 1, 0), -LEVEL + 0.05).applyMatrix4(e.matrixWorldInverse), c = new THREE.Vector4(P.normal.x, P.normal.y, P.normal.z, P.constant), M = e.projectionMatrix.elements, q = new THREE.Vector4((Math.sign(c.x) + M[8]) / M[0], (Math.sign(c.y) + M[9]) / M[5], -1, (1 + M[10]) / M[14]); // prettier-ignore
     c.multiplyScalar(2 / c.dot(q)); M[2] = c.x; M[6] = c.y; M[10] = c.z + 1; M[14] = c.w; e.projectionMatrixInverse.copy(e.projectionMatrix).invert(); // prettier-ignore
   }
-  set(t: number, pixel: number, blows: readonly (readonly number[])[]): void {
+  set(t: number, pixel: number, blows: readonly (readonly number[])[], hits: readonly Blow[]): void {
     this.giants.visible = t >= 68.08; // prettier-ignore
     const U = this.water.material.uniforms, all: [number, number, number][] = []; U.uTime.value = t; // prettier-ignore
-    for (let n = 18; n < 34; n++) all.push([0.07 + (n * 480) / 127, 0.42, 0]);
+    for (let n = 25; n < 34; n++) if (n < 26 || n > 29) all.push([0.07 + (n * 480) / 127, 0.42, 0]);
     for (const b of blows) all.push([b[0] + 0.06, 0.45 + 0.6 * Math.abs(b[1]), 13 * b[1]]);
     const D = this.drops.material.uniforms, big = blows.filter((b) => b[0] + 0.05 <= t && t - b[0] < 3).slice(-4); D.uTime.value = t; D.uPixel.value = pixel; // prettier-ignore
     (D.uDrop.value as THREE.Vector4[]).forEach((v, i) => { const b = big[i]; if (b) v.set(13 * b[1], 0, b[0] + 0.05, 0.35 + 0.75 * Math.abs(b[1])); else v.set(0, 0, -99, 0); }); // prettier-ignore
+    const Y = this.spray.material.uniforms, just = hits.filter((b) => b.at <= t && t - b.at < 2.2).slice(-4); Y.uTime.value = t; Y.uPixel.value = pixel; // prettier-ignore
+    (Y.uDrop.value as THREE.Vector4[]).forEach((v, i) => { const b = just[i]; if (b) v.set(b.x * 0.4, 1 + b.y, b.at, b.force); else v.set(0, 0, -99, 0); }); // prettier-ignore
     const now = all.filter((x) => x[0] <= t && t - x[0] < 9).sort((a, b) => b[0] - a[0]).slice(0, 8);
     (U.uDrop.value as THREE.Vector4[]).forEach((v, i) => { const x = now[i]; if (x) v.set(x[2], 0, x[0], x[1]); else v.set(0, 0, -99, 0); }); // prettier-ignore
   }

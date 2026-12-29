@@ -8,7 +8,8 @@ import { NOISE, WORLD } from "../util/glsl";
 const vertex = /* glsl */ `
 #define DENTS 40
 attribute vec3 aRest; attribute vec4 aInfo;
-uniform float uMagnet, uTime, uBreath, uPixel, uSoft, uGlass, uMouth, uLift; uniform vec2 uTurn; uniform vec4 uDent[DENTS]; uniform vec3 uPeak; // height of the peaks, where the wave runs, its strength
+uniform float uShear, uMagnet, uTime, uBreath, uPixel, uSoft, uGlass, uMouth, uLift; uniform vec2 uTurn; uniform vec4 uDent[DENTS]; uniform vec2 uPush; // how deep the two watched lumps sit; the rest press by their size
+ uniform vec3 uPeak; // height of the peaks, where the wave runs, its strength
  varying vec2 vPress; uniform vec4 uBass; // bass now, and a tenth, two and three tenths of a second ago
 centroid varying vec3 vN, vP, vR, vW, vWN, vO; centroid varying vec4 vI;
 ${NOISE}
@@ -22,10 +23,11 @@ void main() {
   p.y -= uSoft * uMouth * bust_ * step(8., aRest.z) * .55 * exp(-pow((aRest.y - 13.35) / .8, 2.) - pow((aRest.x + .42) / 2.6, 2.)); // the lips part
   // a blow of the bass enters at the chin and runs up through her
   float up_ = (aRest.y + 22.) / 51.; float wave = mix(mix(uBass.x, uBass.y, clamp(up_ * 3., 0., 1.)), mix(uBass.z, uBass.w, clamp(up_ * 3. - 2., 0., 1.)), clamp(up_ * 3. - 1., 0., 1.));
+  p.x += uShear * uGlass * sin(aRest.y * .13 + 1.) * 1.6; p.z += uShear * uGlass * cos(aRest.y * .17) * .8; // wrung like a cloth
   p += normal * uGlass * wave * (.42 * sin(aRest.y * .62 - uTime * 11.) + .24 * sin(aRest.x * .9 + aRest.y * .35 - uTime * 7.));
   // rubber gives: every lump presses a hollow with a soft lip round it, and the bass shakes her like jelly
   vPress = vec2(0.); if (uMagnet > .001) { vec3 slope = vec3(0.); float sink = 0.;
-    for (int i = 0; i < DENTS; i++) { vec4 e = uDent[i]; if (e.w < .01) continue; vec3 d = aRest - e.xyz; float l = length(d) / e.w; if (l > 3.) continue; float a = exp(-l * l * 1.1), b = exp(-pow((l - 1.55) / .45, 2.)), q = min(1., 1.5 / e.w); /* no deeper than she is thick */ sink += e.w * q * (-.62 * a + .13 * b); slope += q * (d / max(l * e.w, .01)) * (.62 * 2.2 * l * a - .13 * 2. * (l - 1.55) / .2025 * b); vPress += vec2(a, b); }
+    for (int i = 0; i < DENTS; i++) { vec4 e = uDent[i]; float own = i == DENTS - 1 ? uPush.x : i == DENTS - 2 ? uPush.y : 1.; if (e.w < .01) continue; vec3 d = aRest - e.xyz; float l = length(d) / e.w; if (l > 3.) continue; float a = exp(-l * l * 1.1), b = exp(-pow((l - 1.55) / .45, 2.)), big = i > DENTS - 3 ? 1. : 0., lip_ = mix(.13, .26, big), q = own * min(1., mix(1.8, 5.5, big) / e.w); /* no deeper than she is thick */ sink += e.w * q * (-.62 * a + lip_ * b); slope += q * (d / max(l * e.w, .01)) * (.62 * 2.2 * l * a - lip_ * 2. * (l - 1.55) / .2025 * b); vPress += vec2(a, b) * clamp(abs(own), 0., 1.2); }
     // the pull from outside draws the rubber up into blunt peaks, most of them at the crown and the chin
     if (uPeak.x > .001) { vec3 g = aRest / 4.3, i0 = floor(g), best = vec3(9.); float bd = 9., id = 0.; for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec3 c_ = i0 + vec3(x, y, z), q = c_ + .5 + (h33(c_ + 5.) - .5) * .7, e = g - q; float l2 = dot(e, e); if (l2 < bd) { bd = l2; best = e; id = h31(c_ + 2.); } }
       vec3 e = best - normal * dot(best, normal); float l2 = dot(e, e), t_ = (aRest.y - 3.2) / 25.4, pole = pow(abs(t_), 2.2), front = smoothstep(.35, .75, normal.z) * (1. - smoothstep(.72, .9, abs(t_))), run = exp(-pow((aRest.x * .8 + aRest.y * .5 - uPeak.y) / 4.5, 2.)) * uPeak.z;
@@ -42,7 +44,7 @@ void main() {
 const fragment = /* glsl */ `
 const vec2 EYE_L = vec2(-6.2, 9.15), EYE_R = vec2(5.85, 8.75);
 varying vec2 vPress;
-uniform vec4 uBass; uniform float uShut, uLid, uLift, uCrack, uWhole; uniform float uSoft, uMagnet, uGlass, uAsh, uMetal, uTime, uFlash, uAlpha, uCarved, uInner, uSeen, uField; uniform vec3 uHandLight; uniform vec2 uGaze; uniform vec3 uHandColor, uKey, uFill, uForestDim;
+uniform vec4 uBass; uniform float uKink, uHot, uShut, uLid, uLift, uCrack, uWhole; uniform float uSoft, uMagnet, uGlass, uAsh, uMetal, uTime, uFlash, uAlpha, uCarved, uInner, uSeen, uField; uniform vec3 uHandLight; uniform vec2 uGaze; uniform vec3 uHandColor, uKey, uFill, uForestDim;
 centroid varying vec3 vN, vP, vR, vW, vWN, vO; centroid varying vec4 vI; uniform sampler2D uCarve, uBehind; uniform vec2 uScreen; uniform mat3 normalMatrix;
 ${NOISE}
 ${WORLD}
@@ -96,7 +98,7 @@ void main() {
     if (eye) { // a wet dark eye that follows the light in the visitor's hand
       vec2 ec = vec2(vR.x > 0. ? 3.55 : -4.35, 20.55) + uGaze, q = (vR.xy - ec) / .92; float rr = length(q), an2 = atan(q.y, q.x), iris = smoothstep(1., .93, rr), pupil = smoothstep(.40, .34, rr), ray = .55 + .45 * vnoise(vec3(an2 * 7., rr * 2.5, 2.));
       vec3 white = vec3(.050, .040, .048) * mix(.10, 1., smoothstep(21.25, 20.35, vR.y)); vec3 ir = mix(vec3(.004, .002, .005), vec3(.052, .026, .080), smoothstep(.95, .45, rr) * ray); vec3 e = mix(mix(white, ir, iris), vec3(.002), pupil); e *= mix(1., .35, smoothstep(.86, 1., rr) * iris);
-      vec3 en = normalize(wg + .10 * iv * vec3(0.)); c = e * (uKey * max(dot(en, L1), 0.) * .8 + uFill * .25 + uHandColor * .5) * ao + studio(reflect(-wv, en), .02) * (.035 + .9 * pow(1. - max(dot(en, wv), 0.), 5.)) * .30 + uKey * smoothstep(.17, .09, length(q - vec2(-.34, .30))) * .45; c *= mix(.25, 1., smoothstep(21.35, 20.75, vR.y)); float ex = (vR.x - ec.x + uGaze.x) / 1.5, side_ = vR.x > 0. ? 1. : -1., lidY = mix(21.55, 20.18, uLid) - .16 * ex * ex * (1. - uLid) + .03 * side_ * uLid, lowY = mix(19.55, 20.12, uLid * uLid) + .10 * uLift, lid_ = clamp(smoothstep(-.07, .05, vR.y - lidY) + smoothstep(.06, -.05, vR.y - lowY), 0., 1.); c = mix(c, vec3(.034, .017, .014) * (uKey * max(dot(wg, L1) * .7 + .3, 0.) + uFill * .3) + uKey * .006 * smoothstep(.30, .0, abs(vR.y - lidY - .28)), lid_ * .97); }
+      vec3 en = normalize(wg + .10 * iv * vec3(0.)); c = e * (uKey * max(dot(en, L1), 0.) * .8 + uFill * .25 + uHandColor * .5) * ao + studio(reflect(-wv, en), .02) * (.035 + .9 * pow(1. - max(dot(en, wv), 0.), 5.)) * .30 + uKey * smoothstep(.17, .09, length(q - vec2(-.34, .30))) * .45; c *= mix(.25, 1., smoothstep(21.35, 20.75, vR.y)); float ex = (vR.x - ec.x + uGaze.x) / 1.5, side_ = vR.x > 0. ? 1. : -1., lidY = mix(21.55, 20.18, uLid) - .16 * ex * ex * (1. - uLid) + .03 * side_ * uLid, lowY = mix(19.55, 20.12, uLid * uLid) + .10 * uLift, lid_ = clamp(smoothstep(-.07, .05, vR.y - lidY) + smoothstep(.06, -.05, vR.y - lowY), 0., 1.); c = mix(c, vec3(.0215, .0104, .0084) * (.8 + .4 * vnoise(vR * 9.)) * (uKey * max(dot(wg, L1) * .7 + .3, 0.) + uFill * .3) + uKey * .006 * smoothstep(.30, .0, abs(vR.y - lidY - .28)), lid_ * .97); }
     if (metal) { float hammer = vnoise(vR * 1.9), scratch = vnoise(vec3(vR.x * 21., vR.y * 2.5, vR.z * 9.)), line = 0.;
       if (pendant) { vec2 q = vR.xy - vec2(-.42, 3.2); float rd = length(vec2(q.x, q.y + 3.2)); line = smoothstep(.10, .03, abs(fract(rd * 1.35) - .5)) * step(.5, on.z) * smoothstep(1.9, 1.5, abs(q.x)); }
       vec3 hg = dnoise(vR * .9) * (pendant ? .30 : .10); vec3 mm = iv * normalize(n - normalMatrix * (hg - on * dot(hg, on))); float tarnish = smoothstep(.35, .70, fbm(vR * .9 + 4.)) * (1. - .6 * smoothstep(.7, 1., vI.y)); bool horn_ = !pendant && vR.y < -5. && abs(vR.x + .42) > 4.;
@@ -120,9 +122,9 @@ void main() {
     if (uCrack > .001) { // something is lit inside her: it shows where the rubber is drawn thin, round every dent and along the carving, and swells with the bass
       float reach = uCrack * 50. + 7. * (fbm3(vR * .13 + 8.) - .5) * 2., r0 = length((vR - vec3(-.4, 3.4, 12.)) * vec3(1.1, .9, .5)), grown = smoothstep(reach, reach - 22., r0); float vein = fbm3(vR * vec3(.20, .13, .20) + vec3(0., -uTime * .10, uTime * .03)), thin = smoothstep(.44, .72, vein) * .55 + stretch * .9 + edge * .5 + smoothstep(.05, .32, -cut) * .5;
       float beat_ = .45 + 1.3 * uBass.x + .25 * uField; vec3 inside_ = mix(vec3(.20, .045, .62), vec3(.80, .42, 1.25), clamp(thin * .55 + uBass.x * .3, 0., 1.)); c += inside_ * thin * grown * beat_ * .24 * mix(.4, 1., ao) * (.65 + .35 * wr) * (1. - .8 * clamp(vPress.x, 0., 1.)); }
-    c = pow(c, vec3(1.14)) * .54; c = mix(vec3(dot(c, vec3(.25, .60, .15))), c, .58) + vec3(.022, .011, .066) * edge * (.4 + .6 * ao); float rim_ = pow(1. - gv, 1.7) * (smoothstep(-.1, .8, dot(wg, L2)) + .65 * smoothstep(.0, .8, dot(wg, L3))); c += vec3(.023, .021, .038) * uFill * rim_ * (.35 + .65 * ao) * (.75 + .5 * uBass.x); // nearly black: only the thin edges stay violet
+    c = pow(c, vec3(1.14)) * .54; c = mix(vec3(dot(c, vec3(.25, .60, .15))), c, .58) + vec3(.022, .011, .066) * edge * (.4 + .6 * ao); c += (vec3(.0022, .0019, .0030) * clamp(vPress.y, 0., 1.4) + vec3(.0026, .0023, .0034) * pow(max(dot(wn, normalize(L1 + vec3(.25, 0., .5))), 0.), 5.)) * uKey * shade; /* drawn rubber goes pale, and a wide soft light lies on it */ float rim_ = pow(1. - gv, 1.7) * (smoothstep(-.1, .8, dot(wg, L2)) + .65 * smoothstep(.0, .8, dot(wg, L3))); c += vec3(.023, .021, .038) * uFill * rim_ * (.35 + .65 * ao) * (.75 + .5 * uBass.x); c *= 1. - .78 * smoothstep(.12, .95, vPress.x); /* it is dark in the hollow, and under what lies in it */ // nearly black: only the thin edges stay violet
     if (metal) { float mr = .30; c = vec3(.20, .17, .24) * studio(reflect(-wv, iv * bumpN(n, vP, vnoise(vR * 1.9) * .10, 1.)), mr) * .26 * ao + vec3(.04, .03, .06) * uKey * max(dot(iv * n, L1), 0.) * .3; }
-    if (eye) c = vec3(.003, .002, .005) + studio(reflect(-wv, iv * n), .08) * .015 + vec3(.10, .045, .30) * smoothstep(1., .2, length((vR.xy - vec2(vR.x > 0. ? 3.55 : -4.35, 20.55)) / .9)) * (.12 + .5 * uField);
+    if (eye) c = c * .75 * smoothstep(.02, .16, abs(vR.y - 20.05 + .10 * pow(abs(vR.x + .42) - 3.95, 2.))); // cast shut, with the seam of the lids across
     col += c * uMagnet * uForestDim;
   }
   // ---- glass, with liquid metal creeping over it
@@ -136,14 +138,14 @@ void main() {
     float film = nv * 3.1 + run * 2.4 + uTime * .05; vec3 rain = .5 + .5 * cos(6.2831 * (film * vec3(.85, 1., 1.18) + vec3(0., .33, .67))); mc *= mix(vec3(1.), .55 + .85 * rain, .26); mc *= mix(.35, 1., smoothstep(0., .05, edge)); // it curves away at its border
     float ng = max(dot(wg, wv), 0.), thick = 1. - ng, fr = .045 + .955 * pow(thick, 4.2);
     // what stands behind is bent by the thickness of the glass, each colour a little differently
-    vec2 suv = gl_FragCoord.xy / uScreen, off = n.xy * vec2(1., uScreen.x / uScreen.y) * (.030 + .085 * thick * thick) + cg * .010; vec3 bent = vec3(texture2D(uBehind, suv - off * .92).r, texture2D(uBehind, suv - off).g, texture2D(uBehind, suv - off * 1.09).b);
+    vec2 suv = gl_FragCoord.xy / uScreen, off = n.xy * vec2(1., uScreen.x / uScreen.y) * (.030 + .085 * thick * thick) + cg * .010 + uKink * vec2(.022, -.012) * (.4 + thick); vec3 bent = vec3(texture2D(uBehind, suv - off * .92).r, texture2D(uBehind, suv - off).g, texture2D(uBehind, suv - off * 1.09).b);
     vec3 absorb = exp(-vec3(1.15, 1.45, .55) * (.18 + 2.6 * pow(thick, 1.7) + .5 * (1. - ao))); vec3 g = bent * absorb * (1. + clamp(cut * 1.2, -.55, .6)) + world(reflect(-wv, wg), .02) * fr * 1.25;
     // a few old fractures inside, seen only when one of them turns to the light
     vec3 cid = floor(vR * .16 + 3.), pl = normalize(h33(cid) - .5); float sheet = abs(dot(vR * .16 + 3. - cid - .5, pl)), flash_ = pow(max(dot(pl, normalize(normalize(vec3(-.52, .74, .60)) + wv)), 0.), 26.); g += vec3(.9, .85, 1.2) * smoothstep(.16, .0, sheet) * flash_ * 1.3;
     vec3 h1 = normalize(normalize(vec3(-.52, .74, .60)) + wv), h2 = normalize(normalize(vec3(.94, .18, -.30)) + wv); g += (vec3(1.) * min(ggx(max(dot(wg, h1), 0.), .012 + haste), 9.) * .10 + vec3(.6, .7, 1.2) * min(ggx(max(dot(wg, h2), 0.), .02 + haste), 9.) * .10) * uKey * .30 * ao;
     if (uCrack > .001 && !inner) {
       float reach = uCrack * 46., r0 = length(vR - vec3(3., -4., 12.)), grown = smoothstep(reach, reach - 12., r0 + 9. * (vnoise(vR * .2 + 5.) - .5)); vec3 cp = vR * .13 + .5 * (vec3(vnoise(vR * .3 + 60.), vnoise(vR * .3 + 71.), vnoise(vR * .3 + 82.)) - .5); vec2 ck = cells(cp); float seam = ck.y - ck.x, fw2 = fwidth(seam) + .001, line_ = smoothstep(.012 + fw2, .004, seam) * grown * smoothstep(.30, .5, vnoise(vR * .19 + 33.));
-      vec3 side_ = h33(floor(cp + .5)) - .5; g *= 1. + grown * .55 * side_.x; g += (vec3(.85, .80, 1.15) * (.35 + 1.6 * uBass.x) + uKey * .10) * line_; mc = mix(mc, vec3(.01, .008, .02), line_ * .85); }
+      vec3 side_ = h33(floor(cp + .5)) - .5; g *= 1. + grown * .55 * side_.x; g += (vec3(.85, .80, 1.15) * (.35 + 1.6 * uBass.x) + uKey * .10) * line_ * (1. + 2.5 * uHot); g += (vec3(3.2, 1.25, 1.7) * line_ + vec3(1.5, .42, .75) * exp(-seam * 26.) * grown) * uHot * exp(-pow(length(vR.xy - vec2(5.2, -1.4)) / 9., 2.)); mc = mix(mc, vec3(.01, .008, .02), line_ * .85); }
     if (inner) { // the head within: a dark bronze that has never been touched
       vec3 dg = dnoise(vR * 2.6) * .022, bn = normalize(n - normalMatrix * (dg - on * dot(dg, on))); float seam_ = 0.;
       if (uShut > .001 && vR.z > 10.) { // the lids: a smooth cover over the carved eye, with the lashes lying in a dark line
@@ -183,7 +185,7 @@ export function herMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     vertexShader: vertex,
     fragmentShader: fragment,
-    uniforms: { ...worldUniforms, uSoft: n(1), uMagnet: n(0), uGlass: n(0), uAsh: n(0), uMetal: n(0), uTime: n(0), uFlash: n(0), uAlpha: n(1), uCarved: n(0.5), uGaze: { value: new THREE.Vector2() }, uCarve: { value: null }, uInner: n(0), uSeen: n(1), uField: n(0), uBreath: n(1), uPixel: n(.001), uMouth: n(0), uLift: n(0), uTurn: { value: new THREE.Vector2() }, uLid: n(0), uShut: n(0), uWhole: n(1), uCrack: n(0), uBass: { value: new THREE.Vector4() }, uDent: { value: Array.from({ length: 40 }, () => new THREE.Vector4()) }, uPeak: { value: new THREE.Vector3(0, -99, 0) }, uBehind: { value: null }, uScreen: { value: new THREE.Vector2(1, 1) },
+    uniforms: { ...worldUniforms, uSoft: n(1), uMagnet: n(0), uGlass: n(0), uAsh: n(0), uMetal: n(0), uTime: n(0), uFlash: n(0), uAlpha: n(1), uCarved: n(0.5), uGaze: { value: new THREE.Vector2() }, uCarve: { value: null }, uInner: n(0), uSeen: n(1), uField: n(0), uBreath: n(1), uPixel: n(.001), uMouth: n(0), uLift: n(0), uTurn: { value: new THREE.Vector2() }, uLid: n(0), uShut: n(0), uShear: n(0), uKink: n(0), uHot: n(0), uWhole: n(1), uCrack: n(0), uBass: { value: new THREE.Vector4() }, uPush: { value: new THREE.Vector2() }, uDent: { value: Array.from({ length: 40 }, () => new THREE.Vector4()) }, uPeak: { value: new THREE.Vector3(0, -99, 0) }, uBehind: { value: null }, uScreen: { value: new THREE.Vector2(1, 1) },
       uHandLight: { value: new THREE.Vector3(0, 0, 60) }, uHandColor: { value: new THREE.Color(0, 0, 0) }, uKey: { value: new THREE.Color(3.1, 2.7, 4.6) }, uFill: { value: new THREE.Color(0.9, 1.0, 2.6) }, uForestDim: { value: new THREE.Color(1, 1, 1) } }, // prettier-ignore
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, // prettier-ignore
     transparent: true,

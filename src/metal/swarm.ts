@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { NOISE, WORLD } from "../util/glsl";
 import { worldUniforms } from "../her/material";
+import { type Visit, VISITS, visit } from "../dance";
 import { CUE, SCATTER } from "../score";
 
 const N = 72;
@@ -62,6 +63,7 @@ export class Swarm {
           c *= .35 + .65 * smoothstep(-.9, .5, n0.y + dot(n0, v)); float dirt = smoothstep(.52, .75, fbm3(vL * 2.7 + 4.)); c = mix(c, vec3(.010, .008, .012), dirt * .6); c = c * uDim * uShow; float air = 1. - exp(-pow(max(length(cameraPosition - vW) - 60., 0.) * .0062, 1.3)); c = mix(c, mix(haze(-v), vec3(1.25, 1.2, 1.35), uDawn), air * uHaze); gl_FragColor = vec4(c, 1.); }`,
     });
     for (let k = 0; k < 4; k++) { const m = new THREE.InstancedMesh(lump(k * 31 + 5), this.material, N / 4); m.frustumCulled = false; this.meshes.push(m); this.group.add(m); } // prettier-ignore
+    VISITS.forEach((v, i) => { const m = new THREE.InstancedMesh(lump(71 + i * 17), this.material, 1); m.frustumCulled = false; m.visible = false; this.group.add(m); this.guests.push({ v, m }); }); // prettier-ignore
     for (let i = 0; i < N; i++) this.q.push(new THREE.Quaternion());
     this.reset();
   }
@@ -158,9 +160,25 @@ export class Swarm {
       v.set(this.p[k], this.p[k + 1], this.p[k + 2], q[1] * 1.25 * fade * (1 + 0.7 * Math.exp(-5 * age) * Math.cos(15 * age)));
     });
   }
+  /** The lumps that are shown from arrival to parting. They are only seen: what sounds is the song. */
+  private readonly guests: { v: Visit; m: THREE.InstancedMesh }[] = [];
+  receive(out: THREE.Vector4[], push: THREE.Vector2, t: number, her: THREE.Object3D): void {
+    const m = new THREE.Matrix4(), at = new THREE.Vector3(), q = new THREE.Quaternion(), ax = new THREE.Vector3(0.4, 0.8, 0.3).normalize(); // prettier-ignore
+    this.guests.forEach(({ v, m: mesh }, i) => {
+      const s = visit(v, t), out_ = v.size * (0.74 - 0.34 * Math.max(0, Math.min(1.4, s.dent))); // prettier-ignore
+      mesh.visible = s.on;
+      if (s.dent !== 0) out[out.length - 1 - i].set(v.at[0], v.at[1], v.at[2], v.size * 1.05); if (i) push.y = s.dent; else push.x = s.dent; // prettier-ignore
+      if (!s.on) return;
+      const n = new THREE.Vector3(v.at[0] * 0.9, 0, v.at[2]).normalize(), way = new THREE.Vector3(...s.way).sub(at.set(...v.at)); // prettier-ignore
+      at.set(...v.at).addScaledVector(n, out_).addScaledVector(way, s.far); her.updateMatrixWorld(); her.localToWorld(at); // prettier-ignore
+      q.setFromAxisAngle(ax, 7 * s.far + 0.25 * Math.max(0, 1 - Math.abs(s.dent - 1)));
+      m.compose(at, q, new THREE.Vector3(v.size, v.size, v.size)); mesh.setMatrixAt(0, m); mesh.instanceMatrix.needsUpdate = true; // prettier-ignore
+    });
+  }
   /** After the magnet has gone they hang in the haze and circle her, far and near. */
   drift(t: number, eye: THREE.Vector3): void {
     const m = new THREE.Matrix4(), at = new THREE.Vector3(), s = new THREE.Vector3(), q = new THREE.Quaternion(), ax = new THREE.Vector3(); // prettier-ignore
+    for (const g of this.guests) g.m.visible = false;
     for (let i = 0; i < N; i++) {
       const g = (k: number): number => (i * k) % 1, r = 62 + 78 * g(0.7549), a = g(0.618) * 6.283 + t * (0.9 / r) * 1.6, few = i % 3 === 0 ? 1 : 0; // prettier-ignore
       at.set(Math.cos(a) * r, (g(0.5698) - 0.5) * 104 + 4 * Math.sin(t * 0.2 + i), Math.sin(a) * r);
