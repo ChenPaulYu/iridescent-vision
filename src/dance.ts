@@ -20,8 +20,8 @@ export const BLOWS: readonly Blow[] = [
   b(105.91, 1.35, 17, -8, 2, -0.46, 0.55), b(107.8, -0.6, 7, -9, 4, -0.20, 0.1), b(109.69, -0.95, -13, -9.5, 3, 0.40, -0.5), b(111.57, 0.6, -2, -11, 4, 0.16, -0.12), b(112.52, 0.5, 3, -11, 5, -0.12, 0.06),
 ]; // prettier-ignore
 
-/** Arrives hard, goes too far, and settles heavily. */
-const thrown = (e: number): number => (e <= 0 ? 0 : 1 - Math.exp(-5.2 * e) * Math.cos(14 * e));
+/** Arrives hard and stays: she is heavy, and nothing pulls her back. */
+const thrown = (e: number): number => (e <= 0 ? 0 : 1 - Math.exp(-7.5 * e) * Math.cos(9.5 * e));
 const ring = (e: number, f: number, d: number): number => (e < 0 || e > 3 ? 0 : Math.exp(-d * e) * Math.sin(f * e));
 
 /** Where the blows have left her by `t`. */
@@ -36,21 +36,41 @@ export const press = (t: number): number => PRESS.reduce((s, [at, a]) => { const
 /** How far she is wrenched, and which way. */
 export const wrench = (t: number): number => RASP.reduce((s, at, i) => s + (i % 2 ? -1 : 1) * ring(t - at, 26, 9), 0);
 /** Jumps of the glass: three positions, one for each beep, held in between. */
-export const kink = (t: number): number => (t < BEEP[0] || t > 83.2 ? 0 : t < BEEP[1] ? 1 : t < BEEP[2] ? -1.3 : 1.8);
+export const kink = (t: number): number => (t < BEEP[0] || t > 83.2 ? 0 : t < BEEP[1] ? 2.2 : t < BEEP[2] ? -2.8 : 3.6);
+/** The room itself turns inside out for a moment at every beep. */
+export const alarm = (t: number): boolean => BEEP.some((b) => t >= b && t < b + 0.13);
 /** 0 to 1 in steps: how far the last fracture has opened. */
 export const chop = (t: number): number => CHOP.reduce((s, at) => s + clamp((t - at) / 0.05) * (0.8 + 0.2 * Math.exp(-6 * Math.max(0, t - at))), 0) / CHOP.length;
 
-/** The single lumps that are watched from arrival to parting: touch, how long it holds on, where, how big, and the way it comes and goes. */
-export interface Visit { touch: number; part: number; at: readonly [number, number, number]; size: number; from: readonly [number, number, number]; to: readonly [number, number, number] } // prettier-ignore
+/** The single lumps that are watched from arrival to parting: touch, how long it holds on, where, how big, the way it comes, and the way the rubber is drawn out before it lets go. */
+type V3 = readonly [number, number, number];
+export interface Visit { touch: number; part: number; at: V3; size: number; from: V3; to: V3; draw: number } // prettier-ignore
 export const VISITS: readonly Visit[] = [
-  { touch: 30.28, part: 37.5, at: [-6.6, 16.6, 8.9], size: 3.6, from: [-46, 26, 60], to: [-70, 40, 50] },
-  { touch: 42.08, part: 44.3, at: [6.0, -12.2, 7.2], size: 3.9, from: [60, -30, 50], to: [70, 10, 70] },
+  { touch: 30.28, part: 37.5, at: [-6.6, 16.6, 8.9], size: 3.6, from: [-46, 26, 60], to: [-60, 10, 40], draw: 5 },
+  { touch: 42.08, part: 44.3, at: [6.0, -12.2, 7.2], size: 3.9, from: [60, -30, 50], to: [66, 8, -26], draw: 10 },
+  { touch: 53.32, part: 56.73, at: [-7.2, 22.6, 7.6], size: 3.9, from: [-50, 50, 50], to: [-70, 14, -18], draw: 11 },
 ];
+/** The long falling note of 32.6 to 34.0 drags the first lump, and her cheek with it, down; when the voice returns it snaps back. */
+const SLIDE = { from: 32.6, to: 33.98, by: [-1.4, -10.5, 2.2] as V3 };
+/** Where the rubber is taken hold of, how far around, and how far it is pulled out. */
+export interface Hold { at: V3; reach: number; pull: V3 } // prettier-ignore
+const none: Hold = { at: [0, 0, 0], reach: 1, pull: [0, 0, 0] };
+export function hold(t: number): Hold {
+  if (t > SLIDE.from && t < SLIDE.to + 1.5) {
+    const k = t < SLIDE.to ? ((t - SLIDE.from) / (SLIDE.to - SLIDE.from)) ** 1.5 * (1 + 0.02 * Math.sin(t * 60)) : Math.exp(-5 * (t - SLIDE.to)) * Math.cos(16 * (t - SLIDE.to));
+    return { at: VISITS[0].at, reach: 7.5, pull: SLIDE.by.map((x) => x * k) as unknown as V3 };
+  }
+  for (const v of VISITS) if (t > v.part - 0.75 && t < v.part + 1.5) {
+    const e = t - v.part, l = Math.hypot(...v.to), k = e < 0 ? v.draw * (1 + e / 0.75) ** 2.2 : -0.55 * v.draw * Math.exp(-5.5 * e) * Math.sin(17 * e + 0.4); // prettier-ignore
+    return { at: v.at, reach: v.size * 1.5, pull: v.to.map((x) => (x / l) * k) as unknown as V3 };
+  }
+  return none;
+}
 /** Where that lump is at `t`, how deep it sits, and how much of the hollow is left after it has gone. */
-export function visit(v: Visit, t: number): { on: boolean; far: number; way: readonly [number, number, number]; dent: number } {
+export function visit(v: Visit, t: number): { on: boolean; far: number; way: V3; dent: number } {
   const before = v.touch - t, after = t - v.part; // prettier-ignore
-  if (before > 0.62 || after > 2.4) return { on: false, far: 1, way: v.from, dent: 0 };
+  if (before > 0.62 || after > 4) return { on: false, far: 1, way: v.from, dent: 0 };
   if (before > 0) return { on: true, far: (before / 0.62) ** 1.15, way: v.from, dent: 0 };
-  if (after < 0) { const e = -before, pull = clamp(1 - -after / 0.55); return { on: true, far: 0.045 * pull * pull, way: v.to, dent: (1 + 0.75 * Math.exp(-6 * e) * Math.cos(17 * e)) * Math.min(1, e / 0.04) * (1 - 1.9 * pull * pull) }; } // it sinks in, rocks, and is dragged off with the rubber still holding on // prettier-ignore
-  return { on: after < 0.9, far: 0.045 + (after / 0.55) ** 1.3, way: v.to, dent: -0.9 * Math.exp(-7 * after) * Math.cos(15 * after) + 0.95 * Math.exp(-0.9 * after) * (1 - Math.exp(-9 * after)) };
+  if (after < 0) { const e = -before, pull = clamp(1 - -after / 0.5); return { on: true, far: 0, way: v.to, dent: (1 + 0.75 * Math.exp(-6 * e) * Math.cos(17 * e)) * Math.min(1, e / 0.04) * (1 - 0.8 * pull * pull) }; } // it sinks in, rocks, and is dragged off with the rubber still holding on // prettier-ignore
+  return { on: after < 1.1, far: v.draw / 75 + (after / 0.75) ** 1.25, way: v.to, dent: 0.85 * Math.exp(-0.55 * after) * (1 - Math.exp(-9 * after)) };
 }

@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { NOISE, WORLD } from "../util/glsl";
 import { worldUniforms } from "../her/material";
-import { type Visit, VISITS, visit } from "../dance";
+import { hold, type Visit, VISITS, visit } from "../dance";
 import { CUE, SCATTER } from "../score";
 
 const N = 72;
@@ -162,15 +162,15 @@ export class Swarm {
   }
   /** The lumps that are shown from arrival to parting. They are only seen: what sounds is the song. */
   private readonly guests: { v: Visit; m: THREE.InstancedMesh }[] = [];
-  receive(out: THREE.Vector4[], push: THREE.Vector2, t: number, her: THREE.Object3D): void {
-    const m = new THREE.Matrix4(), at = new THREE.Vector3(), q = new THREE.Quaternion(), ax = new THREE.Vector3(0.4, 0.8, 0.3).normalize(); // prettier-ignore
+  receive(out: THREE.Vector4[], push: number[], t: number, her: THREE.Object3D): void {
+    const h = hold(t), m = new THREE.Matrix4(), at = new THREE.Vector3(), q = new THREE.Quaternion(), ax = new THREE.Vector3(0.4, 0.8, 0.3).normalize(); // prettier-ignore
     this.guests.forEach(({ v, m: mesh }, i) => {
       const s = visit(v, t), out_ = v.size * (0.74 - 0.34 * Math.max(0, Math.min(1.4, s.dent))); // prettier-ignore
       mesh.visible = s.on;
-      if (s.dent !== 0) out[out.length - 1 - i].set(v.at[0], v.at[1], v.at[2], v.size * 1.05); if (i) push.y = s.dent; else push.x = s.dent; // prettier-ignore
+      if (s.dent !== 0) out[out.length - 1 - i].set(v.at[0], v.at[1], v.at[2], v.size * 1.05); push[i] = s.dent; // prettier-ignore
       if (!s.on) return;
       const n = new THREE.Vector3(v.at[0] * 0.9, 0, v.at[2]).normalize(), way = new THREE.Vector3(...s.way).sub(at.set(...v.at)); // prettier-ignore
-      at.set(...v.at).addScaledVector(n, out_).addScaledVector(way, s.far); her.updateMatrixWorld(); her.localToWorld(at); // prettier-ignore
+      at.set(...v.at).addScaledVector(n, out_).addScaledVector(way, s.far); if (t < v.part && h.at === v.at) at.add(new THREE.Vector3(...h.pull)); her.updateMatrixWorld(); her.localToWorld(at); // prettier-ignore
       q.setFromAxisAngle(ax, 7 * s.far + 0.25 * Math.max(0, 1 - Math.abs(s.dent - 1)));
       m.compose(at, q, new THREE.Vector3(v.size, v.size, v.size)); mesh.setMatrixAt(0, m); mesh.instanceMatrix.needsUpdate = true; // prettier-ignore
     });
