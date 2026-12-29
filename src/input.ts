@@ -89,6 +89,7 @@ export function listen(show: Show, canvas: HTMLCanvasElement): (dt: number) => v
     wasMoved = false;
     if (inside()) {
       const face = !pressed && ray.intersectObject(show.chamber.portrait, false).length > 0;
+      show.chamber.near = face;
       canvas.style.cursor = face || ray.intersectObjects(show.chamber.free, false).length ? "pointer" : pressed ? "grabbing" : "grab";
       const v = show.look, way = show.turn; // prettier-ignore
       // the portrait winds the room up; whirled fast enough, the words come home

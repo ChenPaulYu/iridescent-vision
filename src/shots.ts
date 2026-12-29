@@ -25,7 +25,8 @@ export const SHOTS: readonly Shot[] = [
   { at: -1, from: [34, 26, 262], to: [6, 6, 176], aim: [20, 12, 0], aimTo: [0, 0, 0], fov: 34 },
   { at: beat(2), from: [-52, 6, 56], to: [-44, 0, 60], aim: [-1, -5, 2], fov: 36, roll: -0.05 },
   { at: beat(3), from: [9, 9, 58], to: [-3, 11, 50], aim: [0, 16, 4], aimTo: [0, 17, 4], fov: 30 },
-  { at: beat(4), from: [6, 0, 142], to: [-4, 1, 118] },
+  { at: beat(4), from: [34, -16, 62], to: [25, -9, 66], aim: [0, 1, 4], fov: 40, roll: 0.07 },
+  { at: beat(5), from: [-14, -8, 124], to: [-6, -3, 104], aim: [0, 0, 0] },
   { at: beat(6), from: [84, -26, 52], to: [72, -16, 66], aim: [0, 0, 0], fov: 34, roll: 0.06 },
   { at: beat(7), from: [13, 14, 36], to: [9, 15, 31], aim: [4, 16.6, 6], aimTo: [3.6, 17, 6], fov: 26 },
   // II: iron
@@ -34,7 +35,7 @@ export const SHOTS: readonly Shot[] = [
   { at: beat(10), from: [-88, -30, 70], to: [-96, -22, 52], aim: [-6, 0, 0], fov: 34, roll: 0.10 },
   { at: beat(11), from: [26, -24, 46], to: [15, -20, 50], aim: [0, -12, 4], fov: 38 },
   { at: CUE.light, from: [-12, -10, 84], to: [-6, -4, 76], aim: [0, 3, 0], fov: 36 },
-  { at: beat(13), from: [22, 26, 36], to: [17, 31, 34], aim: [2, 21, 2], fov: 32, roll: -0.08 },
+  { at: beat(13), from: [17, 17, 38], to: [13, 19, 36], aim: [3, 18, 5], fov: 30, roll: -0.08 },
   { at: beat(14), from: [-8, 22, 50], to: [6, 19, 54], aim: [0, 15, 4], fov: 32, roll: 0.05 },
   { at: beat(15), from: [34, -58, 76], to: [12, -62, 80], aim: [0, 4, 0], roll: -0.06 },
   { at: beat(16), from: [-34, -6, 32], to: [-30, -4, 38], aim: [-5, -4, 6], fov: 34 },
@@ -42,10 +43,10 @@ export const SHOTS: readonly Shot[] = [
   // III: glass
   { at: CUE.glass, from: [0, -4, 122], to: [0, -1, 104] },
   { at: beat(19), from: [-34, 18, 52], to: [-22, 15, 56], aim: [0, 13, 0], fov: 34 },
-  { at: beat(20), from: [128, 44, 150], to: [96, 30, 170], aim: [26, 8, 0], aimTo: [18, 4, 0], fov: 36, roll: 0.08 },
+  { at: beat(20), from: [44, -26, 26], to: [36, -30, 36], aim: [0, 2, 4], fov: 46, roll: 0.20 },
   { at: beat(21), from: [-14, 24, 36], to: [-6, 20, 33], aim: [-3.5, 17, 5], fov: 30 },
   { at: beat(22), from: [0, -4, 78], to: [0, -6, 62], aim: [0, -5, 0], dark: true, fov: 36 },
-  { at: beat(23), from: [-84, 6, 26], to: [-78, 4, 44], aim: [-2, 2, -3], fov: 34 },
+  { at: beat(23), from: [-56, 16, 66], to: [-46, 14, 72], aim: [0, 3, 0], fov: 34, roll: -0.05 },
   { at: beat(24), from: [40, -52, 78], to: [22, -56, 84], aim: [0, 2, 0], dark: true, roll: 0.12 },
   { at: beat(25), from: [-20, 4, 130], to: [-46, 22, 330], aim: [0, 0, 0], aimTo: [-22, 12, 0], fov: 36 },
   // she is struck
@@ -58,8 +59,7 @@ export const SHOTS: readonly Shot[] = [
   { at: CUE.flake, from: [0, 2, 112], to: [8, 2, 98] },
   { at: beat(31), from: [6, 6, 122], to: [2, 4, 112], aim: [24, 6, 0], aimTo: [30, 8, 0], fov: 38 },
   { at: CUE.shakeAgain, from: [64, -12, 92], to: [54, -8, 88], dark: true, roll: 0.10 },
-  { at: beat(32.5), from: [-10, -2, 60], to: [-4, -2, 54], aim: [0, 1, 0], fov: 34, roll: -0.05 },
-  { at: CUE.rise, from: [20, -8, 62], to: [10, -10, 72], aim: [0, 3, 0], fov: 36 },
+  { at: beat(32.5), from: [0, -2, 72], to: [0, -4, 62], aim: [0, 0, 0], fov: 36 }, // she looks at us, and nothing moves but her
   { at: beat(33.5), from: [0, -8, 96], to: [0, -22, 170] },
 ];
 

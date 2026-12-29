@@ -10,7 +10,7 @@ export const METRE = 26;
 
 const vertex = /* glsl */ `
 attribute vec4 aOut; attribute vec2 aStand; attribute float aSize; attribute vec4 aLight;
-uniform float uTime, uPixel, uTension, uFrame; uniform vec3 uHer, uHand; uniform vec2 uHandPull;
+uniform float uTime, uPixel, uTension, uFrame, uClick; uniform vec3 uHer, uHand; uniform vec2 uHandPull;
 centroid varying vec3 vN, vP; centroid varying vec2 vUv; centroid varying vec4 vL; centroid varying float vThin, vDepth;
 #include <common>
 void main() {
@@ -20,6 +20,7 @@ void main() {
   // breath of the passage: slow, larger in the thin roots
   float ph = aLight.w * 6.2831;
   c.x += loose * (.28 * sin(uTime * .55 + c.y * .035 + ph) + .10 * sin(uTime * 1.27 + c.y * .09 + ph * 3.));
+  c.x += loose * uClick * .55 * sin(c.y * .21 + ph * 5.);
   c.z += loose * .22 * sin(uTime * .47 + c.y * .04 + ph * 2.);
   // she parts the roots, and what bends under her pull goes taut
   vec3 q = (c - uHer) / vec3(15., 31., 17.); float r = length(q);
@@ -83,7 +84,7 @@ void main() {
 export class Forest {
   readonly group = new THREE.Group();
   readonly uniforms = {
-    uTime: { value: 0 }, uPixel: { value: 0.001 }, uFrame: { value: 0.6 }, uTension: { value: 0 }, uHer: { value: new THREE.Vector3(0, 3, 0) }, uHand: { value: new THREE.Vector3(0, 0, -999) }, uHandPull: { value: new THREE.Vector2() },
+    uTime: { value: 0 }, uPixel: { value: 0.001 }, uClick: { value: 0 }, uFrame: { value: 0.6 }, uTension: { value: 0 }, uHer: { value: new THREE.Vector3(0, 3, 0) }, uHand: { value: new THREE.Vector3(0, 0, -999) }, uHandPull: { value: new THREE.Vector2() },
     uBark: { value: null as THREE.Texture | null }, uBarkN: { value: null as THREE.Texture | null }, uFine: { value: null as THREE.Texture | null }, uFineN: { value: null as THREE.Texture | null },
     uKey: { value: new THREE.Color(0.62, 0.52, 1) }, uSky: { value: new THREE.Color(0.1, 0.09, 0.2) }, uFog: { value: new THREE.Color(0.0028, 0.0024, 0.0085) }, uGlow: { value: new THREE.Color(0.3, 0.25, 0.6) }, uMist: { value: new THREE.Color(0, 0, 0) }, uMid: { value: new THREE.Vector3() },
     uScale: { value: new THREE.Vector2(1, 1) }, uFogDensity: { value: 0.0058 }, uWet: { value: 0.8 }, uFade: { value: 1 }, uDim: { value: 1 }, uLamp: { value: new THREE.Vector3() }, uLampColor: { value: new THREE.Color(0, 0, 0) }, uMoon: { value: new THREE.Vector3() }, uMoonColor: { value: new THREE.Color() },

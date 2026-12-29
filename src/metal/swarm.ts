@@ -145,13 +145,14 @@ export class Swarm {
     }
   }
   /** After the magnet has gone they hang in the haze and circle her, far and near. */
-  drift(t: number): void {
+  drift(t: number, eye: THREE.Vector3): void {
     const m = new THREE.Matrix4(), at = new THREE.Vector3(), s = new THREE.Vector3(), q = new THREE.Quaternion(), ax = new THREE.Vector3(); // prettier-ignore
     for (let i = 0; i < N; i++) {
       const g = (k: number): number => (i * k) % 1, r = 62 + 78 * g(0.7549), a = g(0.618) * 6.283 + t * (0.9 / r) * 1.6, few = i % 3 === 0 ? 1 : 0; // prettier-ignore
       at.set(Math.cos(a) * r, (g(0.5698) - 0.5) * 104 + 4 * Math.sin(t * 0.2 + i), Math.sin(a) * r);
       q.setFromAxisAngle(ax.set(g(0.31) - 0.5, g(0.47) - 0.5, g(0.83) - 0.5).normalize(), t * (0.1 + 0.25 * g(0.29)) + i);
-      m.compose(at, q, s.setScalar(few * this.size[i] * 1.35));
+      const clear = Math.min(1, Math.max(0, (at.distanceTo(eye) - 60) / 30)); // none drifts across the lens
+      m.compose(at, q, s.setScalar(few * clear * this.size[i] * 1.35));
       this.meshes[i % 4].setMatrixAt(i >> 2, m);
     }
     for (const mesh of this.meshes) mesh.instanceMatrix.needsUpdate = true;
@@ -161,7 +162,7 @@ export class Swarm {
     const m = new THREE.Matrix4(), at = new THREE.Vector3(), s = new THREE.Vector3(); // prettier-ignore
     for (let i = 0; i < N; i++) {
       const mesh = this.meshes[i % 4];
-      m.compose(at.set(this.p[i * 3], this.p[i * 3 + 1], this.p[i * 3 + 2]).add(offset), this.q[i], s.setScalar(this.size[i] * grow));
+      m.compose(at.set(this.p[i * 3], this.p[i * 3 + 1], this.p[i * 3 + 2]).add(offset), this.q[i], s.setScalar(this.size[i] * (0.45 + 0.55 * Math.min(1, Math.max(0, grow * 1.6 - ((i * 0.618) % 1) * 0.6)))));
       mesh.setMatrixAt(i >> 2, m);
     }
     for (const mesh of this.meshes) mesh.instanceMatrix.needsUpdate = true;

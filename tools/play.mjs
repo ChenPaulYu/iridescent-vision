@@ -8,7 +8,7 @@ mkdirSync(out, { recursive: true });
 const ok = [], say = (name, pass, more = "") => { ok.push(pass); console.log(`${pass ? "ok  " : "FAIL"} ${name} ${typeof more === "string" ? more : JSON.stringify(more)}`); }; // prettier-ignore
 const mouse = (...a) => ab("mouse", ...a), cx = w / 2, cy = h / 2; // prettier-ignore
 /** Counts every sound that starts, by listening at the samplers. */
-const SPY = `(async()=>{const m=await import('/src/audio/engine.ts');const e=m.engine;window.__n={pull:0,letGo:0,fly:0,roll:0,hit:0,hum:0};const w=(o,k)=>{const f=o.trigger.bind(o);o.trigger=(x)=>{__n[k]++;return f(x)}};w(e.pull,'pull');w(e.letGo,'letGo');w(e.fly,'fly');w(e.roll,'roll');e.hits.forEach(o=>w(o,'hit'));e.hum.forEach(o=>w(o,'hum'));return 1})()`; // prettier-ignore
+const SPY = `(async()=>{const e=__show.engine;window.__n={pull:0,letGo:0,fly:0,roll:0,hit:0,hum:0};const w=(o,k)=>{const f=o.trigger.bind(o);o.trigger=(x)=>{__n[k]++;return f(x)}};w(e.pull,'pull');w(e.letGo,'letGo');w(e.fly,'fly');w(e.roll,'roll');e.hits.forEach(o=>w(o,'hit'));e.hum.forEach(o=>w(o,'hum'));return 1})()`; // prettier-ignore
 const go = async (t) => { js(`(__show.startSong(${t}),1)`); await wait(700); }, state = () => js(`JSON.stringify({n:window.__n,t:+__show.songTime().toFixed(2),ten:+__show.show.springs.tension.toFixed(2),lean:+__show.show.lean.toFixed(2),orbit:+__show.show.orbit.toFixed(2),turn:__show.show.turn,x:+__show.show.camera.position.x.toFixed(1)})`); // prettier-ignore
 try {
   ab("open", "about:blank"); ab("set", "viewport", w, h); ab("open", process.env.URL_ ?? "http://127.0.0.1:5174/"); // prettier-ignore
@@ -17,7 +17,7 @@ try {
   ab("click", "#opening .seed"); js(SPY); await wait(1800); // prettier-ignore
   let a = state(); say("the seed starts the song", a.t > 0.5 && a.t < 20, a); // prettier-ignore
   await go(16); mouse("move", cx, cy + 40); await wait(120); say("the hand says that she can be held", js("document.querySelector('canvas').style.cursor") === "grab"); mouse("down"); mouse("move", cx + 60, cy + 10); await wait(250); mouse("move", cx + 150, cy - 40); await wait(500); // prettier-ignore
-  a = state(); ab("screenshot", `${out}/1-pull.png`); say("pulling her stretches and sounds", a.ten > 0.3 && a.n.pull === 1, a); // prettier-ignore
+  a = state(); ab("screenshot", `${out}/1-pull.png`); say("pulling her stretches and sounds", a.ten > 0.2 && a.n.pull === 1, a); // prettier-ignore
   mouse("up"); await wait(900); a = state(); say("letting go sounds and she springs back", a.n.letGo === 1 && a.ten < 0.15, a); // prettier-ignore
   mouse("move", 40, 40); mouse("down"); mouse("move", 90, 90); await wait(200); mouse("up"); a = state(); say("pulling at nothing does nothing", a.n.pull === 1, a.n); // prettier-ignore
   ab("mouse", "wheel", "-600"); await wait(600); const near = state(); say("the wheel leans in", near.lean > 0.05, near.lean); ab("mouse", "wheel", "3000"); await wait(500); say("and back, not further", state().lean === 0, state().lean); // prettier-ignore

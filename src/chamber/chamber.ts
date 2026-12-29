@@ -3,6 +3,7 @@
  * under the ceiling for twelve seconds; pin all of them, or whirl the room round the portrait, and the poem shows whole for ten.
  */
 import * as THREE from "three";
+import { mix } from "../score";
 import { NOISE } from "../util/glsl";
 
 const POEMS = [
@@ -11,6 +12,8 @@ const POEMS = [
   ["WHAT COMES NEXT? THE STONE REPLIES:", "ANOTHER FACE, ANOTHER RISE —", "FOR EVERY AGE MUST DREAM HER TRUE,", "THE OLDEST VISION, EVER NEW."],
 ]; // prettier-ignore
 export const PORTRAIT_LINK = "https://www.facebook.com/events/1852794901530594/";
+/** Where the first line waits, straight in front of whoever comes in. */
+const FIRST = new THREE.Vector3(-9, 9, -4), alone0 = (c: { line: number }, i: number): number => (c.line === 0 && i % 2 === 0 ? 1 : 0); // prettier-ignore
 const HOLD = 12, WHOLE = 10, SIZE = new THREE.Vector3(400, 280, 400), FACE = '600 %px "Gelasio", Georgia, serif'; // prettier-ignore
 
 interface Charm { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; line: number; w: number[]; a: number[]; p: number[]; clock: number; caught: boolean; pin: number; hush: number; seat: THREE.Vector3 } // prettier-ignore
@@ -40,6 +43,8 @@ export class Chamber {
   private completed = -1;
   private read = 0;
   private facing = 0;
+  /** Someone is close to the portrait. */
+  near = false;
   /** The whole poem is on the ceiling. */
   get reading(): boolean {
     return this.completed >= 0;
@@ -70,9 +75,9 @@ export class Chamber {
     face.colorSpace = THREE.SRGBColorSpace;
     this.portrait = new THREE.Mesh(
       new THREE.SphereGeometry(8, 64, 48),
-      new THREE.ShaderMaterial({ uniforms: { uMap: { value: face }, uTime: { value: 0 }, uShow: { value: 1 } },
+      new THREE.ShaderMaterial({ uniforms: { uMap: { value: face }, uTime: { value: 0 }, uShow: { value: 1 }, uSeen: { value: 0 } },
         vertexShader: /* glsl */ `varying vec2 vUv; varying vec3 vN, vW; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
-        fragmentShader: /* glsl */ `varying vec2 vUv; varying vec3 vN, vW; uniform sampler2D uMap; uniform float uTime, uShow; void main() { vec3 v = normalize(cameraPosition - vW), n = normalize(vN); float f = pow(1. - max(dot(n, v), 0.), 2.6); vec3 c = texture2D(uMap, vUv).rgb * (1.15 - .35 * f) + vec3(.55, .40, 1.15) * f * 1.5; vec3 h = normalize(normalize(vec3(-.35, .86, .5)) + v); c += vec3(.8, .75, 1.) * pow(max(dot(n, h), 0.), 120.) * 1.2; gl_FragColor = vec4(c * uShow, 1.); }` }),
+        fragmentShader: /* glsl */ `varying vec2 vUv; varying vec3 vN, vW; uniform sampler2D uMap; uniform float uTime, uShow, uSeen; ${NOISE} void main() { vec3 v = normalize(cameraPosition - vW), n = normalize(vN); float f = pow(1. - max(dot(n, v), 0.), 2.6); vec3 smoke = mix(vec3(.05, .03, .12), vec3(.42, .32, .80), smoothstep(.3, .75, fbm(n * 1.6 + vec3(0., -uTime * .12, uTime * .05)))); vec2 q = vUv + (n.xy - v.xy) * .035; vec3 pic = texture2D(uMap, q).rgb; pic = mix(vec3(dot(pic, vec3(.3, .6, .1))) * vec3(.92, .82, 1.18), pic, .55); vec3 c = mix(smoke, pic * .85, uSeen * smoothstep(.0, .35, uSeen + fbm(n * 3.) - .5)) * (1.15 - .35 * f) + vec3(.55, .40, 1.15) * f * 1.5; vec3 h = normalize(normalize(vec3(-.35, .86, .5)) + v); c += vec3(.8, .75, 1.) * pow(max(dot(n, h), 0.), 120.) * 1.2; gl_FragColor = vec4(c * uShow, 1.); }` }),
     ); // prettier-ignore
     this.portrait.position.set(0, 52, 0);
     this.group.add(room, this.portrait);
@@ -127,11 +132,12 @@ export class Chamber {
       const l = this.lines[c.line];
       c.pin = Math.min(1, Math.max(0, c.pin + (c.caught ? 0.03 : -0.055) * k)); c.hush = Math.min(1, Math.max(0, c.hush + (l.caught && !c.caught ? 0.05 : -0.05) * k)); c.clock += dt * hurry; // prettier-ignore
       const g = ease(c.pin), f = (d: number, m: number): number => (Math.sin(c.clock * c.w[d] + c.p[d]) + 0.45 * Math.sin(c.clock * c.w[d] * m + c.p[d] * 1.7)) * c.a[d] * 0.72; // prettier-ignore
-      c.mesh.position.set(f(0, 2.33), 28 + f(1, 2.1), f(2, 2.61)).lerp(c.seat, g);
+      c.mesh.position.set(f(0, 2.33), 28 + f(1, 2.1), f(2, 2.61)).lerp(FIRST, alone0(c, i) * (1 - Math.min(1, Math.max(0, (now - 138) / 7)))).lerp(c.seat, g);
       c.mesh.lookAt(camera.position);
       c.mesh.rotateZ(Math.sin(now * 0.45 + i * 1.7) * 0.1 * (1 - g));
       const breath = 0.62 + 0.3 * Math.sin(now * 0.5 + i * 1.7), left = HOLD - (now - l.since); // prettier-ignore
-      let o = (breath + (1.25 - breath) * g) * (1 - c.hush) * (1 - show);
+      const alone = c.line === 0 && i % 2 === 0, come = Math.min(1, Math.max(0, (now - (alone ? 130.4 : 135 + i * 0.7)) / 2.5)); // one line is there first, the others gather quietly round it // prettier-ignore
+      let o = (breath + (1.25 - breath) * g) * (alone ? 1.15 : mix(0.42, 0.8, Math.min(1, Math.max(0, (now - 150) / 10)))) * come * (1 - c.hush) * (1 - show);
       if (c.caught && !done && left < 3) o *= 0.55 + 0.45 * Math.sin(now * 9);
       c.mesh.material.uniforms.uShow.value = o; c.mesh.material.uniforms.uHeat.value = g; // prettier-ignore
       if (i < 11) this.lamps[i + 1].set(c.mesh.position.x, c.mesh.position.y, c.mesh.position.z, 0.72 * o);
@@ -146,5 +152,6 @@ export class Chamber {
     this.ceiling.material.uniforms.uShow.value = show * 0.85; this.ceiling.material.uniforms.uHeat.value = 0.4; // prettier-ignore
     this.portrait.lookAt(camera.position); this.portrait.rotateX(-0.36); this.portrait.rotateY(-1.06 + 0.10 * Math.sin(now * 0.3)); // she looks at whoever stands here // prettier-ignore
     this.wall.uniforms.uTime.value = now;
+    const face = (this.portrait.material as THREE.ShaderMaterial).uniforms; face.uTime.value = now; face.uSeen.value += ((this.near || now > 146 ? 1 : 0) - face.uSeen.value) * Math.min(1, dt * 1.6); // prettier-ignore
   }
 }

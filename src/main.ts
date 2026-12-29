@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { loadSound, songTime, startSong } from "./audio/engine";
+import { engine, loadSound, songTime, startSong } from "./audio/engine";
 import { listen } from "./input";
 import { Opening } from "./opening/opening";
 import { Show } from "./show";
@@ -20,7 +20,7 @@ if (touch) show.forest.plain = true;
 
 try {
   let sound = 0, parts = 0; // prettier-ignore
-  const grow = (): void => opening.progress(sound * 0.5 + (parts / 7) * 0.5);
+  const grow = (): void => opening.progress(sound * 0.5 + (parts / 8) * 0.5);
   await Promise.all([loadSound((d, n) => { sound = d / n; grow(); }), show.load(base, () => { parts++; grow(); })]); // prettier-ignore
   if (!query.has("still")) show.warm();
 } catch (error) {
@@ -28,7 +28,7 @@ try {
   throw error;
 }
 const hands = listen(show, renderer.domElement);
-Object.assign(window, { __show: { at: (t: number) => show.draw(t), show, renderer, post: show.post, songTime, startSong }, __ready: true });
+Object.assign(window, { __show: { at: (t: number) => show.draw(t), show, engine, renderer, post: show.post, songTime, startSong }, __ready: true });
 
 if (!query.has("still")) {
   await opening.ready();
