@@ -6,11 +6,8 @@ import * as THREE from "three";
 import { NOISE, WORLD } from "../util/glsl";
 
 const vertex = /* glsl */ `
-#define DENTS 40
 attribute vec3 aRest; attribute vec4 aInfo;
-uniform float uBurst, uLid, uShear, uMagnet, uTime, uBreath, uPixel, uSoft, uGlass, uMouth, uLift; uniform vec2 uTurn; uniform vec4 uDent[DENTS]; uniform vec4 uHold; uniform vec3 uDraw; uniform float uPush[4]; // how deep the watched lumps sit, where the rubber is held and how far it is drawn; the rest press by their size
- uniform vec3 uPeak; // height of the peaks, where the wave runs, its strength
- varying vec2 vPress; uniform vec4 uBass; // bass now, and a tenth, two and three tenths of a second ago
+uniform float uBurst, uLid, uShear, uMagnet, uTime, uBreath, uPixel, uSoft, uGlass, uMouth, uLift; uniform vec2 uTurn; attribute vec2 aStrain; varying vec2 vPress; uniform vec4 uBass; // bass now, and a tenth, two and three tenths of a second ago
 centroid varying vec3 vN, vP, vR, vW, vWN, vO; centroid varying vec4 vI;
 ${NOISE}
 void main() {
@@ -28,17 +25,7 @@ void main() {
   if (uBurst > .001 && aInfo.z * 5.1 < 1.5) { vec3 cp = aRest * .21 + .6 * (vec3(vnoise(aRest * .4 + 60.), vnoise(aRest * .4 + 71.), vnoise(aRest * .4 + 82.)) - .5), i0 = floor(cp), id = vec3(0.); float d1 = 9., d2 = 9.; for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec3 g = i0 + vec3(x, y, z), rr = g + h33(g) - cp; float d = dot(rr, rr); if (d < d1) { d2 = d1; d1 = d; id = g; } else if (d < d2) d2 = d; } vec3 h = h33(id + 3.) - .5, away = normalize(vec3(aRest.x * .8, aRest.y * .35, aRest.z * .7 + 2.) + h * 9.); float m = uBurst * (.25 + 1.5 * h31(id + 11.) * h31(id + 11.)); vec3 c0 = (id + h33(id)) / .21; vec3 ax = normalize(h33(id + 5.) - .5); p += away * m + cross(ax, aRest - c0) * m * .055; nn = normalize(nn + cross(ax, nn) * m * .055); } // the shards stand apart, each a little turned
   p.x += uShear * uGlass * sin(aRest.y * .13 + 1.) * 1.6; p.z += uShear * uGlass * cos(aRest.y * .17) * .8; // wrung like a cloth
   p += normal * uGlass * wave * (.42 * sin(aRest.y * .62 - uTime * 11.) + .24 * sin(aRest.x * .9 + aRest.y * .35 - uTime * 7.));
-  // rubber gives: every lump presses a hollow with a soft lip round it, and the bass shakes her like jelly
-  vPress = vec2(0.); if (uMagnet > .001) { vec3 slope = vec3(0.); float sink = 0.;
-    for (int i = 0; i < DENTS; i++) { vec4 e = uDent[i]; float own = i > DENTS - 5 ? uPush[DENTS - 1 - i] : 1.; if (e.w < .01) continue; vec3 d = aRest - e.xyz; float l = length(d) / e.w; if (l > 3.) continue; float a = exp(-l * l * 1.1), b = exp(-pow((l - 1.55) / .45, 2.)), big = i > DENTS - 5 ? 1. : 0., lip_ = mix(.13, .26, big), q = own * min(1., mix(1.8, 5.5, big) / e.w); /* no deeper than she is thick */ sink += e.w * q * (-.62 * a + lip_ * b); slope += q * (d / max(l * e.w, .01)) * (.62 * 2.2 * l * a - lip_ * 2. * (l - 1.55) / .2025 * b); vPress += vec2(a, b) * clamp(abs(own), 0., 1.2); }
-    // the pull from outside draws the rubber up into blunt peaks, most of them at the crown and the chin
-    if (uPeak.x > .001) { vec3 g = aRest / 4.3, i0 = floor(g), best = vec3(9.); float bd = 9., id = 0.; for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec3 c_ = i0 + vec3(x, y, z), q = c_ + .5 + (h33(c_ + 5.) - .5) * .7, e = g - q; float l2 = dot(e, e); if (l2 < bd) { bd = l2; best = e; id = h31(c_ + 2.); } }
-      vec3 e = best - normal * dot(best, normal); float l2 = dot(e, e), t_ = (aRest.y - 3.2) / 25.4, pole = pow(abs(t_), 2.2), front = smoothstep(.35, .75, normal.z) * (1. - smoothstep(.72, .9, abs(t_))), run = exp(-pow((aRest.x * .8 + aRest.y * .5 - uPeak.y) / 4.5, 2.)) * uPeak.z;
-      float k = 9.5, amp = 1.35 * smoothstep(-.5, 4.5, aRest.z) * uPeak.x * (.35 + .65 * id) * (.25 + 1.9 * pole + 1.3 * run) * (1. - front * (1. - run * .35)) * (.85 + .15 * sin(uTime * 2.1 + id * 30.)), a = exp(-sqrt(l2 + .012) * 4.2 - l2 * 2.) * 1.55; sink += amp * a; slope += amp * a * (-4.2 / sqrt(l2 + .012) - 4.) * e / 4.3; vPress.y += amp * a * .08; }
-    vec2 face_ = vec2(abs(aRest.x + .42), aRest.y); float hole_ = exp(-pow((face_.x - 3.95) / 3., 4.) - pow((face_.y - 20.55) / 1.7, 2.)) + exp(-pow(face_.x / 4.6, 4.) - pow((face_.y - 14.2) / 1.9, 2.)) + .9 * smoothstep(4.5, 6., face_.x) * exp(-pow((face_.y - 11.) / 3.2, 2.)) + exp(-pow(face_.x / 2.4, 2.) - pow((face_.y - 17.3) / 1.6, 2.)) + exp(-pow(face_.x / 2.6, 2.) - pow((face_.y + 9.6) / 2.4, 2.)); // the openings and the noses keep their shape
-    float soft_ = step(aInfo.z * 5.1, 1.5) * smoothstep(.15, .5, aInfo.y) * clamp(1. - 1.15 * hole_ * step(4., aRest.z), 0., 1.); p += normal * sink * soft_; vec3 tn_ = slope - normal * dot(slope, normal); nn = normalize(nn - tn_ * soft_ );
-    { vec3 dd = aRest - uHold.xyz; float k = exp(-dot(dd, dd) / (uHold.w * uHold.w)); if (uHold.w < 4.) k *= 1. - clamp(exp(-pow((abs(aRest.x + .4) - 3.95) / 2.4, 4.) - pow((aRest.y - 20.6) / 2.2, 4.)), 0., 1.); /* the eye sockets are bone */ float l = length(uDraw); p += uDraw * k; vec3 g = dot(uDraw, normal) * (-2. * dd / (uHold.w * uHold.w)) * k; nn = normalize(nn - (g - normal * dot(g, normal))); vPress.y += min(l * .30 * k * (1. - k) + l * .02 * k, .8); }
-    float jelly = uMagnet * wave * soft_; p += normal * jelly * (.50 * sin(aRest.y * .34 - uTime * 8.) + .22 * sin(aRest.x * .5 + aRest.y * .2 - uTime * 13.)); }
+  vPress = aStrain * vec2(1., 1.6); // pressed, and drawn: measured by the rubber itself
   float dist = length((viewMatrix * modelMatrix * vec4(p, 1.)).xyz); if (abs(aInfo.z * 5.1 - 3.) < .45) p += normal * max(0., dist * uPixel * .75 - .17); // rings never get thinner than the picture can hold
   vec4 w = modelMatrix * vec4(p, 1.); vW = w.xyz; vWN = normalize(mat3(modelMatrix) * nn);
   vec4 mv = viewMatrix * w; vP = mv.xyz; vN = normalMatrix * nn;
@@ -198,7 +185,7 @@ export function herMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     vertexShader: vertex,
     fragmentShader: fragment,
-    uniforms: { ...worldUniforms, uSoft: n(1), uMagnet: n(0), uGlass: n(0), uAsh: n(0), uMetal: n(0), uTime: n(0), uFlash: n(0), uAlpha: n(1), uCarved: n(0.5), uGaze: { value: new THREE.Vector2() }, uCarve: { value: null }, uInner: n(0), uSeen: n(1), uField: n(0), uBreath: n(1), uPixel: n(.001), uMouth: n(0), uLift: n(0), uTurn: { value: new THREE.Vector2() }, uLid: n(0), uShut: n(0), uShear: n(0), uLost: n(0), uBurst: n(0), uKink: n(0), uHot: n(0), uWhole: n(1), uCrack: n(0), uBass: { value: new THREE.Vector4() }, uPush: { value: [0, 0, 0, 0] }, uHold: { value: new THREE.Vector4(0, 0, 0, 1) }, uDraw: { value: new THREE.Vector3() }, uDent: { value: Array.from({ length: 40 }, () => new THREE.Vector4()) }, uPeak: { value: new THREE.Vector3(0, -99, 0) }, uBehind: { value: null }, uScreen: { value: new THREE.Vector2(1, 1) },
+    uniforms: { ...worldUniforms, uSoft: n(1), uMagnet: n(0), uGlass: n(0), uAsh: n(0), uMetal: n(0), uTime: n(0), uFlash: n(0), uAlpha: n(1), uCarved: n(0.5), uGaze: { value: new THREE.Vector2() }, uCarve: { value: null }, uInner: n(0), uSeen: n(1), uField: n(0), uBreath: n(1), uPixel: n(.001), uMouth: n(0), uLift: n(0), uTurn: { value: new THREE.Vector2() }, uLid: n(0), uShut: n(0), uShear: n(0), uLost: n(0), uBurst: n(0), uKink: n(0), uHot: n(0), uWhole: n(1), uCrack: n(0), uBass: { value: new THREE.Vector4() }, uBehind: { value: null }, uScreen: { value: new THREE.Vector2(1, 1) },
       uHandLight: { value: new THREE.Vector3(0, 0, 60) }, uHandColor: { value: new THREE.Color(0, 0, 0) }, uKey: { value: new THREE.Color(3.1, 2.7, 4.6) }, uFill: { value: new THREE.Color(0.9, 1.0, 2.6) }, uForestDim: { value: new THREE.Color(1, 1, 1) } }, // prettier-ignore
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, // prettier-ignore
     transparent: true,

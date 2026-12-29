@@ -1,13 +1,14 @@
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { readShapes, Skin, Springs } from "../src/her/body";
+import { readShapes, Skin } from "../src/her/body";
+import { Rubber } from "../src/physics/rubber";
 
 const file = readFileSync(new URL("../public/data/her.bin", import.meta.url)), shapes = readShapes(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer); // prettier-ignore
-const far = (s: Springs, rest: Float32Array): number => { let m = 0; for (let i = 0; i < rest.length; i += 3) m = Math.max(m, Math.hypot(s.now[i] - rest[i], s.now[i + 1] - rest[i + 1], s.now[i + 2] - rest[i + 2])); return m; }; // prettier-ignore
+const far = (s: Rubber, rest: Float32Array): number => { let m = 0; for (let i = 0; i < rest.length; i += 3) m = Math.max(m, Math.hypot(s.now[i] - rest[i], s.now[i + 1] - rest[i + 1], s.now[i + 2] - rest[i + 2])); return m; }; // prettier-ignore
 
 describe("the soft mask", () => {
-  const [mask] = shapes, s = new Springs(mask.cage, mask.faces); // prettier-ignore
+  const [mask] = shapes, s = new Rubber(mask.cage, mask.faces, mask.info); // prettier-ignore
   it("has two bodies, and a skin of finite numbers", () => {
     expect(shapes.length).toBe(2);
     for (const x of shapes) { const k = new Skin(x); expect(k.position.every(Number.isFinite) && k.normal.every(Number.isFinite)).toBe(true); } // prettier-ignore

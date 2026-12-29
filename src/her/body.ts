@@ -1,7 +1,4 @@
-/**
- * Her two bodies: the mask that can be pulled, and the head within. A coarse cage of springs does the moving, exactly as in the first release;
- * a smooth skin with four times the triangles follows it, so that the pull feels the same and looks much finer.
- */
+/** Her two bodies: the mask and the head within. A coarse cage does the moving (physics/rubber.ts); a smooth skin with four times the triangles follows it. */
 import * as THREE from "three";
 
 export interface Shape { cage: Float32Array; faces: Uint16Array; info: Uint8Array } // prettier-ignore
@@ -30,6 +27,7 @@ export class Skin {
   private readonly index: Uint32Array;
   readonly position: Float32Array;
   readonly normal: Float32Array;
+  readonly strain: Float32Array;
 
   constructor(readonly shape: Shape) {
     const { cage, faces, info } = shape, V = cage.length / 3; // prettier-ignore
@@ -62,6 +60,7 @@ export class Skin {
     }
     this.position = new Float32Array(this.count * 3);
     this.normal = new Float32Array(this.count * 3);
+    this.strain = new Float32Array(this.count * 2);
     const soft = new Uint8Array(this.count * 4);
     for (let v = 0; v < this.count; v++) for (let c = 0; c < 4; c++) { let s = 0; for (let k = this.start[v]; k < this.start[v + 1]; k++) s += info[this.from[k] * 4 + c] * this.weight[k]; soft[v * 4 + c] = s; } // prettier-ignore
     const g = this.geometry;
@@ -70,108 +69,31 @@ export class Skin {
     g.setAttribute("normal", new THREE.BufferAttribute(this.normal, 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute("aRest", new THREE.BufferAttribute(this.position.slice(), 3));
     g.setAttribute("aInfo", new THREE.BufferAttribute(soft, 4, true));
+    g.setAttribute("aStrain", new THREE.BufferAttribute(this.strain, 2).setUsage(THREE.DynamicDrawUsage));
     g.setIndex(new THREE.BufferAttribute(this.index, 1));
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 80);
   }
 
-  follow(cage: Float32Array): void {
-    const { start, from, weight, position: p, normal: n, index } = this;
-    for (let v = 0; v < this.count; v++) {
-      let x = 0, y = 0, z = 0; // prettier-ignore
-      for (let k = start[v]; k < start[v + 1]; k++) { const f = from[k] * 3, w = weight[k]; x += cage[f] * w; y += cage[f + 1] * w; z += cage[f + 2] * w; } // prettier-ignore
-      p[v * 3] = x; p[v * 3 + 1] = y; p[v * 3 + 2] = z; // prettier-ignore
+  private need!: Uint8Array;
+  /** Lays the skin over the cage; with `moved`, only where the cage has moved now or the last time. */
+  follow(cage: Float32Array, strain?: Float32Array, moved?: Uint8Array): void {
+    const { start, from, weight, position: p, normal: n, index, count } = this, g = this.geometry.attributes; // prettier-ignore
+    const need = (this.need ??= new Uint8Array(count).fill(3)), all = !moved, s = this.strain; // prettier-ignore
+    for (let v = 0; v < count; v++) {
+      let hot = all, x = 0, y = 0, z = 0; const a = start[v], b = start[v + 1]; // prettier-ignore
+      if (!all) for (let k = a; k < b; k++) if (moved[from[k]]) { hot = true; break; } // prettier-ignore
+      need[v] = ((need[v] << 1) & 2) | (hot ? 1 : 0); if (!need[v]) continue; // prettier-ignore
+      for (let k = a; k < b; k++) { const f = from[k] * 3, w = weight[k]; x += cage[f] * w; y += cage[f + 1] * w; z += cage[f + 2] * w; } // prettier-ignore
+      const o = v * 3; p[o] = x; p[o + 1] = y; p[o + 2] = z; n[o] = n[o + 1] = n[o + 2] = 0; // prettier-ignore
+      if (strain) { let c = 0, d = 0; for (let k = a; k < b; k++) { c += strain[from[k] * 2] * weight[k]; d += strain[from[k] * 2 + 1] * weight[k]; } s[v * 2] = c; s[v * 2 + 1] = d; } // prettier-ignore
     }
-    n.fill(0);
     for (let i = 0; i < index.length; i += 3) {
-      const a = index[i] * 3, b = index[i + 1] * 3, c = index[i + 2] * 3; // prettier-ignore
-      const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2]; // prettier-ignore
-      const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; // prettier-ignore
-      for (const k of [a, b, c]) { n[k] += x; n[k + 1] += y; n[k + 2] += z; } // prettier-ignore
+      const ia = index[i], ib = index[i + 1], ic = index[i + 2]; if (!(need[ia] | need[ib] | need[ic])) continue; // prettier-ignore
+      const a = ia * 3, b = ib * 3, c = ic * 3, ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; // prettier-ignore
+      if (need[ia]) { n[a] += x; n[a + 1] += y; n[a + 2] += z; } if (need[ib]) { n[b] += x; n[b + 1] += y; n[b + 2] += z; } if (need[ic]) { n[c] += x; n[c + 1] += y; n[c + 2] += z; } // prettier-ignore
     }
-    for (let i = 0; i < n.length; i += 3) { const l = Math.hypot(n[i], n[i + 1], n[i + 2]) || 1; n[i] /= l; n[i + 1] /= l; n[i + 2] /= l; } // prettier-ignore
-    if (this.geometry.attributes.position) this.geometry.attributes.position.needsUpdate = this.geometry.attributes.normal.needsUpdate = true;
-  }
-}
-
-const REST = new THREE.Vector3();
-
-/** The springs of the soft mask. Same numbers as the first release, stepped sixty times a second on every screen. */
-export class Springs {
-  readonly now: Float32Array;
-  private readonly was: Float32Array;
-  private readonly links: Uint16Array;
-  private readonly rest: Float32Array;
-  private readonly far: Float32Array;
-  private held = -1;
-  private awake = 0;
-  private readonly goal = new THREE.Vector3();
-  /** 0 at rest, about 1 at a strong pull; and which way she is pulled. */
-  tension = 0;
-  readonly lean = new THREE.Vector3();
-  readonly grip = new THREE.Vector3(0, 0, -999);
-
-  constructor(private readonly origin: Float32Array, faces: Uint16Array) {
-    this.now = origin.slice();
-    this.was = origin.slice();
-    this.far = new Float32Array(origin.length / 3);
-    const seen = new Set<number>(), l: number[] = []; // prettier-ignore
-    for (let f = 0; f < faces.length; f += 3) for (let k = 0; k < 3; k++) { const a = faces[f + k], b = faces[f + ((k + 1) % 3)], q = Math.min(a, b) * 65536 + Math.max(a, b); if (!seen.has(q)) { seen.add(q); l.push(a, b); } } // prettier-ignore
-    this.links = Uint16Array.from(l);
-    this.rest = Float32Array.from({ length: l.length / 2 }, (_, i) => Math.hypot(...[0, 1, 2].map((c) => origin[l[i * 2] * 3 + c] - origin[l[i * 2 + 1] * 3 + c])));
-  }
-  get holding(): boolean {
-    return this.held >= 0;
-  }
-  /** Takes hold of the point nearest to `at` (her own space). */
-  grab(at: THREE.Vector3): void {
-    let best = Infinity;
-    for (let i = 0; i < this.now.length; i += 3) { const d = (this.now[i] - at.x) ** 2 + (this.now[i + 1] - at.y) ** 2 + (this.now[i + 2] - at.z) ** 2; if (d < best) { best = d; this.held = i; } } // prettier-ignore
-    for (let i = 0; i < this.far.length; i++) this.far[i] = Math.hypot(...[0, 1, 2].map((c) => this.origin[i * 3 + c] - this.origin[this.held + c]));
-    this.goal.set(this.now[this.held], this.now[this.held + 1], this.now[this.held + 2]);
-  }
-  drag(to: THREE.Vector3): void {
-    // the further she is pulled, the harder she holds: past thirty units the hand slides
-    const o = this.origin, h = this.held; // prettier-ignore
-    if (h < 0) return;
-    this.goal.copy(to).sub(REST.set(o[h], o[h + 1], o[h + 2]));
-    const d = this.goal.length(); // prettier-ignore
-    if (d > 0) this.goal.multiplyScalar((24 * Math.tanh(d / 24)) / d);
-    this.goal.add(REST);
-  }
-  release(): void {
-    this.held = -1;
-  }
-  reset(): void {
-    this.held = -1; this.awake = 0; this.now.set(this.origin); this.was.set(this.origin); this.tension = 0; // prettier-ignore
-  }
-  /** One sixtieth of a second. Says whether anything moved. */
-  step(): boolean {
-    if (this.held >= 0) this.awake = 200;
-    else if (this.awake > 0) this.awake--;
-    if (this.awake <= 0) { this.tension *= 0.9; return false; } // prettier-ignore
-    const { now: p, was: q, origin: o, links, rest } = this, dt2 = 0.04 * 0.04 * 10, k = (8.5 / 0.1) * dt2; // prettier-ignore
-    for (let i = 0; i < p.length; i += 3) {
-      const x = p[i], y = p[i + 1], z = p[i + 2], ox = o[i], oy = o[i + 1], oz = o[i + 2]; // prettier-ignore
-      const away = (x - ox) ** 2 + (y - oy) ** 2 + (z - oz) ** 2, before = (q[i] - ox) ** 2 + (q[i + 1] - oy) ** 2 + (q[i + 2] - oz) ** 2, drag = away < before ? 0.5 : 0.97; // prettier-ignore
-      p[i] = x + (x - q[i]) * drag + (ox - x) * k; p[i + 1] = y + (y - q[i + 1]) * drag + (oy - y) * k; p[i + 2] = z + (z - q[i + 2]) * drag + (oz - z) * k; // prettier-ignore
-      q[i] = x; q[i + 1] = y; q[i + 2] = z; // prettier-ignore
-    }
-    for (let pass = 0; pass < 2; pass++) {
-      if (this.held >= 0) {
-        const h = this.held, dx = this.goal.x - p[h], dy = this.goal.y - p[h + 1], dz = this.goal.z - p[h + 2]; // prettier-ignore
-        for (let i = 0; i < this.far.length; i++) if (this.far[i] < 25) { const w = Math.min(1, Math.max(0, 1 - 0.04 * this.far[i])), s = w * w * (3 - 2 * w); p[i * 3] += dx * s; p[i * 3 + 1] += dy * s; p[i * 3 + 2] += dz * s; } // prettier-ignore
-      }
-      const n = rest.length;
-      for (let c = 0; c < n; c++) {
-        const e = pass ? n - 1 - c : c, a = links[e * 2] * 3, b = links[e * 2 + 1] * 3, x = p[b] - p[a], y = p[b + 1] - p[a + 1], z = p[b + 2] - p[a + 2], d = Math.sqrt(x * x + y * y + z * z); // prettier-ignore
-        if (d === 0) continue;
-        const s = 0.5 * (1 - rest[e] / d);
-        p[a] += x * s; p[a + 1] += y * s; p[a + 2] += z * s; p[b] -= x * s; p[b + 1] -= y * s; p[b + 2] -= z * s; // prettier-ignore
-      }
-    }
-    const h = this.held;
-    if (h >= 0) { this.lean.set(p[h] - o[h], p[h + 1] - o[h + 1], p[h + 2] - o[h + 2]); this.grip.set(p[h], p[h + 1], p[h + 2]); this.tension += (Math.min(1.4, this.lean.length() / 30) - this.tension) * 0.25; } // prettier-ignore
-    else { this.lean.multiplyScalar(0.9); this.tension *= 0.9; } // prettier-ignore
-    return true;
+    for (let v = 0; v < count; v++) { if (!need[v]) continue; const i = v * 3, l = Math.sqrt(n[i] * n[i] + n[i + 1] * n[i + 1] + n[i + 2] * n[i + 2]) || 1; n[i] /= l; n[i + 1] /= l; n[i + 2] /= l; } // prettier-ignore
+    if (g.position) g.position.needsUpdate = g.normal.needsUpdate = true;
+    if (strain && g.aStrain) g.aStrain.needsUpdate = true;
   }
 }

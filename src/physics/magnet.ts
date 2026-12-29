@@ -1,0 +1,156 @@
+/**
+ * Iron and a magnet. Each lump is a rigid body that lands on her real shape with its own outermost points, grips by friction, pushes and draws its neighbours,
+ * and settles where the field is strongest. A pole that is covered with iron pulls less, so that the next lump looks for another place.
+ * Positions are solved as in "Detailed Rigid Body Simulation with Extended Position Based Dynamics" (Mueller and others, 2020), in her own space.
+ * One thing is not nature: far away the pull fades more slowly than a magnet's, or the iron would come long after the song.
+ */
+import { type Lump, random } from "./lump";
+import type { Touch } from "./touch";
+
+/** Where she is magnetic (her own space) and how strongly: crown, temples, jaw, chin, plaits. The eyes, noses and mouths are left free. */
+const POLES: readonly (readonly [number, number, number, number])[] = [
+  [-0.4, 30, 2, 1.5], [-6.5, 27.5, 5, 1.1], [6, 27.5, 5, 1.1], [-0.4, 27, 9, 0.8], [-8.6, 21, 2, 1], [7.8, 21, 2, 1], [-7.2, 14.5, 7, 0.8], [6.6, 14.5, 7, 0.8], [-0.4, 9.5, 11, 0.7],
+  [-10.5, 6, 2, 1], [9.7, 6, 2, 1], [-11, -1, 4, 1], [10.2, -1, 4, 1], [-0.4, 4, 12, 0.6], [-9.5, -8, 6, 1], [8.7, -8, 6, 1], [-7, -13.5, 8, 0.9], [6.2, -13.5, 8, 0.9], [-4.5, -19, 8, 1.2], [3.7, -19, 8, 1.2], [-0.4, -23, 6, 1.6], [-0.4, -17.5, 10.5, 0.7],
+]; // prettier-ignore
+const SUB = 6, H = 1 / 60 / SUB; // prettier-ignore
+
+export class Magnet {
+  readonly p: Float64Array; readonly q: Float64Array; readonly size: Float64Array; // prettier-ignore
+  private readonly v: Float64Array; private readonly w: Float64Array; private readonly p0: Float64Array; private readonly q0: Float64Array; // prettier-ignore
+  /** Song time of the last moment in which a lump touched her, and how long it has sat there. */
+  readonly touched: Float64Array; readonly sat: Float64Array; // prettier-ignore
+  private readonly pole = new Float64Array(POLES.length);
+  private readonly was: Float64Array;
+  /** Steps for which a lump has not stirred, and where it lay then. Held iron that lies still sleeps. */
+  private readonly calm: Float64Array; private readonly lay: Float64Array; // prettier-ignore
+  private asleep(i: number): boolean { return this.calm[i] > 18; } // prettier-ignore
+  private readonly n = new Float64Array(3);
+  private readonly depth: Float64Array;
+  /** How strongly each is drawn from afar: they come one after another. */
+  private readonly eager: Float64Array;
+  private off = 0;
+  private fling = 0;
+  private rnd = random(7);
+  /** How awake a pole is at its height, 0 to 1. */
+  awake: (y: number, t: number) => number = () => 1;
+  /** What pushes on all iron as seen from her: she may be jerked away from it. */
+  readonly wind = [0, 0, 0];
+  /** Things that are moved by hand and stand in the way. */
+  readonly solid: { x: number; y: number; z: number; r: number }[] = [];
+  onHit: (strength: number) => void = () => {};
+  onRoll: () => void = () => {};
+
+  constructor(readonly count: number, private readonly touch: Touch, private readonly shapes: readonly Lump[]) {
+    const a = (k: number): Float64Array => new Float64Array(count * k);
+    this.p = a(3); this.v = a(3); this.w = a(3); this.p0 = a(3); this.q = a(4); this.q0 = a(4); this.size = a(1); this.touched = a(1); this.sat = a(1); this.depth = a(1); this.eager = a(1); this.was = a(1); this.calm = a(1); this.lay = a(3); // prettier-ignore
+    this.reset();
+  }
+  reset(): void {
+    const r = (this.rnd = random(7));
+    for (let i = 0; i < this.count; i++) {
+      this.size[i] = 0.6 + 2.9 * r() ** 2.6;
+      const a = r() * 6.283, d = 60 + r() * 60, k = i * 3; this.eager[i] = 9 + 62 * ((i * 0.618) % 1) ** 2; // prettier-ignore
+      this.p[k] = Math.cos(a) * d; this.p[k + 1] = (r() - 0.5) * 120; this.p[k + 2] = Math.sin(a) * d * 0.8 - 10; // prettier-ignore
+      for (let c = 0; c < 3; c++) { this.v[k + c] = 0; this.w[k + c] = (r() - 0.5) * 6; } // prettier-ignore
+      const x = r() - 0.5, y = r() - 0.5, z = r() - 0.5, w = r() - 0.5, l = Math.hypot(x, y, z, w); this.q.set([x / l, y / l, z / l, w / l], i * 4); // prettier-ignore
+      this.touched[i] = -9; this.sat[i] = this.calm[i] = 0; // prettier-ignore
+    }
+    this.off = this.fling = 0;
+  }
+  /** The magnet lets go for a moment, and the iron is thrown off. */
+  scatter(all: boolean): void { this.fling = all ? 2 : 1; } // prettier-ignore
+
+  /** One sixtieth of a second, which ends at song time `t`. */
+  step(t: number, quiet: boolean): void {
+    const { p, v, w, size, count, pole } = this, r = this.rnd; // prettier-ignore
+    if (this.fling) {
+      const f0 = this.fling; this.fling = 0; this.off = 0.22; // prettier-ignore
+      for (let i = 0; i < count; i++) {
+        const k = i * 3, some = f0 === 2 || r() > 0.25, a = r(), b = r(), c = r(), d = r(); // prettier-ignore
+        if (!some) continue;
+        const x = p[k] + 0.4, y = (p[k + 1] - 3.2) * 0.45, z = p[k + 2] - 1.5, l = Math.hypot(x, y, z) || 1, f = (f0 === 2 ? 120 : 74) * (0.55 + a * 0.75); // prettier-ignore
+        v[k] = (x / l + (b - 0.5) * 0.7) * f; v[k + 1] = (y / l + (c - 0.35) * 0.8) * f; v[k + 2] = (z / l + (d - 0.5) * 0.7) * f; // prettier-ignore
+        for (let c2 = 0; c2 < 3; c2++) w[k + c2] = (r() - 0.5) * 16;
+        this.sat[i] = 0;
+      }
+    }
+    this.off = Math.max(0, this.off - 1 / 60);
+    // iron on a pole leads its field away
+    for (let j = 0; j < pole.length; j++) { let iron = 0; for (let i = 0; i < count; i++) { if (this.sat[i] <= 0) continue; const k = i * 3, d2 = (p[k] - POLES[j][0]) ** 2 + (p[k + 1] - POLES[j][1]) ** 2 + (p[k + 2] - POLES[j][2]) ** 2; if (d2 < 49) iron += size[i] ** 2; } pole[j] = (POLES[j][3] * (0.03 + 0.97 * this.awake(POLES[j][1], t))) / (1 + 0.16 * iron); } // prettier-ignore
+    if (this.off > 0 || Math.abs(this.wind[1]) > 30) this.calm.fill(0);
+    const hit = new Float64Array(count);
+    for (let s = 0; s < SUB; s++) this.sub(t, hit);
+    for (let i = 0; i < count; i++) {
+      { const k = i * 3, l = this.lay; if (this.sat[i] < 0.6 || Math.abs(p[k] - l[k]) + Math.abs(p[k + 1] - l[k + 1]) + Math.abs(p[k + 2] - l[k + 2]) > 0.09) { this.calm[i] = 0; l[k] = p[k]; l[k + 1] = p[k + 1]; l[k + 2] = p[k + 2]; } else this.calm[i]++; } // prettier-ignore
+      const on = this.depth[i] > -0.06; // it lies on her // prettier-ignore
+      if (hit[i] > 9 && !quiet) { if (t - this.touched[i] > 0.2) this.onHit(Math.min(1, hit[i] / 80)); else this.onRoll(); } // prettier-ignore
+      if (on) { this.touched[i] = t; this.sat[i] += 1 / 60; } else if (t - this.touched[i] > 0.1) this.sat[i] = 0; // prettier-ignore
+    }
+  }
+
+  private sub(t: number, hit: Float64Array): void {
+    const { p, v, w, q, p0, q0, size, count, n, pole, touch, depth } = this, pull = this.off > 0 ? 0 : 1; // prettier-ignore
+    for (let i = 0; i < count; i++) {
+      if (this.asleep(i)) { const k = i * 3, m = i * 4; for (let c = 0; c < 3; c++) p0[k + c] = p[k + c]; for (let c = 0; c < 4; c++) q0[m + c] = q[m + c]; continue; } // prettier-ignore
+      const k = i * 3, x = p[k], y = p[k + 1], z = p[k + 2]; let gx = 0, gy = 0, gz = 0; // prettier-ignore
+      // which way the field grows, and how fast
+      for (let j = 0; j < pole.length; j++) { const P = POLES[j], dx = P[0] - x, dy = P[1] - y, dz = P[2] - z, d2 = dx * dx + dy * dy + dz * dz + 3, f = pole[j] / (d2 * d2); gx += dx * f; gy += dy * f; gz += dz * f; } // prettier-ignore
+      const l = Math.hypot(gx, gy, gz) || 1, d = Math.hypot(x + 0.4, (y - 3.2) * 0.5, z - 1.5), near = Math.max(0, Math.min(1, (26 - d) / 12)); // prettier-ignore
+      let a = pull * (this.eager[i] + 900 / Math.max(9, d)) * (1 + near * 1.6);
+      const drag = near > 0 ? 0.6 + near * 1.6 : 0.9;
+      if (this.sat[i] > 0) {
+        // held: the pull goes straight into her, so that it is friction that keeps the lump where it landed
+        touch.out(x, y, z, n); const stuck = this.was[i] > size[i] * 0.22, hold = stuck ? -160 : pull * 340; /* what is wedged in a fold works itself out */ v[k] += (-n[0] * hold + (gx / l) * a * 0.10) * H; v[k + 1] += (-n[1] * hold + (gy / l) * a * 0.10 - 5) * H; v[k + 2] += (-n[2] * hold + (gz / l) * a * 0.10) * H; a = 0; // prettier-ignore
+      } else { v[k] += (gx / l) * a * H; v[k + 1] += ((gy / l) * a - 5) * H; v[k + 2] += (gz / l) * a * H; if (d > 26) { v[k] -= (gz / l) * 26 * H; v[k + 2] += (gx / l) * 26 * H; } } // prettier-ignore
+      v[k] += this.wind[0] * H; v[k + 1] += this.wind[1] * H; v[k + 2] += this.wind[2] * H; // prettier-ignore
+      const keep = Math.exp(-drag * H), turn = Math.exp(-(this.sat[i] > 0 ? 5 : 0.5) * H); // prettier-ignore
+      for (let c = 0; c < 3; c++) { v[k + c] *= keep; w[k + c] *= turn; p0[k + c] = p[k + c]; p[k + c] += v[k + c] * H; } // prettier-ignore
+      const m = i * 4, qx = q[m], qy = q[m + 1], qz = q[m + 2], qw = q[m + 3], h = H * 0.5, wx = w[k], wy = w[k + 1], wz = w[k + 2]; q0[m] = qx; q0[m + 1] = qy; q0[m + 2] = qz; q0[m + 3] = qw; // prettier-ignore
+      this.put(m, qx + h * (wx * qw + wy * qz - wz * qy), qy + h * (wy * qw + wz * qx - wx * qz), qz + h * (wz * qw + wx * qy - wy * qx), qw - h * (wx * qx + wy * qy + wz * qz));
+      this.was[i] = depth[i]; depth[i] = -9;
+    }
+    // iron against iron
+    for (let i = 0; i < count; i++) for (let j = i + 1; j < count; j++) {
+      const a = i * 3, b = j * 3, x = p[b] - p[a], y = p[b + 1] - p[a + 1], z = p[b + 2] - p[a + 2], R = (size[i] + size[j]) * 0.9, d2 = x * x + y * y + z * z; // prettier-ignore
+      if (d2 >= R * R || d2 === 0) continue;
+      const si = this.asleep(i), sj = this.asleep(j); if (si && sj) continue; // prettier-ignore
+      const d = Math.sqrt(d2), firm = R - d < 0.25, mi = si && firm ? 0 : 1 / size[i] ** 3, mj = sj && firm ? 0 : 1 / size[j] ** 3, o = (R - d) / d / (mi + mj); // prettier-ignore
+      p[a] -= x * o * mi; p[a + 1] -= y * o * mi; p[a + 2] -= z * o * mi; p[b] += x * o * mj; p[b + 1] += y * o * mj; p[b + 2] += z * o * mj; // prettier-ignore
+    }
+    for (const o of this.solid) for (let i = 0; i < count; i++) { const k = i * 3, x = p[k] - o.x, y = p[k + 1] - o.y, z = p[k + 2] - o.z, R = o.r + size[i] * 0.9, d = Math.hypot(x, y, z); if (d < R && d > 0) { const e = Math.min(0.1, R / d - 1); p[k] += x * e; p[k + 1] += y * e; p[k + 2] += z * e; } } // prettier-ignore
+    // iron against her: every outermost point for itself
+    for (let i = 0; i < count; i++) {
+      const k = i * 3, m = i * 4, s = size[i]; // prettier-ignore
+      if (this.asleep(i) || touch.far(p[k], p[k + 1], p[k + 2]) > s * 1.55) continue;
+      const tips = this.shapes[i % this.shapes.length].tips, sink = s * 0.15 * Math.min(1, this.sat[i] * 2), I = 2.5 / (s * s); // rubber gives a little under the weight of the pull // prettier-ignore
+      for (let c = 0; c < tips.length; c += 3) {
+        const ax = tips[c] * s, ay = tips[c + 1] * s, az = tips[c + 2] * s, qx = q[m], qy = q[m + 1], qz = q[m + 2], qw = q[m + 3]; // prettier-ignore
+        const tx = 2 * (qy * az - qz * ay), ty = 2 * (qz * ax - qx * az), tz = 2 * (qx * ay - qy * ax), rx = ax + qw * tx + qy * tz - qz * ty, ry = ay + qw * ty + qz * tx - qx * tz, rz = az + qw * tz + qx * ty - qy * tx; // prettier-ignore
+        const X = p[k] + rx, Y = p[k + 1] + ry, Z = p[k + 2] + rz, e = -(touch.far(X, Y, Z) + sink); if (e > depth[i]) depth[i] = e; // prettier-ignore
+        if (e <= 0) continue;
+        touch.out(X, Y, Z, n); const nx = n[0], ny = n[1], nz = n[2], vn = v[k] * nx + v[k + 1] * ny + v[k + 2] * nz; if (-vn > hit[i] && t - this.touched[i] > 0.03) hit[i] = -vn; // prettier-ignore
+        const push = Math.min(e, 0.35 * s); this.shove(k, m, rx, ry, rz, nx, ny, nz, push / (1 + this.lever(rx, ry, rz, nx, ny, nz, I)), I);
+        // the grip: the point may not slide along her further than the push allows
+        const bx = tips[c] * s, by = tips[c + 1] * s, bz = tips[c + 2] * s, ux = q0[m], uy = q0[m + 1], uz = q0[m + 2], uw = q0[m + 3], sx = 2 * (uy * bz - uz * by), sy = 2 * (uz * bx - ux * bz), sz = 2 * (ux * by - uy * bx); // prettier-ignore
+        let dx = X - (p0[k] + bx + uw * sx + uy * sz - uz * sy), dy = Y - (p0[k + 1] + by + uw * sy + uz * sx - ux * sz), dz = Z - (p0[k + 2] + bz + uw * sz + ux * sy - uy * sx); const dn = dx * nx + dy * ny + dz * nz; dx -= dn * nx; dy -= dn * ny; dz -= dn * nz; // prettier-ignore
+        const slip = Math.hypot(dx, dy, dz); if (slip < 1e-7) continue; const f = Math.min(slip, push * 2.2 + (this.sat[i] > 0.05 ? 0.004 : 0)) / slip; // prettier-ignore
+        dx *= -f; dy *= -f; dz *= -f; const l = Math.hypot(dx, dy, dz) || 1; this.shove(k, m, rx, ry, rz, dx / l, dy / l, dz / l, l / (1 + this.lever(rx, ry, rz, dx / l, dy / l, dz / l, I)), I); // prettier-ignore
+      }
+    }
+    for (let i = 0; i < count; i++) {
+      const k = i * 3, m = i * 4; // prettier-ignore
+      for (let c = 0; c < 3; c++) v[k + c] = (p[k + c] - p0[k + c]) / H;
+      const ax = q[m], ay = q[m + 1], az = q[m + 2], aw = q[m + 3], bx = -q0[m], by = -q0[m + 1], bz = -q0[m + 2], bw = q0[m + 3], sw = aw * bw - ax * bx - ay * by - az * bz, g = (2 / H) * (sw < 0 ? -1 : 1); // prettier-ignore
+      w[k] = g * (aw * bx + ax * bw + ay * bz - az * by); w[k + 1] = g * (aw * by - ax * bz + ay * bw + az * bx); w[k + 2] = g * (aw * bz + ax * by - ay * bx + az * bw); // prettier-ignore
+      const l = Math.hypot(v[k], v[k + 1], v[k + 2]); if (l > 170) for (let c = 0; c < 3; c++) v[k + c] *= 170 / l; // prettier-ignore
+      const o = Math.hypot(w[k], w[k + 1], w[k + 2]); if (o > 22) for (let c = 0; c < 3; c++) w[k + c] *= 22 / o; // prettier-ignore
+    }
+  }
+  private lever(rx: number, ry: number, rz: number, nx: number, ny: number, nz: number, I: number): number { const a = ry * nz - rz * ny, b = rz * nx - rx * nz, c = rx * ny - ry * nx; return (a * a + b * b + c * c) * I; } // prettier-ignore
+  private shove(k: number, m: number, rx: number, ry: number, rz: number, nx: number, ny: number, nz: number, a: number, I: number): void {
+    const { p, q } = this; p[k] += nx * a; p[k + 1] += ny * a; p[k + 2] += nz * a; // prettier-ignore
+    const wx = (ry * nz - rz * ny) * a * I * 0.5, wy = (rz * nx - rx * nz) * a * I * 0.5, wz = (rx * ny - ry * nx) * a * I * 0.5, qx = q[m], qy = q[m + 1], qz = q[m + 2], qw = q[m + 3]; // prettier-ignore
+    this.put(m, qx + wx * qw + wy * qz - wz * qy, qy + wy * qw + wz * qx - wx * qz, qz + wz * qw + wx * qy - wy * qx, qw - wx * qx - wy * qy - wz * qz);
+  }
+  private put(m: number, x: number, y: number, z: number, w: number): void { const q = this.q, l = Math.hypot(x, y, z, w); q[m] = x / l; q[m + 1] = y / l; q[m + 2] = z / l; q[m + 3] = w / l; } // prettier-ignore
+}
