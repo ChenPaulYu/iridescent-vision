@@ -16,6 +16,7 @@ let step = 0, slow = 0, mean = 1 / 60; // prettier-ignore
 const size = (): void => show.resize(innerWidth, innerHeight, Math.min(devicePixelRatio, steps[step]));
 addEventListener("resize", size);
 size();
+if (touch) show.forest.plain = true;
 
 try {
   let sound = 0, parts = 0; // prettier-ignore
@@ -41,7 +42,7 @@ if (!query.has("still")) {
     if (document.hidden || dt >= 0.1) return;
     mean += (dt - mean) * 0.04;
     slow = mean > 1 / 47 ? slow + dt : 0;
-    if (slow > 2.5 && step < steps.length - 1) { step++; slow = 0; mean = 1 / 60; size(); } // prettier-ignore
+    if (slow > 2.5 && step < steps.length - 1) { step++; if (step > 1) show.forest.plain = true; slow = 0; mean = 1 / 60; size(); } // prettier-ignore
   });
 } else opening.fail("");
 if (query.has("still")) document.getElementById("opening")!.remove();

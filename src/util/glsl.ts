@@ -25,8 +25,8 @@ vec3 haze(vec3 d) {
   float up = d.y * .5 + .5; vec3 low = vec3(.040, .022, .115), mid = vec3(.255, .165, .56), hi = vec3(.98, .80, 1.36);
   vec3 c = mix(mix(low, mid, smoothstep(.10, .58, up)), hi, smoothstep(.50, 1.04, up));
   float a = atan(d.x, -d.z + 1e-4), shaft = .5 + .5 * sin(a * 7. + sin(a * 3. + uWorldTime * .05) * 2.); shaft *= .5 + .5 * sin(a * 17. - uWorldTime * .07);
-  c *= 1. + .30 * (shaft - .25) * smoothstep(-.25, .8, d.y);
-  c += vec3(.10, .07, .16) * (fbm(d * 2.4 + vec3(0., -uWorldTime * .025, uWorldTime * .012)) - .47) * 1.6;
+  c *= 1. + .85 * (shaft - .22) * smoothstep(-.10, .75, d.y) * smoothstep(1.02, .6, d.y);
+  float veil = fbm(d * vec3(2.1, 1.2, 2.1) + vec3(0., -uWorldTime * .025, uWorldTime * .012) + .8 * fbm(d * 3.3 + 7.)); c *= .52 + 1.02 * smoothstep(.28, .74, veil); c += vec3(.10, .05, .20) * smoothstep(.55, .8, veil);
   return max(c, 0.);
 }
 vec3 world(vec3 d, float r) { vec3 night = studio(d, r); vec3 day = haze(d) + studio(d, r) * .28; return mix(mix(night, day, uHaze), vec3(1.25, 1.2, 1.35), uDawn); }

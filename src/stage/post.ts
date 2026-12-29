@@ -68,7 +68,7 @@ const val = (value: unknown): THREE.IUniform => ({ value });
 
 export class Post {
   /** What the show turns: read by `render`. */
-  look = { focus: 160, range: 14, aperture: 1.25, exposure: 1, bloom: 0.5, knee: 1, grain: 0.05, vignette: 0.62, fringe: 0.018, white: 0, black: 0, ripple: 0, rippleT: 0, sat: 1, iris: 0, time: 0 };
+  look = { focus: 160, range: 14, aperture: 1.25, exposure: 1, bloom: 0.5, knee: 1, grain: 0.05, vignette: 0.62, fringe: 0.006, white: 0, black: 0, ripple: 0, rippleT: 0, sat: 1, iris: 0, time: 0 };
   readonly whiteColor = new THREE.Color("#f3ecff");
   readonly shadow = new THREE.Color(0.012, 0.009, 0.026);
   readonly target: THREE.WebGLRenderTarget;

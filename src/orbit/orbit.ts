@@ -37,6 +37,21 @@ function band(radius: number, width: number, thick: number): THREE.BufferGeometr
   return g;
 }
 
+/** Specks that hang in the air and show how deep it is. */
+export function motes(): THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial> {
+  const n = 1500, g = new THREE.BufferGeometry(), seed = new Float32Array(n * 4); // prettier-ignore
+  for (let i = 0; i < n * 4; i++) seed[i] = (Math.imul(i + 1, 2654435761) >>> 0) / 4294967296;
+  g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute("aSeed", new THREE.BufferAttribute(seed, 4)); // prettier-ignore
+  const m = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uShow: { value: 0 }, uPixel: { value: 800 } },
+    vertexShader: /* glsl */ `attribute vec4 aSeed; uniform float uTime, uPixel, uShow; varying float vA; void main() { vec3 p = (aSeed.xyz - .5) * vec3(230., 170., 250.) + vec3(sin(uTime * .11 + aSeed.w * 40.) * 9., mod(uTime * (.5 + aSeed.w) * 1.3 + aSeed.y * 170., 170.) - aSeed.y * 170., cos(uTime * .09 + aSeed.x * 40.) * 9.); vec4 mv = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv; float s = .10 + .34 * pow(aSeed.w, 6.); gl_PointSize = clamp(s * uPixel / -mv.z, 1., 7.); vA = uShow * clamp(s * uPixel / -mv.z, .15, 1.) * (.4 + .6 * sin(uTime * .8 + aSeed.x * 60.)) * smoothstep(6., 30., -mv.z); }`,
+    fragmentShader: /* glsl */ `varying float vA; void main() { float d = length(gl_PointCoord - .5); gl_FragColor = vec4(vec3(1.0, .88, 1.5) * max(vA, 0.) * smoothstep(.5, .1, d), 1.); }`,
+  }); // prettier-ignore
+  const p = new THREE.Points(g, m);
+  p.frustumCulled = false; p.renderOrder = 6; // prettier-ignore
+  return p;
+}
+
 export class Instrument {
   readonly group = new THREE.Group();
   readonly metal: THREE.ShaderMaterial;
@@ -59,7 +74,7 @@ export class Instrument {
           vec3 c = (f0 + (1. - f0) * fr) * (studio(rf, .24) * .42 + haze(rf) * uHaze * .34); c = mix(c, vec3(.030, .022, .060) + vec3(.55, .42, 1.2) * .10, s * .92);
           float dist = length(cameraPosition - vW); vec3 air = mix(vec3(.004, .0035, .011), haze(-v) , uHaze); c = mix(c, air, (1. - exp(-pow(max(dist - 120., 0.) * .0034, 1.4))) * .85); c = mix(c, vec3(1.25, 1.2, 1.35), uDawn); gl_FragColor = vec4(c, uShow); }`,
     }); // prettier-ignore
-    const spec: [number, number, number, number, [number, number, number]][] = [[66, 3.4, 0.8, 0.045, [0.22, 0.1, 0]], [57, 2.5, 0.7, -0.075, [1.2, 0.2, 0.3]], [49, 1.8, 0.55, 0.11, [0.5, 1.25, 0]]]; // prettier-ignore
+    const spec: [number, number, number, number, [number, number, number]][] = [[56, 2.7, 0.7, 0.045, [0.22, 0.1, 0]], [48.5, 2.0, 0.6, -0.075, [1.2, 0.2, 0.3]], [42.5, 1.5, 0.5, 0.11, [0.5, 1.25, 0]]]; // prettier-ignore
     for (const [r, w, h, speed, tilt] of spec) { const mesh = new THREE.Mesh(band(r, w, h), this.metal), lean = new THREE.Quaternion().setFromEuler(new THREE.Euler(...tilt)); mesh.renderOrder = 3; this.rings.push({ mesh, speed, lean, axis: new THREE.Vector3(Math.sin(r), Math.cos(r * 2.1), 0.4).normalize() }); this.group.add(mesh); } // prettier-ignore
     // the ring of light: thousands of sparks that follow one circle and are torn away from it
     const n = 26000, seed = new Float32Array(n * 4); for (let i = 0; i < n * 4; i++) seed[i] = Math.random(); // prettier-ignore
@@ -68,8 +83,8 @@ export class Instrument {
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uShow: { value: 0 }, uRadius: { value: 36 }, uPixel: { value: 800 }, uWild: { value: 0.3 }, uDawn: worldUniforms.uDawn },
       vertexShader: /* glsl */ `attribute vec4 aSeed; uniform float uTime, uRadius, uPixel, uWild, uShow; varying float vA; varying vec3 vC; ${NOISE}
         void main() { float life = fract(aSeed.w + uTime * (.22 + .3 * aSeed.z)), a = aSeed.x * 6.28318 + uTime * .55 + life * .9 * (aSeed.z - .2); vec3 ring = vec3(cos(a), 0., sin(a)); vec3 q = ring * 2.4 + vec3(0., uTime * .5, 0.);
-          vec3 tear = vec3(vnoise(q * 1.7) - .5, vnoise(q * 1.7 + 17.) - .5, vnoise(q * 1.7 + 41.) - .5); float loose = pow(aSeed.y, 3.) * (1. + 5. * uWild * vnoise(q * .8 + 5.)); vec3 p = ring * (uRadius + (aSeed.z - .5) * 1.1) + tear * (2. + 11. * loose * life) + vec3(0., (aSeed.y - .5) * .7, 0.) + ring * loose * life * 7.;
-          vec4 mv = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv; float s = mix(.75, .22, loose) * (1. - life * .6); gl_PointSize = clamp(s * uPixel / -mv.z, 1.2, 14.); vA = (1. - life) * smoothstep(0., .1, life) * uShow * mix(1., .55, loose); vC = mix(vec3(1.6, 1.5, 2.6), vec3(.42, .36, 1.9), smoothstep(.0, .8, loose + life * .5)); }`,
+          vec3 tear = vec3(vnoise(q * 1.7) - .5, vnoise(q * 1.7 + 17.) - .5, vnoise(q * 1.7 + 41.) - .5); float loose = pow(aSeed.y, 1.7) * (1. + 5. * uWild * vnoise(q * .8 + 5.)); float rag = smoothstep(.30, .62, vnoise(ring * 3.1 + vec3(0., uTime * .7, 0.))); vec3 p = ring * (uRadius + (aSeed.z - .5) * 1.6) + tear * (3.2 + 15. * loose * life) + vec3(0., (aSeed.y - .5) * .7, 0.) + ring * loose * life * 7.;
+          vec4 mv = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv; float s = mix(.75, .22, loose) * (1. - life * .6); gl_PointSize = clamp(s * uPixel / -mv.z, 1.2, 14.); vA = (1. - life) * smoothstep(0., .1, life) * uShow * mix(.62, .8, loose) * (.22 + .95 * rag); vC = mix(vec3(1.6, 1.5, 2.6), vec3(.42, .36, 1.9), smoothstep(.0, .8, loose + life * .5)); }`,
       fragmentShader: /* glsl */ `varying float vA; varying vec3 vC; void main() { float d = length(gl_PointCoord - .5); float a = smoothstep(.5, .08, d); gl_FragColor = vec4(vC * a * vA * .30, 1.); }`,
     }); // prettier-ignore
     this.halo = new THREE.Points(g, this.plasma); this.halo.frustumCulled = false; this.halo.renderOrder = 4; this.group.add(this.halo); // prettier-ignore

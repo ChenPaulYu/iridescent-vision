@@ -54,9 +54,9 @@ void main() {
     bool old = kind < .5;
     vec4 t = old ? texture2D(uBark, vUv) : texture2D(uFine, vUv); vec3 nm = (old ? texture2D(uBarkN, vUv) : texture2D(uFineN, vUv)).xyz * 2. - 1.;
     float near = 1. - smoothstep(180., 330., vDepth); nm.xy *= (old ? 2.6 : 2.0) * near;
-    n = bend(n, vP, vUv, normalize(nm)); albedo = old ? pow(t.rgb, vec3(1.5)) * 5.2 : pow(t.rgb, vec3(1.7)) * 1.05; rough = t.a;
+    n = bend(n, vP, vUv, normalize(nm)); albedo = old ? pow(t.rgb, vec3(1.5)) * 5.2 : pow(t.rgb, vec3(1.7)) * (.35 + 1.15 * vL.w); rough = t.a;
     albedo = mix(vec3(dot(albedo, vec3(.3, .6, .1))), albedo, .55); // the bark keeps a little of its own brown, the light does the rest
-  } else { albedo = vec3(.20, .17, .16) * (.6 + .8 * vL.w); rough = .55; }
+  } else { albedo = vec3(.085, .072, .070) * (.35 + 1.1 * vL.w * vL.w); rough = .6; }
   float key = pow(lit.x, 2.7) * uScale.x * 1.35, sky = pow(lit.y, 3.2) * uScale.y; // deeper than traced: the film lives in its blacks
   // damp runs down the roots in long uneven streaks
   float damp = smoothstep(.35, .8, .5 + .5 * sin(vUv.x * 6.2831 + vL.w * 40. + sin(vUv.y * 1.7) * 1.4)) * smoothstep(.2, .7, .5 + .5 * sin(vUv.y * .9 + vL.w * 70.));
@@ -87,7 +87,9 @@ export class Forest {
     uKey: { value: new THREE.Color(0.62, 0.52, 1) }, uSky: { value: new THREE.Color(0.1, 0.09, 0.2) }, uFog: { value: new THREE.Color(0.0028, 0.0024, 0.0085) }, uGlow: { value: new THREE.Color(0.3, 0.25, 0.6) },
     uScale: { value: new THREE.Vector2(1, 1) }, uFogDensity: { value: 0.0036 }, uWet: { value: 0.8 }, uFade: { value: 1 }, uDim: { value: 1 }, uLamp: { value: new THREE.Vector3() }, uLampColor: { value: new THREE.Color(0, 0, 0) }, uMoon: { value: new THREE.Vector3() }, uMoonColor: { value: new THREE.Color() },
   }; // prettier-ignore
-  private meshes: THREE.InstancedMesh[] = [];
+  private meshes: THREE.InstancedMesh[][] = [];
+  /** On slow machines the fine threads stay away. */
+  plain = false;
   private tile!: Tile;
   private readonly m = new THREE.Matrix4();
 
@@ -96,14 +98,12 @@ export class Forest {
     t.forEach((x, i) => { x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = 8; if (i % 2 === 0) x.colorSpace = THREE.SRGBColorSpace; }); // prettier-ignore
     [this.uniforms.uBark.value, this.uniforms.uBarkN.value, this.uniforms.uFine.value, this.uniforms.uFineN.value] = t;
     this.tile = readTile(data);
-    const [k, s] = this.tile.curtains[0].userData.light as number[];
+    const [k, s] = this.tile.curtains[0][0].userData.light as number[];
     this.uniforms.uScale.value.set(k, s);
     const material = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: vertex, fragmentShader: fragment, alphaToCoverage: true, side: THREE.FrontSide });
     for (const g of this.tile.curtains) {
-      const mesh = new THREE.InstancedMesh(g, material, 24);
-      mesh.frustumCulled = false;
-      this.meshes.push(mesh);
-      this.group.add(mesh);
+      const pair = g.map((x) => { const mesh = new THREE.InstancedMesh(x, material, 24); mesh.frustumCulled = false; this.group.add(mesh); return mesh; }); // prettier-ignore
+      this.meshes.push(pair);
     }
   }
 
@@ -111,22 +111,22 @@ export class Forest {
   place(ahead: number, climbed: number, camera: THREE.PerspectiveCamera, far = 13.5): void {
     const { depth, height } = this.tile, D = depth / 3, eye = camera.position.z / METRE; // prettier-ignore
     const half = Math.tan((camera.fov * Math.PI) / 360);
-    this.meshes.forEach((mesh, c) => {
-      let n = 0;
-      for (let i = -3; i <= 4 && n < 24; i++) {
+    this.meshes.forEach((pair, c) => {
+      const n = [0, 0];
+      for (let i = -3; i <= 4; i++) {
         // curtain c of tile i sits at metres c*D .. (c+1)*D along the passage; the stage's origin is where she floats
         const z0 = i * depth - (((ahead % depth) + depth) % depth), near = z0 + c * D, end = near + D; // prettier-ignore
         if (end < -eye - 0.3 || near > far) continue;
+        const level = !this.plain && near < 3.1 && end > -0.7 ? 0 : 1; // all of it only round her
         const reach = (Math.max(end + eye, 0.5) * half + 1.4) * 1.05;
-        for (let j = -4; j <= 4 && n < 24; j++) {
+        for (let j = -4; j <= 4 && n[level] < 24; j++) {
           const h0 = j * height - (((climbed % height) + height) % height) - 2.25; // 2.25 m up the tile is the middle of the opening
           if (h0 > reach || h0 + height < -reach) continue;
           this.m.makeScale(METRE, METRE, METRE).setPosition(0, h0 * METRE + 3, -z0 * METRE);
-          mesh.setMatrixAt(n++, this.m);
+          pair[level].setMatrixAt(n[level]++, this.m);
         }
       }
-      mesh.count = n;
-      mesh.instanceMatrix.needsUpdate = true;
+      pair.forEach((mesh, k) => { mesh.count = n[k]; mesh.visible = n[k] > 0; mesh.instanceMatrix.needsUpdate = true; }); // prettier-ignore
     });
   }
 }

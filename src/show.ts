@@ -9,7 +9,7 @@ import { Forest } from "./forest/forest";
 import { readShapes, Skin, Springs } from "./her/body";
 import { herMaterial, worldUniforms } from "./her/material";
 import { Swarm } from "./metal/swarm";
-import { Instrument, Sky } from "./orbit/orbit";
+import { Instrument, motes, Sky } from "./orbit/orbit";
 import { BLINK, BLINK_LENGTH, clamp, CUE, decay, keys, mix, ramp, smooth } from "./score";
 import { Post } from "./stage/post";
 
@@ -28,6 +28,7 @@ export class Show {
   readonly swarm = new Swarm();
   readonly sky = new Sky();
   readonly instrument = new Instrument();
+  readonly dust = motes();
   chamber!: Chamber;
   mask!: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   face!: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
@@ -66,9 +67,9 @@ export class Show {
     this.face = new THREE.Mesh(new Skin(faceShape).geometry, herMaterial());
     carve.anisotropy = 8; this.mask.material.uniforms.uCarve.value = this.face.material.uniforms.uCarve.value = carve; // prettier-ignore
     this.mask.renderOrder = 2; this.face.renderOrder = 1; this.mask.frustumCulled = this.face.frustumCulled = false; // prettier-ignore
-    this.ash = new Flakes(this.skin.geometry, 3400); this.faceAsh = new Flakes(this.face.geometry, 2200); // prettier-ignore
+    this.ash = new Flakes(this.skin.geometry, 4200); this.faceAsh = new Flakes(this.face.geometry, 2200); // prettier-ignore
     this.chamber = new Chamber(stone, slopes, portrait);
-    this.scene.add(this.sky.mesh, this.forest.group, this.swarm.group, this.face, this.mask, this.instrument.group, this.ash.mesh, this.faceAsh.mesh, this.chamber.group);
+    this.scene.add(this.dust, this.sky.mesh, this.forest.group, this.swarm.group, this.face, this.mask, this.instrument.group, this.ash.mesh, this.faceAsh.mesh, this.chamber.group);
   }
   /** Compiles every material while the seed still glows, so that no cue has to wait for it. */
   warm(): void {
@@ -81,11 +82,11 @@ export class Show {
   resize(w: number, h: number, ratio: number): void {
     this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h); const s = this.renderer.getDrawingBufferSize(new THREE.Vector2()); // prettier-ignore
     this.post.resize(s.x, s.y); this.camera.aspect = w / h; this.camera.fov = w >= h ? 38 : Math.min(62, 38 + 26 * (1 - w / h)); this.camera.updateProjectionMatrix(); // prettier-ignore
-    this.forest.uniforms.uFrame.value = Math.tan((this.camera.fov * Math.PI) / 360) * Math.max(0.62, this.camera.aspect); this.forest.uniforms.uPixel.value = (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / s.y; this.instrument.plasma.uniforms.uPixel.value = s.y / (2 * Math.tan((this.camera.fov * Math.PI) / 360)); // prettier-ignore
+    this.forest.uniforms.uFrame.value = Math.tan((this.camera.fov * Math.PI) / 360) * Math.max(0.62, this.camera.aspect); this.forest.uniforms.uPixel.value = (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / s.y; this.instrument.plasma.uniforms.uPixel.value = this.dust.material.uniforms.uPixel.value = s.y / (2 * Math.tan((this.camera.fov * Math.PI) / 360)); // prettier-ignore
   }
 
   /** Metres travelled along the passage, and up the roots. */
-  private ahead(t: number): number { return 0.52 * Math.min(t, 27.5) + (t > 27.5 ? 0.30 * (Math.min(t, 68) - 27.5) : 0) + 1.1 * ramp(t, 27.5, 3); } // prettier-ignore
+  private ahead(t: number): number { return 0.30 * Math.min(t, 27.5) + (t > 27.5 ? 0.17 * (Math.min(t, 68) - 27.5) : 0) + 0.9 * ramp(t, 27.5, 3); } // prettier-ignore
   private climbed(t: number): number { const u = Math.max(0, t - CUE.magnet), s = Math.max(0, Math.min(t, 69) - CUE.surge); return 0.014 * u + 0.0004 * u * u + 3.4 * s ** 2.6; } // prettier-ignore
 
   draw(t: number): void {
@@ -100,7 +101,7 @@ export class Show {
     while (this.springTime > 1 / 60) { this.springTime -= 1 / 60; moved = this.springs.step() || moved; } // prettier-ignore
     if (moved) this.skin.follow(this.springs.now);
     this.forest.group.visible = !glass; this.sky.mesh.visible = !stone; this.mask.visible = !stone && t < CUE.rise; this.face.visible = !stone; // prettier-ignore
-    this.swarm.group.visible = t >= CUE.magnet && !glass; this.instrument.group.visible = glass && !stone; this.chamber.group.visible = stone; // prettier-ignore
+    this.swarm.group.visible = t >= CUE.magnet && !stone; this.dust.visible = !stone; this.instrument.group.visible = glass && !stone; this.chamber.group.visible = stone; // prettier-ignore
     this.ash.mesh.visible = t > CUE.flake && !stone; this.faceAsh.mesh.visible = t > CUE.rise && !stone; // prettier-ignore
     P.white = P.black = P.ripple = P.iris = 0; P.sat = 1; P.exposure = 1; P.aperture = 0.72; P.grain = 0.05; P.bloom = 0.5; P.knee = 1; P.vignette = 0.62; // prettier-ignore
     if (stone) this.drawChamber(t);
@@ -110,9 +111,10 @@ export class Show {
   }
   private jump(t: number): void {
     this.orbit = 0; this.spun = 0; // what the third age has turned by itself until now // prettier-ignore
-    for (let x = CUE.glass; x < Math.min(t, CUE.turn); x += 0.1) { this.orbit += this.orbitSpeed(x) * 0.1; this.spun += this.spinSpeed(x) * 0.1; } // prettier-ignore
+    for (let x = CUE.glass; x < Math.min(t, CUE.turn); x += 0.1) { this.spun += this.spinSpeed(x) * 0.1; } // prettier-ignore
   }
-  private orbitSpeed(t: number): number { return t < CUE.shake ? 0.042 : t < CUE.flake ? 0 : t < CUE.shakeAgain ? 0.105 + (t - CUE.flake) * 0.006 : 0; } // prettier-ignore
+  /** Where the lens stands round her: it shows her profile, but comes back to her face for every change. */
+  private path(t: number): number { return keys(t, [[67.5, -0.62], [84, 0.30], [98.4, 0.72], [106, 0.42], [113.5, 0.20], [120, -0.58], [124, -0.20], [128, 0.05]]); } // prettier-ignore
   private spinSpeed(t: number): number { return keys(t, [[67.5, 1.5], [70, 0.55], [98, 0.6], [104, 1.7], [113.5, 1.1], [120, 2.4], [127, 1.6]]); } // prettier-ignore
 
   private drawForest(t: number): void {
@@ -141,6 +143,7 @@ export class Show {
     U.uKey.value.setRGB(0.62, 0.52, 1).multiplyScalar(wake); U.uSky.value.setRGB(0.10, 0.09, 0.2).multiplyScalar(0.7 + 0.3 * wake); // prettier-ignore
     this.forest.place(this.ahead(t), this.climbed(t), this.camera);
     if (hard) { this.swarm.to(t); this.swarm.draw(this.mask.position, 1); (this.swarm.material.uniforms.uKey.value as THREE.Color).copy(m.uKey.value as THREE.Color); this.swarm.material.uniforms.uShow.value = dim * (1 + seen * 1.5); } // prettier-ignore
+    this.dust.material.uniforms.uTime.value = t; this.dust.material.uniforms.uShow.value = 0.10 + 0.25 * gather + seen + 0.12 * this.handSeen; // prettier-ignore
     worldUniforms.uHaze.value = 0; worldUniforms.uDawn.value = 0; // prettier-ignore
     P.focus = far + 2; P.range = 34; P.ripple = 0.5 * Math.max(0, Math.sin((t - 1.4) * 1.5708)) ** 6 * (t < 27 ? 1 : 0.4) + gather * 0.8; P.rippleT = t; // prettier-ignore
     P.white = flash ** 1.4 * (t < CUE.magnet + 0.05 ? 1 : 1) + seen ** 1.6; P.bloom = 0.5 + gather * 0.5 + flash * 1.6 + seen * 2.4; P.exposure = 1 + surge * 0.5; // prettier-ignore
@@ -150,7 +153,7 @@ export class Show {
 
   private drawOrbit(t: number, dt: number): void {
     const m = this.mask.material.uniforms, f = this.face.material.uniforms, P = this.post.look; // prettier-ignore
-    this.orbit += this.orbitSpeed(t) * this.turn * dt; this.spun += this.spinSpeed(t) * dt; // prettier-ignore
+    this.orbit += (this.turn < 0 ? -0.16 : this.orbit < -0.004 ? 0.16 : 0) * dt; if (this.turn > 0 && this.orbit > 0) this.orbit = 0; this.spun += this.spinSpeed(t) * dt; // prettier-ignore
     const again = t >= CUE.shakeAgain, shaking = (t >= CUE.shake && t < CUE.flake) || (again && t < CUE.rise); // prettier-ignore
     const burn = clamp((t - CUE.flake - 0.4) / 6.2), up = Math.max(0, t - CUE.rise), away = Math.max(0, t - CUE.turn); // prettier-ignore
     const dawn = smooth((t - 125.4) / 3.1), arrive = 1 - smooth((t - CUE.glass) / 6); // prettier-ignore
@@ -158,7 +161,7 @@ export class Show {
     const s = t < CUE.shake ? 0 : t < CUE.flake ? smooth((t - CUE.shake) / 9) : again && t < CUE.rise ? 0.75 + 0.25 * smooth((t - CUE.shakeAgain) / 2) : 0, amp = shaking ? 0.8 + 9.5 * s : 0, rate = 2.4 + 4.2 * s; // prettier-ignore
     const tremble = t >= CUE.flake && !again ? 0.05 + 0.40 * clamp((t - CUE.flake) / 6) : up > 0 ? 0.35 : 0; // prettier-ignore
     const x = amp * wander(t, rate, 11) + tremble * wander(t, 19, 21), y = amp * 0.8 * wander(t, rate * 0.9, 12) + tremble * wander(t, 21, 22) + 0.9 * Math.sin(t * 0.6), z = amp * 0.9 * wander(t, rate * 0.8, 13) + tremble * wander(t, 18, 23); // prettier-ignore
-    const far = mix(GLASS_VIEW, 46, this.lean) + arrive * 46 - away * 9 + dawn * 6, a = this.orbit; // prettier-ignore
+    const far = mix(GLASS_VIEW, 46, this.lean) + arrive * 46 - away * 9 + dawn * 6, a = this.path(t) + this.orbit; // prettier-ignore
     this.camera.position.set(Math.sin(a) * far, 6 + 3 * Math.sin(t * 0.11), Math.cos(a) * far);
     this.camera.lookAt(0, 3 + up * up * 0.35, 0);
     this.camera.rotateZ(away * away * 0.10);
@@ -181,7 +184,9 @@ export class Show {
     worldUniforms.uHaze.value = dark ? 0.02 : keys(t, [[67.5, 0.55], [71, 0.8], [98, 0.85], [104, 0.62], [113.5, 0.8], [124, 1.1]]); worldUniforms.uDawn.value = dark ? 0 : dawn; // prettier-ignore
     const I = this.instrument; I.metal.uniforms.uShow.value = ramp(t, CUE.glass, 2.4) * (1 - ramp(t, 121, 5)); I.metal.uniforms.uTime.value = t; I.plasma.uniforms.uTime.value = t; I.plasma.uniforms.uShow.value = ramp(t, CUE.glass + 0.6, 2.5) * (1 - 0.35 * ramp(t, 78, 10)) * (1 - ramp(t, 122, 5)); I.plasma.uniforms.uWild.value = 0.25 + s * 1.3 + burn * (1 - burn) * 2; // prettier-ignore
     I.place(this.spun, amp * 0.06 * wander(t, rate, 31), new THREE.Vector3(0, 3, 0));
-    P.focus = far - 4; P.range = 20; P.aperture = 0.8; P.bloom = 0.32 + 0.3 * s; P.knee = 1.6; P.vignette = 0.5; // prettier-ignore
+    this.swarm.drift(t); this.swarm.material.uniforms.uShow.value = ramp(t, CUE.glass, 3); (this.swarm.material.uniforms.uKey.value as THREE.Color).setRGB(3.1, 2.7, 4.6); // prettier-ignore
+    this.dust.material.uniforms.uTime.value = t; this.dust.material.uniforms.uShow.value = (0.35 + burn * (t < 122 ? 0.6 : 0.2)) * (1 - dawn); // prettier-ignore
+    P.focus = far - 4; P.range = 26; P.aperture = 0.75; P.bloom = 0.32 + 0.3 * s; P.knee = 1.6; P.vignette = 0.5; // prettier-ignore
     P.black = 1 - smooth((t - CUE.glass - 0.3) / 0.9);
     P.white = smooth((t - 126.6) / 2.1);
   }
@@ -191,6 +196,6 @@ export class Show {
     const y = 15 + v.far * Math.sin(v.tilt), r = v.far * Math.cos(v.tilt); // prettier-ignore
     this.camera.position.set(Math.sin(v.angle) * r, y, Math.cos(v.angle) * r);
     this.camera.lookAt(0, 15, 0); this.camera.updateMatrixWorld(); c.update(t, this.camera); // prettier-ignore
-    P.focus = v.far + 40; P.range = 90; P.aperture = 0.35; P.bloom = 0.36; P.vignette = 0.6; P.white = 1 - smooth((t - CUE.chamber) / 1.8); P.exposure = 1.15; // prettier-ignore
+    P.focus = v.far + 40; P.range = 90; P.aperture = 0.35; P.bloom = 0.24; P.vignette = 0.6; P.white = 1 - smooth((t - CUE.chamber) / 1.8); P.exposure = 1.0; // prettier-ignore
   }
 }

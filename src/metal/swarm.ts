@@ -55,7 +55,7 @@ export class Swarm {
         void main() { vec3 v = normalize(cameraPosition - vW), n = normalize(vN + (vec3(vnoise(vL * 7.), vnoise(vL * 7. + 9.), vnoise(vL * 7. + 21.)) - .5) * .34);
           float fold = fbm(vL * 2.2), rough = .10 + .22 * fold; vec3 f0 = mix(vec3(.60, .58, .66), vec3(.80, .77, .84), fold), rf = reflect(-v, n); float fr = pow(1. - max(dot(n, v), 0.), 5.);
           vec3 c = (f0 + (1. - f0) * fr) * min(studio(rf, rough), vec3(2.2)) * (.20 + .34 * fold); vec3 h = normalize(normalize(vec3(-.35, .86, .62)) + v); c += f0 * uKey * pow(max(dot(n, h), 0.), 60.) * .16;
-          float rust = smoothstep(.56, .72, fbm(vL * 1.3 + 4.)); c = mix(c, vec3(.030, .022, .034) * (1. + 3. * max(n.y, 0.)), rust * .55); gl_FragColor = vec4(c * uDim * uShow, 1.); }`,
+          float rust = smoothstep(.56, .72, fbm(vL * 1.3 + 4.)); c = mix(c, vec3(.030, .022, .034) * (1. + 3. * max(n.y, 0.)), rust * .55); c = c * uDim * uShow; float air = 1. - exp(-pow(max(length(cameraPosition - vW) - 60., 0.) * .0062, 1.3)); c = mix(c, mix(haze(-v), vec3(1.25, 1.2, 1.35), uDawn), air * uHaze); gl_FragColor = vec4(c, 1.); }`,
     });
     for (let k = 0; k < 4; k++) { const m = new THREE.InstancedMesh(lump(k * 31 + 5), this.material, N / 4); m.frustumCulled = false; this.meshes.push(m); this.group.add(m); } // prettier-ignore
     for (let i = 0; i < N; i++) this.q.push(new THREE.Quaternion());
@@ -139,6 +139,18 @@ export class Swarm {
       const d = Math.sqrt(d2), o = ((m - d) / d) * 0.5; // prettier-ignore
       p[a] -= x * o; p[a + 1] -= y * o; p[a + 2] -= z * o; p[b] += x * o; p[b + 1] += y * o; p[b + 2] += z * o; // prettier-ignore
     }
+  }
+  /** After the magnet has gone they hang in the haze and circle her, far and near. */
+  drift(t: number): void {
+    const m = new THREE.Matrix4(), at = new THREE.Vector3(), s = new THREE.Vector3(), q = new THREE.Quaternion(), ax = new THREE.Vector3(); // prettier-ignore
+    for (let i = 0; i < N; i++) {
+      const g = (k: number): number => (i * k) % 1, r = 62 + 78 * g(0.7549), a = g(0.618) * 6.283 + t * (0.9 / r) * 1.6, few = i % 3 === 0 ? 1 : 0; // prettier-ignore
+      at.set(Math.cos(a) * r, (g(0.5698) - 0.5) * 104 + 4 * Math.sin(t * 0.2 + i), Math.sin(a) * r);
+      q.setFromAxisAngle(ax.set(g(0.31) - 0.5, g(0.47) - 0.5, g(0.83) - 0.5).normalize(), t * (0.1 + 0.25 * g(0.29)) + i);
+      m.compose(at, q, s.setScalar(few * this.size[i] * 1.35));
+      this.meshes[i % 4].setMatrixAt(i >> 2, m);
+    }
+    for (const mesh of this.meshes) mesh.instanceMatrix.needsUpdate = true;
   }
   /** Puts the lumps on the stage; `grow` lets them arrive out of the dark. */
   draw(offset: THREE.Vector3, grow: number): void {

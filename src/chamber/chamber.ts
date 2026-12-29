@@ -28,7 +28,7 @@ function whole(poem: string[]): THREE.CanvasTexture {
   g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#fff"; poem.forEach((l, i) => g.fillText(l, 1024, 1024 + (i - (poem.length - 1) / 2) * s * 1.9)); // prettier-ignore
   const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t; // prettier-ignore
 }
-const LETTER = /* glsl */ `varying vec2 vUv; uniform sampler2D uMap; uniform float uShow, uHeat; void main() { float core = texture2D(uMap, vUv).r, glow = 0.; for (int i = 1; i < 5; i++) glow += textureLod(uMap, vUv, float(i) + 1.2).r * .32; vec3 c = vec3(1.05, .95, 1.5) * core * (1.9 + uHeat) + vec3(.42, .26, 1.15) * glow * (.55 + uHeat * .6); gl_FragColor = vec4(c * uShow, 1.); }`;
+const LETTER = /* glsl */ `varying vec2 vUv; uniform sampler2D uMap; uniform float uShow, uHeat; void main() { float core = texture2D(uMap, vUv).r, glow = 0.; for (int i = 1; i < 5; i++) glow += textureLod(uMap, vUv, float(i) + 1.2).r * .32; vec3 c = vec3(1.05, .95, 1.5) * core * (1.05 + uHeat * .8) + vec3(.42, .26, 1.15) * glow * (.30 + uHeat * .5); gl_FragColor = vec4(c * uShow, 1.); }`;
 
 export class Chamber {
   readonly group = new THREE.Group();
@@ -58,7 +58,7 @@ export class Chamber {
           vec3 edge = (SIZE_ * .5 - abs(vP)); float corner = 1.; vec3 e2 = max(edge, 0.); float near2 = a.x > .5 ? min(e2.y, e2.z) : a.y > .5 ? min(e2.x, e2.z) : min(e2.x, e2.y); corner = mix(.22, 1., smoothstep(0., 70., near2));
           vec3 light = vec3(.010, .008, .022); vec3 spec = vec3(0.);
           for (int i = 0; i < 12; i++) { vec4 q = uLamps[i]; vec3 L = q.xyz - vP; float d2 = dot(L, L); L *= inversesqrt(d2); float f = q.w / (1. + d2 * .00085); float d = max(dot(m, L), 0.); vec3 tint = i == 0 ? vec3(1.05, .82, 1.45) : vec3(.62, .46, 1.35); light += tint * f * d; vec3 h = normalize(L + v); spec += tint * f * pow(max(dot(m, h), 0.), mix(18., 90., damp)) * (damp * 1.2 + .06); }
-          vec3 L = normalize(vec3(-20., 150., 30.) - vP); light += vec3(.30, .25, .52) * max(dot(m, L), 0.) * .28 * (floor_ ? 1.8 : 1.);
+          vec3 L = normalize(vec3(-20., 150., 30.) - vP); light += vec3(.30, .25, .52) * max(dot(m, L), 0.) * .10 * (floor_ ? 1.8 : 1.);
           vec3 col = c * light * shade * corner * 2.1 + spec * shade * .10 * corner; gl_FragColor = vec4(col * uShow, 1.); }`.replace("SIZE_", "vec3(400., 280., 400.)"),
     }); // prettier-ignore
     const room = new THREE.Mesh(new THREE.BoxGeometry(SIZE.x, SIZE.y, SIZE.z), this.wall);
@@ -83,7 +83,7 @@ export class Chamber {
     this.poem.forEach((l, line) => {
       const map = strip(l);
       for (let c = 0; c < 2; c++) {
-        const i = line * 2 + c, mesh = new THREE.Mesh(new THREE.PlaneGeometry(11, 44), this.letters(map)); // prettier-ignore
+        const i = line * 2 + c, mesh = new THREE.Mesh(new THREE.PlaneGeometry(9, 36), this.letters(map)); // prettier-ignore
         this.group.add(mesh);
         this.charms.push({ mesh, line, clock: 0, caught: false, pin: 0, hush: 0, w: [0.13 + (i % 5) * 0.05, 0.11 + (i % 4) * 0.055, 0.15 + (i % 3) * 0.047], a: [70 + (i % 3) * 26, 52 + (i % 4) * 16, 70 + ((i + 1) % 3) * 26], p: [i * 2.39, i * 1.71, i * 3.11], seat: new THREE.Vector3((line - (n - 1) / 2) * 32, 112, 0) }); // prettier-ignore
       }
@@ -129,10 +129,10 @@ export class Chamber {
       let o = (breath + (1.25 - breath) * g) * (1 - c.hush) * (1 - show);
       if (c.caught && !done && left < 3) o *= 0.55 + 0.45 * Math.sin(now * 9);
       c.mesh.material.uniforms.uShow.value = o; c.mesh.material.uniforms.uHeat.value = g; // prettier-ignore
-      if (i < 11) this.lamps[i + 1].set(c.mesh.position.x, c.mesh.position.y, c.mesh.position.z, 0.95 * o);
+      if (i < 11) this.lamps[i + 1].set(c.mesh.position.x, c.mesh.position.y, c.mesh.position.z, 0.72 * o);
     });
     for (let i = this.charms.length + 1; i < 12; i++) this.lamps[i].w = 0;
-    this.lamps[0].set(0, 52, 0, 2.1 + 0.12 * Math.sin(now * 0.8));
+    this.lamps[0].set(0, 52, 0, 1.75 + 0.12 * Math.sin(now * 0.8));
     this.ceiling.material.uniforms.uShow.value = show * 1.1; this.ceiling.material.uniforms.uHeat.value = 0.4; // prettier-ignore
     this.portrait.rotation.y = now * 0.05;
     this.wall.uniforms.uTime.value = now;

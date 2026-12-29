@@ -4,7 +4,8 @@ import * as THREE from "three";
 export interface Tile {
   depth: number;
   height: number;
-  curtains: THREE.BufferGeometry[];
+  /** Per curtain: every root, and a plain copy for where it is out of focus or lost in the dark. */
+  curtains: [THREE.BufferGeometry, THREE.BufferGeometry][];
 }
 interface Head { depth: number; height: number; lo: number[]; hi: number[]; rmax: number; keyMax: number; skyMax: number; verts: number; nodes: number; strands: [number, number, number, number, number][] } // prettier-ignore
 
@@ -18,7 +19,7 @@ export function readTile(data: ArrayBuffer): Tile {
   const pos = new Uint16Array(data, at, head.nodes * 3); at += head.nodes * 6; // prettier-ignore
   const rad = new Uint16Array(data, at, head.nodes); at += head.nodes * 2; // prettier-ignore
   const fac = new Uint8Array(data, at, head.verts), key = new Uint8Array(data, at + head.verts, head.verts), sky = new Uint8Array(data, at + 2 * head.verts, head.verts); // prettier-ignore
-  const curtains: THREE.BufferGeometry[] = [];
+  const curtains: Tile["curtains"] = [];
   let node = 0, ring = 0; // prettier-ignore
   for (let c = 0; c < 3; c++) {
     const mine = head.strands.filter((s) => s[4] === c);
@@ -70,7 +71,27 @@ export function readTile(data: ArrayBuffer): Tile {
     g.setAttribute("aLight", new THREE.BufferAttribute(light, 4, true));
     g.setIndex(new THREE.BufferAttribute(index, 1));
     g.userData.light = [head.keyMax, head.skyMax];
-    curtains.push(g);
+    curtains.push([g, thin(g, mine)]);
   }
   return { depth: head.depth, height: head.height, curtains };
+}
+
+/** Same points, fewer triangles: every second ring and side, without the finest threads. */
+function thin(g: THREE.BufferGeometry, strands: Head["strands"]): THREE.BufferGeometry {
+  const idx: number[] = [];
+  let at = 0;
+  strands.forEach(([len, m, kind], s) => {
+    if (kind < 2 || (kind === 2 && s % 3 === 0) || (kind === 3 && len > 20 && s % 3 === 0)) {
+      const sj = m % 2 === 0 ? 2 : 1, sk = len > 40 ? 3 : 2; // prettier-ignore
+      for (let k = 0; k < len - 1; k += sk) for (let j = 0; j < m; j += sj) {
+        const k2 = Math.min(len - 1, k + sk), p = at + k * (m + 1) + j, q = at + k2 * (m + 1) + j; // prettier-ignore
+        idx.push(p, q, p + sj, p + sj, q, q + sj);
+      }
+    }
+    at += len * (m + 1);
+  });
+  const t = new THREE.BufferGeometry();
+  for (const k in g.attributes) t.setAttribute(k, g.attributes[k]);
+  t.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
+  return t;
 }
