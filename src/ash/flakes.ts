@@ -12,7 +12,7 @@ export class Flakes {
     for (let i = 0; i < count; i++) { const v = Math.floor(((i + 0.5) / count) * rest.count + 977 * i) % rest.count; for (let k = 0; k < 3; k++) { R[i * 3 + k] = rest.array[v * 3 + k]; N[i * 3 + k] = nor.array[v * 3 + k]; } for (let k = 0; k < 4; k++) S[i * 4 + k] = ((i * [0.7548777, 0.5698403, 0.3819660, 0.6180340][k]) % 1); } // prettier-ignore
     g.setAttribute("aFrom", new THREE.InstancedBufferAttribute(R, 3)); g.setAttribute("aOut", new THREE.InstancedBufferAttribute(N, 3)); g.setAttribute("aSeed", new THREE.InstancedBufferAttribute(S, 4)); // prettier-ignore
     const material = new THREE.ShaderMaterial({
-      side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: this.uniforms,
+      side: THREE.DoubleSide, uniforms: this.uniforms,
       vertexShader: /* glsl */ `attribute vec3 aFrom, aOut; attribute vec4 aSeed; uniform float uAsh, uTime, uSpan, uSize; varying vec3 vN, vW; varying vec2 vUv; varying float vAge, vK; ${NOISE}
         vec2 cells(vec3 p) { vec3 i = floor(p), f = fract(p); float a = 8.; for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec3 g = vec3(x, y, z), r = g + h33(i + g) - f; a = min(a, dot(r, r)); } return vec2(sqrt(a)); }
         mat3 rot(vec3 a, float t) { float c = cos(t), s = sin(t); vec3 k = a * (1. - c); return mat3(k.x * a.x + c, k.x * a.y + a.z * s, k.x * a.z - a.y * s, k.y * a.x - a.z * s, k.y * a.y + c, k.y * a.z + a.x * s, k.z * a.x + a.y * s, k.z * a.y - a.x * s, k.z * a.z + c); }

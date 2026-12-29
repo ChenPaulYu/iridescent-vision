@@ -85,7 +85,7 @@ export class Chamber {
       for (let c = 0; c < 2; c++) {
         const i = line * 2 + c, mesh = new THREE.Mesh(new THREE.PlaneGeometry(9, 36), this.letters(map)); // prettier-ignore
         this.group.add(mesh);
-        this.charms.push({ mesh, line, clock: 0, caught: false, pin: 0, hush: 0, w: [0.13 + (i % 5) * 0.05, 0.11 + (i % 4) * 0.055, 0.15 + (i % 3) * 0.047], a: [70 + (i % 3) * 26, 52 + (i % 4) * 16, 70 + ((i + 1) % 3) * 26], p: [i * 2.39, i * 1.71, i * 3.11], seat: new THREE.Vector3((line - (n - 1) / 2) * 32, 112, 0) }); // prettier-ignore
+        this.charms.push({ mesh, line, clock: 5.5, caught: false, pin: 0, hush: 0, w: [0.13 + (i % 5) * 0.05, 0.11 + (i % 4) * 0.055, 0.15 + (i % 3) * 0.047], a: [70 + (i % 3) * 26, 52 + (i % 4) * 16, 70 + ((i + 1) % 3) * 26], p: [i * 2.39, i * 1.71, i * 3.11], seat: new THREE.Vector3((line - (n - 1) / 2) * 32, 112, 0) }); // prettier-ignore
       }
     });
     this.ceiling = new THREE.Mesh(new THREE.PlaneGeometry(330, 330), this.letters(whole(this.poem)));
@@ -134,7 +134,7 @@ export class Chamber {
     for (let i = this.charms.length + 1; i < 12; i++) this.lamps[i].w = 0;
     this.lamps[0].set(0, 52, 0, 1.75 + 0.12 * Math.sin(now * 0.8));
     this.ceiling.material.uniforms.uShow.value = show * 1.1; this.ceiling.material.uniforms.uHeat.value = 0.4; // prettier-ignore
-    this.portrait.rotation.y = now * 0.05;
+    this.portrait.lookAt(camera.position); this.portrait.rotateX(-0.36); this.portrait.rotateY(-1.06 + 0.10 * Math.sin(now * 0.3)); // she looks at whoever stands here // prettier-ignore
     this.wall.uniforms.uTime.value = now;
   }
 }

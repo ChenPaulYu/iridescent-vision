@@ -60,9 +60,9 @@ export class Instrument {
   private readonly halo: THREE.Points;
   constructor() {
     this.metal = new THREE.ShaderMaterial({
-      side: THREE.DoubleSide, transparent: true, uniforms: { ...worldUniforms, uShow: { value: 0 }, uTime: { value: 0 }, uTicks: { value: 1 } },
+      side: THREE.DoubleSide, transparent: true, uniforms: { ...worldUniforms, uShow: { value: 0 }, uTime: { value: 0 }, uHer: { value: new THREE.Vector3(0, 3, 0) } },
       vertexShader: /* glsl */ `varying vec3 vN, vW; varying vec2 vUv; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vUv = uv; gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: /* glsl */ `varying vec3 vN, vW; varying vec2 vUv; uniform float uShow, uTime; ${NOISE} ${WORLD}
+      fragmentShader: /* glsl */ `varying vec3 vN, vW; varying vec2 vUv; uniform float uShow, uTime; uniform vec3 uHer; ${NOISE} ${WORLD}
         float groove(float x, float w) { float d = fwidth(x); return 1. - smoothstep(w, w + max(d, .002) * 1.5, abs(x)); }
         float cut(vec2 p) { // graduations and invented characters, engraved in the outer and inner face
           float a = p.x * 360., s = 0.; s = max(s, groove(p.y - .10, .012)); s = max(s, groove(p.y - .90, .012)); s = max(s, groove(p.y - .36, .008));
@@ -72,7 +72,8 @@ export class Instrument {
         void main() { vec3 v = normalize(cameraPosition - vW), n = normalize(vN); if (dot(n, v) < 0.) n = -n; float s = 0.; if (vUv.y > .999) { vec2 p = vec2(vUv.x, fract(vUv.y - (vUv.y >= 3. ? 3. : 1.))); s = cut(p); }
           float brush = vnoise(vec3(vUv.x * 2600., vUv.y * 40., 1.)); n = normalize(n + (brush - .5) * .10 * vec3(0., 0., 1.)); vec3 rf = reflect(-v, n); float wear = fbm(vW * .11); vec3 f0 = mix(vec3(.34, .31, .42), vec3(.66, .61, .74), wear); float fr = pow(1. - max(dot(n, v), 0.), 5.);
           vec3 c = (f0 + (1. - f0) * fr) * (studio(rf, .24) * .42 + haze(rf) * uHaze * .34); c = mix(c, vec3(.030, .022, .060) + vec3(.55, .42, 1.2) * .10, s * .92);
-          float dist = length(cameraPosition - vW); vec3 air = mix(vec3(.004, .0035, .011), haze(-v) , uHaze); c = mix(c, air, (1. - exp(-pow(max(dist - 120., 0.) * .0034, 1.4))) * .85); c = mix(c, vec3(1.25, 1.2, 1.35), uDawn); gl_FragColor = vec4(c, uShow); }`,
+          float dist = length(cameraPosition - vW); vec3 air = mix(vec3(.004, .0035, .011), haze(-v) , uHaze); c = mix(c, air, (1. - exp(-pow(max(dist - 120., 0.) * .0034, 1.4))) * .85); c = mix(c, vec3(1.25, 1.2, 1.35), uDawn); vec3 ax = uHer - cameraPosition, w = vW - cameraPosition; float al = dot(w, ax) / dot(ax, ax), off = length((w - ax * al) * vec3(1., .62, 1.)) / max(al, .05); float face = smoothstep(13., 24., off) + smoothstep(.93, 1.02, al); // where a ring would cross her face it thins to a breath
+          gl_FragColor = vec4(c, uShow * clamp(face, .0, 1.)); }`,
     }); // prettier-ignore
     const spec: [number, number, number, number, [number, number, number]][] = [[56, 2.7, 0.7, 0.045, [0.22, 0.1, 0]], [48.5, 2.0, 0.6, -0.075, [1.2, 0.2, 0.3]], [42.5, 1.5, 0.5, 0.11, [0.5, 1.25, 0]]]; // prettier-ignore
     for (const [r, w, h, speed, tilt] of spec) { const mesh = new THREE.Mesh(band(r, w, h), this.metal), lean = new THREE.Quaternion().setFromEuler(new THREE.Euler(...tilt)); mesh.renderOrder = 3; this.rings.push({ mesh, speed, lean, axis: new THREE.Vector3(Math.sin(r), Math.cos(r * 2.1), 0.4).normalize() }); this.group.add(mesh); } // prettier-ignore
@@ -80,12 +81,12 @@ export class Instrument {
     const n = 26000, seed = new Float32Array(n * 4); for (let i = 0; i < n * 4; i++) seed[i] = Math.random(); // prettier-ignore
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute("aSeed", new THREE.BufferAttribute(seed, 4)); // prettier-ignore
     this.plasma = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uShow: { value: 0 }, uRadius: { value: 36 }, uPixel: { value: 800 }, uWild: { value: 0.3 }, uDawn: worldUniforms.uDawn },
+      transparent: true, depthWrite: true, blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uShow: { value: 0 }, uRadius: { value: 36 }, uPixel: { value: 800 }, uWild: { value: 0.3 }, uDawn: worldUniforms.uDawn },
       vertexShader: /* glsl */ `attribute vec4 aSeed; uniform float uTime, uRadius, uPixel, uWild, uShow; varying float vA; varying vec3 vC; ${NOISE}
         void main() { float life = fract(aSeed.w + uTime * (.22 + .3 * aSeed.z)), a = aSeed.x * 6.28318 + uTime * .55 + life * .9 * (aSeed.z - .2); vec3 ring = vec3(cos(a), 0., sin(a)); vec3 q = ring * 2.4 + vec3(0., uTime * .5, 0.);
           vec3 tear = vec3(vnoise(q * 1.7) - .5, vnoise(q * 1.7 + 17.) - .5, vnoise(q * 1.7 + 41.) - .5); float loose = pow(aSeed.y, 1.7) * (1. + 5. * uWild * vnoise(q * .8 + 5.)); float rag = smoothstep(.30, .62, vnoise(ring * 3.1 + vec3(0., uTime * .7, 0.))); vec3 p = ring * (uRadius + (aSeed.z - .5) * 1.6) + tear * (3.2 + 15. * loose * life) + vec3(0., (aSeed.y - .5) * .7, 0.) + ring * loose * life * 7.;
           vec4 mv = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv; float s = mix(.75, .22, loose) * (1. - life * .6); gl_PointSize = clamp(s * uPixel / -mv.z, 1.2, 14.); vA = (1. - life) * smoothstep(0., .1, life) * uShow * mix(.62, .8, loose) * (.22 + .95 * rag); vC = mix(vec3(1.6, 1.5, 2.6), vec3(.42, .36, 1.9), smoothstep(.0, .8, loose + life * .5)); }`,
-      fragmentShader: /* glsl */ `varying float vA; varying vec3 vC; void main() { float d = length(gl_PointCoord - .5); float a = smoothstep(.5, .08, d); gl_FragColor = vec4(vC * a * vA * .30, 1.); }`,
+      fragmentShader: /* glsl */ `varying float vA; varying vec3 vC; void main() { float d = length(gl_PointCoord - .5); if (d > .46 || vA < .02) discard; float a = smoothstep(.5, .08, d); gl_FragColor = vec4(vC * a * vA * .62, 1.); }`,
     }); // prettier-ignore
     this.halo = new THREE.Points(g, this.plasma); this.halo.frustumCulled = false; this.halo.renderOrder = 4; this.group.add(this.halo); // prettier-ignore
   }
