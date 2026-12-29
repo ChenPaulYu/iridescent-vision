@@ -22,7 +22,7 @@ vec3 studio(vec3 d, float r) { // soft lights in a dark violet room
   return c;
 }
 vec3 haze(vec3 d) {
-  float up = d.y * .5 + .5; vec3 low = vec3(.040, .022, .115), mid = vec3(.255, .165, .56), hi = vec3(.98, .80, 1.36);
+  float up = d.y * .5 + .5; vec3 low = vec3(.052, .036, .115), mid = vec3(.29, .218, .485), hi = vec3(1.02, .88, 1.28);
   vec3 c = mix(mix(low, mid, smoothstep(.10, .58, up)), hi, smoothstep(.50, 1.04, up));
   float a = atan(d.x, -d.z + 1e-4), shaft = .5 + .5 * sin(a * 7. + sin(a * 3. + uWorldTime * .05) * 2.); shaft *= .5 + .5 * sin(a * 17. - uWorldTime * .07);
   c *= 1. + .85 * (shaft - .22) * smoothstep(-.10, .75, d.y) * smoothstep(1.02, .6, d.y);

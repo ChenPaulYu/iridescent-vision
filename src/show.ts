@@ -203,7 +203,7 @@ export class Show {
     I.place(this.spun, amp * 0.06 * wander(t, rate, 31), new THREE.Vector3(0, 3, 0));
     this.swarm.drift(t); this.swarm.material.uniforms.uShow.value = ramp(t, CUE.glass, 3); (this.swarm.material.uniforms.uKey.value as THREE.Color).setRGB(3.1, 2.7, 4.6); // prettier-ignore
     this.dust.material.uniforms.uTime.value = t; this.dust.material.uniforms.uShow.value = (0.35 + burn * (t < 122 ? 0.6 : 0.2)) * (1 - dawn); // prettier-ignore
-    P.focus = far - 5; P.range = far > 90 ? 26 : 13; P.aperture = 0.75; P.bloom = 0.32 + 0.3 * s; P.knee = 1.6; P.vignette = 0.5; // prettier-ignore
+    P.focus = far - 5; P.range = far > 90 ? 26 : 13; P.aperture = 0.75; P.bloom = dark ? 0.16 : 0.30 + 0.16 * s; P.knee = 1.7; P.exposure = dark ? 0.82 : 1; P.vignette = 0.5; // prettier-ignore
     P.black = 1 - smooth((t - 68.08) / 0.07); // the picture lands with the drum
     P.white = smooth((t - 126.6) / 2.1);
   }

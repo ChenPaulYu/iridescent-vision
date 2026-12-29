@@ -55,7 +55,11 @@ for k in range(int(A[2].max()) + 1):
         c = v.mean(0); sg = np.sign(c[0]); y = c[1]; edge = np.interp(y, [-15.5, -8], [6.3, 8.9]); parts.append((*horn([sg * (edge - 1.3) - .42, y + .1, 5.6], [sg * (edge + 2.5) - .42, y + .7, 7.3], .52, .75), 3))
     elif k == 13: parts.append((*thick(v, f, .95), 5))
     else: parts.append((v, f, {0: 0, 1: 1, 3: 2, 4: 2}.get(k, 3)))
-Vm, Fm, part, isl = join(parts); Fm, Ff = outward(Vm, Fm, isl), outward(Vf, B[1], B[2])
+Vm, Fm, part, isl = join(parts)
+# her mouth: the corners hung, which read as sulking; a few points rise by half a millimetre and the face is calm
+for sg in (1, -1):
+    d = Vm - np.array([sg * 3.0 - .42, 13.95, 0]); w = np.exp(-(d[:, 0] / 1.15) ** 2 - (d[:, 1] / .95) ** 2) * (part == 1) * (Vm[:, 2] > 8); Vm[:, 1] += .46 * w; Vm[:, 2] -= .10 * w
+Fm, Ff = outward(Vm, Fm, isl), outward(Vf, B[1], B[2])
 sc = bpy.context.scene; sc.render.engine = 'CYCLES'; pr = bpy.context.preferences.addons['cycles'].preferences; pr.compute_device_type = 'OPTIX'; pr.get_devices(); sc.cycles.device = 'GPU'; sc.cycles.samples = 512
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (1, 1, 1, 1)
 def ao(V, F, dist):
