@@ -91,7 +91,8 @@ export function listen(show: Show, canvas: HTMLCanvasElement): (dt: number) => v
       const v = show.look, way = show.turn; // prettier-ignore
       // the portrait winds the room up; whirled fast enough, the words come home
       v.speed = face ? Math.min(46, v.speed + dt * 14) : v.speed + (0.8 - v.speed) * (1 - Math.exp(-dt * 2.2));
-      if (!pressed) v.angle -= v.speed * way * dt * 0.105;
+      if (show.chamber.reading && !pressed) { v.tilt += (-0.98 - v.tilt) * (1 - Math.exp(-dt * 1.4)); v.speed *= Math.exp(-dt * 4); } // the head goes back to read // prettier-ignore
+      if (!pressed) v.angle -= v.speed * way * dt * (show.chamber.reading ? 0.01 : 0.105);
       if (v.speed > 30) show.chamber.gather(show.time);
     }
   };

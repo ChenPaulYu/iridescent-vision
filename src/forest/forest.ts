@@ -25,7 +25,7 @@ void main() {
   vec3 q = (c - uHer) / vec3(15., 31., 17.); float r = length(q);
   if (r < 1.6) { float k = 1. - smoothstep(.55, 1.6, r); vec2 st = (im * vec4(aStand.x, 0., aStand.y, 1.)).xz, d = normalize(q.xz * vec2(1., .8) + vec2(st.x < uHer.x ? -.22 : .22, 0.)); c.xz += d * k * 9. * (1. + .25 * uTension); }
   // nothing may stand between the lens and her: roots that cross the line of sight are bent aside
-  vec3 eye = cameraPosition, ax = uHer - eye; float len = length(ax), al = dot(c - eye, ax) / (len * len); float d = max(al, 0.) * len, wide = d * uFrame, door = 1. - smoothstep(.70, .965, al), gap = wide * (.80 + .14 * sin(aLight.w * 40.)) * door;
+  vec3 eye = cameraPosition, ax = uHer - eye; float len = length(ax), al = dot(c - eye, ax) / (len * len); float d = max(al, 0.) * len, wide = d * uFrame, door = smoothstep(7., 46., len - d), gap = max(wide * (.80 + .14 * sin(aLight.w * 40.)), 20.) * door;
   vec2 dir = normalize(ax.xz + vec2(1e-4, 0.)), perp = vec2(-dir.y, dir.x), stand = (im * vec4(aStand.x, 0., aStand.y, 1.)).xz; float rx = dot(c.xz - eye.xz, perp), sd = dot(stand - eye.xz, perp) < 0. ? -1. : 1.; c.xz += perp * (sd * sqrt(rx * rx + gap * gap) - rx); // the curtain opens like a door, whichever side the lens comes from
   vec3 h = c - uHand; float hk = exp(-dot(h, h) / 620.) * uTension; c.xy += uHandPull * hk * (.35 + .65 * loose);
   vec4 mv = viewMatrix * vec4(c, 1.);
@@ -119,11 +119,12 @@ export class Forest {
         if (end < -eye - 0.3 || near > far) continue;
         const level = !this.plain && near < 3.1 && end > -0.7 ? 0 : 1; // all of it only round her
         const reach = (Math.max(end + away, 0.5) * half * 1.15 + Math.abs(camera.position.y / METRE) * 1.4 + 1.5) * 1.05;
-        for (let j = -4; j <= 4 && n[level] < 24; j++) {
+        for (let j = -4; j <= 4; j++) {
           const h0 = j * height - (((climbed % height) + height) % height) - 2.25; // 2.25 m up the tile is the middle of the opening
           if (h0 > reach || h0 + height < -reach) continue;
           this.m.makeScale(METRE, METRE, METRE).setPosition(0, h0 * METRE + 3, -z0 * METRE);
-          pair[level].setMatrixAt(n[level]++, this.m);
+          const fine = level === 0 && h0 < 2.3 && h0 + height > -2.3 ? 0 : 1; // the full tile is only drawn where she is
+          if (n[fine] < 24) pair[fine].setMatrixAt(n[fine]++, this.m);
         }
       }
       pair.forEach((mesh, k) => { mesh.count = n[k]; mesh.visible = n[k] > 0; mesh.instanceMatrix.needsUpdate = true; }); // prettier-ignore

@@ -93,6 +93,8 @@ export class Skin {
   }
 }
 
+const REST = new THREE.Vector3();
+
 /** The springs of the soft mask. Same numbers as the first release, stepped sixty times a second on every screen. */
 export class Springs {
   readonly now: Float32Array;
@@ -128,7 +130,13 @@ export class Springs {
     this.goal.set(this.now[this.held], this.now[this.held + 1], this.now[this.held + 2]);
   }
   drag(to: THREE.Vector3): void {
-    this.goal.copy(to);
+    // the further she is pulled, the harder she holds: past thirty units the hand slides
+    const o = this.origin, h = this.held; // prettier-ignore
+    if (h < 0) return;
+    this.goal.copy(to).sub(REST.set(o[h], o[h + 1], o[h + 2]));
+    const d = this.goal.length(); // prettier-ignore
+    if (d > 0) this.goal.multiplyScalar((24 * Math.tanh(d / 24)) / d);
+    this.goal.add(REST);
   }
   release(): void {
     this.held = -1;
