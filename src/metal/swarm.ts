@@ -147,11 +147,11 @@ export class Swarm {
     }
   }
   /** Where the lumps press into her: place on her, and how wide. A fresh landing goes deeper and rebounds. */
-  dents(out: THREE.Vector4[], t: number): void {
+  dents(out: THREE.Vector4[], t: number, few = 0): void {
     const near: [number, number][] = []; // prettier-ignore
     for (let i = 0; i < N; i++) {
       const k = i * 3, s = this.size[i], e = Math.hypot((this.p[k] - C.x) / (R.x + s * 0.3), (this.p[k + 1] - C.y) / (R.y + s * 0.3), (this.p[k + 2] - C.z) / (R.z + s * 0.3)); // prettier-ignore
-      const press = Math.min(1, Math.max(0, (1.28 - e) / 0.2)); if (press > 0) near.push([i, press * s]); // prettier-ignore
+      const press = Math.min(1, Math.max(0, (1.28 - e) / 0.2)); if (press > 0 && !(few && this.p[k + 1] > 9)) near.push([i, press * s]); // prettier-ignore
     }
     near.sort((a, b) => b[1] - a[1]);
     out.forEach((v, j) => {
@@ -170,7 +170,7 @@ export class Swarm {
       if (s.dent !== 0) out[out.length - 1 - i].set(v.at[0], v.at[1], v.at[2], v.size * 1.05); push[i] = s.dent; // prettier-ignore
       if (!s.on) return;
       const n = new THREE.Vector3(v.at[0] * 0.9, 0, v.at[2]).normalize(), way = new THREE.Vector3(...s.way).sub(at.set(...v.at)); // prettier-ignore
-      at.set(...v.at).addScaledVector(n, out_).addScaledVector(way, s.far); if (t < v.part && h.at === v.at) at.add(new THREE.Vector3(...h.pull)); her.updateMatrixWorld(); her.localToWorld(at); // prettier-ignore
+      at.set(...v.at).addScaledVector(n, out_).addScaledVector(way, s.far); if (t < v.part && h.at === v.at) at.add(new THREE.Vector3(...h.pull).multiplyScalar(v.slow ? 0.74 : 1)); if (v.slow) at.addScaledVector(n, -0.22 * v.size); her.updateMatrixWorld(); her.localToWorld(at); // prettier-ignore
       q.setFromAxisAngle(ax, 7 * s.far + 0.25 * Math.max(0, 1 - Math.abs(s.dent - 1)));
       m.compose(at, q, new THREE.Vector3(v.size, v.size, v.size)); mesh.setMatrixAt(0, m); mesh.instanceMatrix.needsUpdate = true; // prettier-ignore
     });
@@ -190,11 +190,11 @@ export class Swarm {
     for (const mesh of this.meshes) mesh.instanceMatrix.needsUpdate = true;
   }
   /** Puts the lumps on the stage; `grow` lets them arrive out of the dark. */
-  draw(offset: THREE.Vector3, grow: number): void {
+  draw(offset: THREE.Vector3, grow: number, few = 0, rise = 0): void {
     const m = new THREE.Matrix4(), at = new THREE.Vector3(), s = new THREE.Vector3(); // prettier-ignore
     for (let i = 0; i < N; i++) {
       const mesh = this.meshes[i % 4];
-      m.compose(at.set(this.p[i * 3], this.p[i * 3 + 1], this.p[i * 3 + 2]).add(offset), this.q[i], s.setScalar(this.size[i] * (this.size[i] > 1.6 ? 1.12 : i % 3 ? 0.62 : 0.95) * (0.45 + 0.55 * Math.min(1, Math.max(0, grow * 1.6 - ((i * 0.618) % 1) * 0.6)))));
+      m.compose(at.set(this.p[i * 3], this.p[i * 3 + 1], this.p[i * 3 + 2]).add(offset).add(new THREE.Vector3(0, rise * (0.5 + 4 / (1 + this.size[i])) , 0)), this.q[i], s.setScalar((few && this.p[i * 3 + 1] > 9 ? 1 - few : 1) * this.size[i] * (this.size[i] > 1.6 ? 1.12 : i % 3 ? 0.62 : 0.95) * (0.45 + 0.55 * Math.min(1, Math.max(0, grow * 1.6 - ((i * 0.618) % 1) * 0.6)))));
       mesh.setMatrixAt(i >> 2, m);
     }
     for (const mesh of this.meshes) mesh.instanceMatrix.needsUpdate = true;

@@ -4,7 +4,7 @@
  */
 import * as THREE from "three";
 import { Flakes } from "./ash/flakes";
-import { alarm, BLOWS, chop, hold, kink, lost, pose, press, PRESS, wrench } from "./dance";
+import { alarm, BLOWS, burst, chop, hold, kink, lost, pose, press, PRESS, wrench } from "./dance";
 import { Chamber } from "./chamber/chamber";
 import { Forest } from "./forest/forest";
 import { readShapes, Skin, Springs } from "./her/body";
@@ -240,16 +240,17 @@ export class Show {
     this.mask.rotation.set(0.030 * Math.sin(t * 0.37 + 2) - L.y * 0.0016, 0.055 * Math.sin(t * 0.29) + L.x * 0.0022, 0.014 * Math.sin(t * 0.33));
     const far = this.frame(t, new THREE.Vector3(0, 3 + Math.min(lift, 14) * 0.5, 0), surge); // prettier-ignore
     this.face.position.set(this.mask.position.x, this.mask.position.y - 1, -9); this.face.rotation.set(0, 0, 0); this.face.scale.setScalar(0.74); this.face.visible = false; // prettier-ignore
-    this.mask.scale.setScalar(1); m.uShear.value = m.uKink.value = m.uHot.value = m.uLost.value = 0;
+    const drawn = ramp(t, 61, 3.2) * (1 - 0.3 * Math.max(0, Math.sin((t - 61) * 9)) * ramp(t, 62, 1)); this.mask.scale.set(1 - 0.06 * drawn, 1 + 0.17 * drawn, 1 - 0.06 * drawn); // she is drawn upward, and resists
+     m.uShear.value = m.uKink.value = m.uHot.value = m.uLost.value = m.uBurst.value = 0;
     for (const u of [m, f]) { u.uSoft.value = 1 - hard; u.uMagnet.value = hard; u.uGlass.value = u.uAsh.value = 0; u.uTime.value = t; u.uAlpha.value = 1; } // prettier-ignore
     const dim = keys(t, [[0, 0.02], [0.3, 0.04], [0.53, 0.04], [0.75, 0.16], [2.95, 0.20], [3.1, 0.40], [3.8, 0.44], [3.95, 1.05], [5, 1]]) * (1 + gather * 0.5 + (t < 27.5 ? 0.42 * this.hits(t, 2) : 0)); // prettier-ignore
     (m.uKey.value as THREE.Color).setRGB(5.0, 4.5, 5.9).multiplyScalar(dim * (1 + flash * 3 + seen * 5)); (m.uFill.value as THREE.Color).setRGB(1.15, 1.2, 3.1).multiplyScalar(dim * (1 + seen * 2)); // prettier-ignore
     (m.uGaze.value as THREE.Vector2).set(clamp((this.hand.x - 0) / 70, -1, 1) * 0.34 * this.handSeen + 0.05 * wander(t, 0.7, 40), clamp((this.hand.y - 18) / 60, -1, 1) * 0.16 * this.handSeen + 0.03 * wander(t, 0.6, 41)); // prettier-ignore
     // she is alive: she looks away, finds the lens, blinks, and draws breath before the light comes
-    const blinkAt = [17.4, 21.3, 24.6, 27.2]; m.uLid.value = clamp(keys(t, [[15.19, 1], [15.2, 0.80], [15.75, 0.74], [15.9, 0.80], [16.3, -0.02], [17, 0.10]]) + (t > 17 ? 0.04 * Math.sin(t * 0.7) - 0.10 * gather : 0) + blinkAt.reduce((s, b) => s + (t < b ? smooth(1 - (b - t) / 0.11) : smooth(1 - (t - b - 0.04) / 0.32)), 0)); // shut fast, open slowly // prettier-ignore
+    const blinkAt = [18.5, 21.3, 24.13, 27.32]; m.uLid.value = clamp(keys(t, [[15.2, 1], [15.45, 0.86], [15.62, 0.94], [15.98, 0.50], [16.33, 0.42], [16.75, 0.05], [17.2, 0.12]]) + (t > 17 ? 0.04 * Math.sin(t * 0.7) - 0.10 * gather : 0) + blinkAt.reduce((s, b) => s + (t < b ? smooth(1 - (b - t) / 0.11) : smooth(1 - (t - b - 0.04) / 0.32)), 0)); // shut fast, open slowly // prettier-ignore
     m.uMouth.value = hard ? 0 : 0.10 + 0.16 * Math.max(0, Math.sin(t * 1.15)) + 0.45 * smooth((t - 15.3) / 0.5) * (1 - smooth((t - 16.2) / 1.2)) + 0.8 * gather; const G = m.uGaze.value as THREE.Vector2; G.x += keys(t, [[15.9, -0.30], [16.7, -0.28], [16.84, 0.02], [19, 0.02], [19.12, 0.36], [21.2, 0.34], [21.34, -0.1], [22.7, -0.42], [24.5, -0.40], [24.66, 0.0], [26.4, 0.02], [26.52, 0.26], [27.15, 0.26], [27.3, 0.0]]); G.y += keys(t, [[27.5, 0], [29.3, 0.12]]); // prettier-ignore
     const N = m.uTurn.value as THREE.Vector2, own = keys(t, [[0, 0.03], [15.2, 0.05], [16.8, 0.05], [17.8, -0.03], [19.1, -0.02], [20.4, 0.20], [21.4, 0.18], [22.7, -0.06], [23.6, -0.24], [24.7, -0.20], [25.6, 0.02], [27.3, 0.05], [28.2, -0.03]]); // the head follows the eyes, a little later // prettier-ignore
-    N.set(own + 0.22 * this.handSeen * clamp(this.hand.x / 60, -1, 1), keys(t, [[0, 0.02], [15.3, 0.02], [17.2, -0.03], [22, 0.02], [27, 0], [29.4, -0.12]]) - 0.10 * this.handSeen * clamp((this.hand.y - 14) / 60, -1, 1) + 0.012 * wander(t, 0.4, 44)); // prettier-ignore
+    N.set(own + 0.22 * this.handSeen * clamp(this.hand.x / 60, -1, 1), keys(t, [[0, 0.02], [15.3, 0.05], [16.6, 0.03], [17.2, -0.03], [22, 0.02], [27, 0], [29.4, -0.12]]) - 0.10 * this.handSeen * clamp((this.hand.y - 14) / 60, -1, 1) + 0.012 * wander(t, 0.4, 44)); // prettier-ignore
     m.uLift.value = keys(t, [[16.2, 0], [17.3, 0.6], [20, 0.2], [27.2, 0.2], [29, 1]]);
     U.uClick.value = this.hits(t, 2) * keys(t, [[0, 1.2], [15, 1.2], [15.4, 2.2], [27, 3.6], [29.4, 4.2], [29.5, 1]]); // the drums shake the roots, more as they thicken
     m.uFlash.value = gather * 0.16 + flash * 0.6; m.uCrack.value = keys(t, [[45.33, 0], [45.5, 0.24], [49.2, 0.30], [53, 0.46], [56.8, 0.62], [60.6, 0.88], [61.6, 0.62], [62.6, 0.42], [63.9, 0.22], [64.3, 1.2]]); (m.uBass.value as THREE.Vector4).setScalar(this.hits(t, 0)); (m.uPeak.value as THREE.Vector3).set(hard * keys(t, [[29.5, 0], [38, 0.10], [45.3, 0.30], [46.2, 0.62], [53, 0.85], [60.5, 1.1], [65, 1.8]]) * (0.8 + 0.5 * this.hits(t - 0.03, 0)), t > 49.2 && t < 53 ? -14 + (t - 49.4) * 11 : t > 32.6 && t < 34.05 ? 26 - (t - 32.7) * 40 : -99, t > 49.2 && t < 53 ? 1 : t > 32.6 && t < 34.05 ? 5 : 0); // prettier-ignore
@@ -264,7 +265,7 @@ export class Show {
     { const c = U.uHer.value.clone().applyMatrix4(this.camera.matrixWorldInverse); U.uMid.value.set(c.x / -c.z, c.y / -c.z + 0.05, -c.z + 26); (worldUniforms.uBack.value as THREE.Vector3).set(0, 3, 0).sub(this.camera.position).normalize(); } // prettier-ignore
     this.openSeed(t, 1); this.mask.visible = t > 0.05; m.uAlpha.value = smooth((t - 0.05) / 0.8); // she comes out of the light
     this.forest.place(this.ahead(t), this.climbed(t), this.camera);
-    if (hard) { this.swarm.to(t); this.swarm.dents(m.uDent.value as THREE.Vector4[], t); this.swarm.receive(m.uDent.value as THREE.Vector4[], m.uPush.value as number[], t, this.mask); { const h = hold(t); (m.uHold.value as THREE.Vector4).set(h.at[0], h.at[1], h.at[2], h.reach); (m.uDraw.value as THREE.Vector3).set(...h.pull); } this.swarm.draw(this.mask.position, keys(t, [[29.5, 0], [38, 0.18], [45.3, 0.35], [53, 0.7], [62, 1]])); (this.swarm.material.uniforms.uKey.value as THREE.Color).copy(m.uKey.value as THREE.Color); this.swarm.material.uniforms.uShow.value = dim * (1 + seen * 1.5); } // prettier-ignore
+    if (hard) { this.swarm.to(t); const few = t > 49.1 && t < 53 ? 1 : 0; this.swarm.dents(m.uDent.value as THREE.Vector4[], t, few); this.swarm.receive(m.uDent.value as THREE.Vector4[], m.uPush.value as number[], t, this.mask); { const h = hold(t); (m.uHold.value as THREE.Vector4).set(h.at[0], h.at[1], h.at[2], h.reach); (m.uDraw.value as THREE.Vector3).set(...h.pull); } this.swarm.draw(this.mask.position, keys(t, [[29.5, 0], [38, 0.18], [45.3, 0.35], [53, 0.7], [62, 1]]), few, 9 * Math.max(0, t - 61.4) ** 2.2 / 6); (this.swarm.material.uniforms.uKey.value as THREE.Color).copy(m.uKey.value as THREE.Color); this.swarm.material.uniforms.uShow.value = dim * (1 + seen * 1.5); } // prettier-ignore
     this.dust.material.uniforms.uTime.value = t; this.dust.material.uniforms.uShow.value = 0.10 + 0.25 * gather + seen + 0.12 * this.handSeen; // prettier-ignore
     worldUniforms.uHaze.value = 0; worldUniforms.uDawn.value = 0; // prettier-ignore
     if (hard) this.post.tint.setRGB(0.93, 0.98, 1.05); else this.post.tint.setRGB(1, 1, 1);
@@ -297,13 +298,13 @@ export class Show {
     const part = burn * burn * 7; // the mask lifts off while it burns
     const late = (lag.x - at.x) / 15; // glass gives before what it covers
     this.mask.position.set(x + late * 5 + 1.2 * jolt * cut + at.x * 0.10, y, z + part + Math.abs(struck(0, 1)) * 2.4); this.mask.rotation.copy(this.face.rotation); this.mask.rotation.z += late * 0.22 + at.tilt * 0.30; /* the shell has come loose from the head in it */ const wide = 1 + 0.085 * flat, tall = 1 - 0.15 * flat; this.mask.scale.set(wide, tall, wide); if (t < CUE.shake + 1) this.face.scale.multiply(new THREE.Vector3(1 + 0.05 * flat, 1 - 0.10 * flat, 1 + 0.05 * flat)); // prettier-ignore
-    m.uShear.value = 1.5 * wr; m.uKink.value = kink(t); m.uLost.value = t < CUE.shake ? 0 : Math.min(0.42, lost(t)); m.uHot.value = t < CUE.shake ? 0 : ramp(t, 111.9, 1.5) * (1 - ramp(t, 113.9, 2)); // the bass presses her flat, the rasp shears her, a beep makes the glass jump // prettier-ignore
+    m.uShear.value = 1.5 * wr; m.uKink.value = kink(t); m.uBurst.value = t < CUE.shake ? 0 : burst(t) * (1 + 0.8 * ramp(t, 113.5, 3)); m.uLost.value = t < CUE.shake ? 0 : Math.min(0.42, lost(t)); m.uHot.value = t < CUE.shake ? 0 : ramp(t, 111.9, 1.5) * (1 - ramp(t, 113.9, 2)); // the bass presses her flat, the rasp shears her, a beep makes the glass jump // prettier-ignore
     f.uWhole.value = free; this.mask.visible = burn < 1; // prettier-ignore
     for (const u of [m, f]) { u.uSoft.value = u.uMagnet.value = 0; u.uGlass.value = 1; u.uTime.value = flow; u.uFlash.value = 0; (u.uKey.value as THREE.Color).setRGB(4.4, 3.9, 5.6); } // prettier-ignore
     const kindle = t < 68.08; this.face.visible = !kindle; if (kindle) this.mask.visible = false; // prettier-ignore
     m.uMetal.value = keys(t, [[67.5, 0.16], [76, 0.44], [98.4, 0.60], [113.5, 0.84]]) + 0.14 * Math.abs(struck(0.12, 1)) + 0.05 * Math.abs(wr); m.uCrack.value = t < CUE.shake ? 0 : BLOWS.reduce((v, b) => v + 0.085 * (0.5 + Math.abs(b.force)) * ramp(t, b.at, 0.10), 0) + 0.55 * chop(t); m.uAsh.value = burn; for (const u of [m, f]) (u.uBass.value as THREE.Vector4).set(bass(0), bass(0.06), bass(0.12), bass(0.18)); // prettier-ignore
     (f.uGaze.value as THREE.Vector2).set(keys(t, [[123.4, -0.34], [124.25, -0.30], [124.42, 0.02], [125.6, 0.03]]), keys(t, [[123.4, -0.12], [124.25, -0.10], [124.42, 0.04]]));
-    f.uShut.value = keys(t, [[123.35, 1], [124.05, 0], [125.35, 0.06], [126.25, 1]]); // she has slept in there all along: she wakes once, looks, and closes her eyes
+    f.uShut.value = keys(t, [[123.2, 1], [123.75, 0.62], [124.0, 0.66], [124.45, 0.22], [125.1, 0.24], [125.5, 0.40], [126.35, 1]]); // she has slept in there all along: she wakes once, looks, and closes her eyes
     f.uInner.value = keys(t, [[98.4, 0], [120, 0.25], [127, 0.8]]); f.uMetal.value = keys(t, [[98.4, 0], [120, 0.42], [122.9, 0.50], [125.4, 0.10]]); f.uAsh.value = clamp((t - 125.2) / 3.8) * 0.95; // prettier-ignore
     const light = t >= CUE.handLight && t < CUE.shake ? this.handSeen * ramp(t, CUE.handLight, 1.2) : 0;
     for (const u of [m, f]) { (u.uHandLight.value as THREE.Vector3).copy(this.hand); (u.uHandColor.value as THREE.Color).setRGB(3.4, 3, 5).multiplyScalar(light); } // prettier-ignore

@@ -44,15 +44,15 @@ export const SHOTS: readonly Shot[] = [
   { at: beat(10), from: [-34, -30, 24], to: [-30, -2, 28], aim: [-1, -14, 7], aimTo: [-1, -4, 7], fov: 33, roll: -0.08 },
   { at: beat(11), from: [36, -22, 30], to: [33, -21, 32], aim: [4, -12, 7], fov: 32, roll: 0.06 }, // one lump, from arrival to parting
   { at: CUE.light, from: [-12, -10, 84], to: [-6, -4, 76], aim: [0, 3, 0], fov: 36 },
-  { at: beat(13), from: [30, 25, 34], to: [27, 23, 36], aim: [3.4, 17.6, 4], fov: 30, roll: -0.06 },
+  { at: beat(13), from: [-6, 19, 46], to: [-2, 18.4, 44], aim: [5.4, 16.6, 5], fov: 31 },
   { at: beat(14), from: [-16, 24, 42], to: [-13, 22, 43], aim: [-3.4, 16.8, 7], fov: 32, roll: 0.06 },
   { at: beat(15), from: [34, -58, 76], to: [12, -62, 80], aim: [0, 4, 0], roll: -0.06 },
-  { at: beat(16), from: [-34, -6, 32], to: [-30, -4, 38], aim: [-5, -4, 6], fov: 34 },
+  { at: beat(16), from: [-12, -58, 44], to: [-6, -66, 34], aim: [0, 4, 0], aimTo: [0, 14, 0], fov: 46 },
   { at: CUE.surge, from: [8, -46, 96], to: [4, -52, 92], aim: [0, 6, 0], fov: 46 },
   // III: glass
   { at: CUE.glass, from: [0, 10, 176], to: [0, 8, 150], aim: [0, -9, 0] },
   { at: beat(19), from: [27, 9, 50], aim: [1.6, 8.5, 5], fov: 38, lock: true, bare: true }, // the bronze eye under the glass; the lens does not stir, only she does
-  { at: beat(20), from: [40, -22, 136], to: [22, -22, 128], aim: [0, -36, 0], fov: 54 }, // from the water, where she hangs upside down
+  { at: beat(20), from: [40, -22, 136], to: [22, -22, 128], aim: [0, -36, 0], fov: 54, bare: true }, // from the water, where she hangs upside down
   { at: beat(21), from: [16, 17, 40], aim: [2.6, 16.2, 7], fov: 25, lock: true, dark: true, bare: true }, // one glass eye
   { at: beat(22), from: [-6, -14, 132], to: [-4, -15, 116], aim: [0, -8, 0], dark: true, fov: 36 },
   { at: beat(23), from: [-62, -20, 88], to: [56, -14, 94], aim: [0, 0, 0], fov: 38, roll: -0.04 }, // round her, low over the water
@@ -67,8 +67,8 @@ export const SHOTS: readonly Shot[] = [
   // IV: fire, and who was behind it
   { at: CUE.flake, from: [0, 2, 112], to: [8, 2, 98] },
   { at: beat(31), from: [8, 2, 98], to: [4, 4, 114], aim: [0, 0, 0], aimTo: [30, 8, 0], fov: 38 },
-  { at: CUE.shakeAgain, from: [66, -8, 88], to: [50, -4, 84], aim: [15, 3, -4], aimTo: [6, 2, 0], dark: true, roll: 0.06 },
-  { at: beat(32.5), from: [0, 1, 56], to: [0, 1.5, 47], aim: [0, 1.5, 0], fov: 34 }, // she looks at us, and nothing moves but her
+  { at: CUE.shakeAgain, from: [66, 0, 88], to: [54, 3, 84], aim: [11, 8.5, -4], aimTo: [5, 8.5, 0], fov: 23, dark: true, bare: true, roll: 0.03 },
+  { at: beat(32.5), from: [15, 3, 54], to: [0, 1.5, 47], aim: [0, 1.5, 0], fov: 34 }, // she looks at us, and nothing moves but her
   { at: beat(33.5), from: [0, 1.5, 47], to: [0, -6, 122], aim: [0, 1.5, 0], fov: 34, slow: true }, // the same picture goes on, and she recedes into the light
 ];
 
