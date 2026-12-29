@@ -34,7 +34,7 @@ export const SHOTS: readonly Shot[] = [
   // II: iron
   { at: CUE.magnet, from: [0, 1, 128], to: [0, 1, 150] },
   { at: beat(9), from: [40, 62, 88], to: [26, 70, 84], aim: [0, 0, 0], roll: -0.10 },
-  { at: beat(10), from: [-88, -30, 70], to: [-96, -22, 52], aim: [-6, 0, 0], fov: 34, roll: 0.10 },
+  { at: beat(10), from: [-70, -26, 92], to: [-80, -18, 76], aim: [-3, 0, 0], fov: 34, roll: 0.10 },
   { at: beat(11), from: [26, -24, 46], to: [15, -20, 50], aim: [0, -12, 4], fov: 38 },
   { at: CUE.light, from: [-12, -10, 84], to: [-6, -4, 76], aim: [0, 3, 0], fov: 36 },
   { at: beat(13), from: [17, 17, 38], to: [13, 19, 36], aim: [3, 18, 5], fov: 30, roll: -0.08 },
@@ -46,24 +46,25 @@ export const SHOTS: readonly Shot[] = [
   { at: CUE.glass, from: [0, -4, 122], to: [0, -1, 104] },
   { at: beat(19), from: [-34, 18, 52], to: [-22, 15, 56], aim: [0, 13, 0], fov: 34 },
   { at: beat(20), from: [34, 15, 26], to: [26, 13, 32], aim: [3, 14, 7], fov: 34, roll: 0.10 },
-  { at: beat(21), from: [-14, 24, 36], to: [-6, 20, 33], aim: [-3.5, 17, 5], fov: 30 },
+  { at: beat(21), from: [22, -4, 34], to: [12, 4, 32], aim: [4, -5, 9], aimTo: [2, 3, 8], fov: 25, roll: 0.12 }, // along the metal as it runs
   { at: beat(22), from: [0, -4, 78], to: [0, -6, 62], aim: [0, -5, 0], dark: true, fov: 36 },
   { at: beat(23), from: [-56, 16, 66], to: [-46, 14, 72], aim: [0, 3, 0], fov: 34, roll: -0.05 },
   { at: beat(24), from: [40, -52, 78], to: [22, -56, 84], aim: [0, 2, 0], dark: true, roll: 0.12 },
   { at: beat(25), from: [-20, 4, 130], to: [-46, 22, 330], aim: [0, 0, 0], aimTo: [-22, 12, 0], fov: 36 },
   // she is struck
   { at: CUE.shake, from: [30, -30, 96], to: [22, -26, 88], roll: 0.05 },
-  { at: beat(26.5), from: [-30, 12, 66], to: [-26, 10, 62], aim: [0, 8, 0], roll: 0.12 },
+  { at: beat(26.5), from: [10, 74, 46], to: [4, 70, 54], aim: [0, 6, 0], fov: 36, roll: 0.16 },
   { at: beat(27), from: [6, -4, 84], to: [0, -2, 72], dark: true },
   { at: beat(28), from: [6, -6, 74], to: [2, -4, 70], dark: true, aim: [0, 0, 0] },
   { at: beat(28.5), from: [-14, -46, 84], to: [4, -48, 76], dark: true, aim: [0, 2, 0] },
   { at: beat(29), from: [18, 20, 62], to: [8, 8, 56], aim: [0, 7, 0], dark: true, roll: 0.06 },
+  { at: beat(29.5), from: [-16, 0, 36], to: [-12, -3, 30], aim: [-3, -3, 8], fov: 27, dark: true, roll: -0.10 }, // the damage
   // IV: fire, and who was behind it
   { at: CUE.flake, from: [0, 2, 112], to: [8, 2, 98] },
   { at: beat(31), from: [6, 6, 122], to: [2, 4, 112], aim: [24, 6, 0], aimTo: [30, 8, 0], fov: 38 },
-  { at: CUE.shakeAgain, from: [64, -12, 92], to: [54, -8, 88], dark: true, roll: 0.10 },
-  { at: beat(32.5), from: [0, -2, 72], to: [0, -4, 62], aim: [0, 0, 0], fov: 36 }, // she looks at us, and nothing moves but her
-  { at: beat(33.5), from: [0, -4, 62], to: [0, -14, 128], fov: 36, slow: true } // the same picture goes on, and she recedes into the light,
+  { at: CUE.shakeAgain, from: [66, -8, 88], to: [50, -4, 84], aim: [15, 3, -4], aimTo: [6, 2, 0], dark: true, roll: 0.06 },
+  { at: beat(32.5), from: [0, 1, 56], to: [0, 1.5, 47], aim: [0, 1.5, 0], fov: 34 }, // she looks at us, and nothing moves but her
+  { at: beat(33.5), from: [0, 1.5, 47], to: [0, -6, 122], aim: [0, 1.5, 0], fov: 34, slow: true }, // the same picture goes on, and she recedes into the light
 ];
 
 /** Which shot runs at `t`, and how much of it has passed. */
