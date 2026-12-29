@@ -33,7 +33,7 @@ export const SHOTS: readonly Shot[] = [
   { at: -1, from: [34, 26, 262], to: [6, 6, 176], aim: [20, 12, 0], aimTo: [0, 0, 0], fov: 34 },
   { at: beat(2), from: [-66, -8, 50], to: [-30, -10, 58], aim: [2, -8, 4], aimTo: [0, -7, 4], fov: 32, roll: -0.05 }, // along the carved face, the living one out of sight
   { at: beat(3), from: [24, 2, 40], to: [15, 5, 38], aim: [0, 4.5, 6], aimTo: [0, 11.2, 6], fov: 23, roll: 0.04 }, // from the pendant up over a breathing mouth
-  { at: beat(3.5), from: [-8, 22, 38], to: [-5, 22.5, 35], aim: [-1.2, 16.6, 8], fov: 24 }, // she sleeps
+  { at: beat(3.5), from: [-26, 13, 46], to: [-20, 15, 46], aim: [-1, 14, 6], fov: 28 }, // she sleeps
   { at: beat(4), from: [6, 17, 40], to: [3, 17, 34], aim: [-0.4, 16.6, 7], fov: 25 }, // she opens her eyes
   { at: beat(5), from: [58, -34, 84], to: [36, -40, 92], aim: [0, 2, 0], fov: 36, roll: 0.10 },
   { at: beat(6), from: [-28, 13, 50], to: [-19, 16, 48], aim: [-1.5, 14.5, 4], fov: 30 },
@@ -44,8 +44,8 @@ export const SHOTS: readonly Shot[] = [
   { at: beat(10), from: [-34, -30, 24], to: [-30, -2, 28], aim: [-1, -14, 7], aimTo: [-1, -4, 7], fov: 33, roll: -0.08 },
   { at: beat(11), from: [36, -22, 30], to: [33, -21, 32], aim: [4, -12, 7], fov: 32, roll: 0.06 }, // one lump, from arrival to parting
   { at: CUE.light, from: [-12, -10, 84], to: [-6, -4, 76], aim: [0, 3, 0], fov: 36 },
-  { at: beat(13), from: [-6, 19, 46], to: [-2, 18.4, 44], aim: [5.4, 16.6, 5], fov: 31 },
-  { at: beat(14), from: [-16, 24, 42], to: [-13, 22, 43], aim: [-3.4, 16.8, 7], fov: 32, roll: 0.06 },
+  { at: beat(13), from: [2, 13, 42], to: [5, 13, 40], aim: [5.2, 13.6, 5], fov: 28 },
+  { at: beat(14), from: [-8, 13, 42], to: [-5, 14, 43], aim: [-3.6, 14.2, 7], fov: 31, roll: 0.06 },
   { at: beat(15), from: [34, -58, 76], to: [12, -62, 80], aim: [0, 4, 0], roll: -0.06 },
   { at: beat(16), from: [-12, -58, 44], to: [-6, -66, 34], aim: [0, 4, 0], aimTo: [0, 14, 0], fov: 46 },
   { at: CUE.surge, from: [8, -46, 96], to: [4, -52, 92], aim: [0, 6, 0], fov: 46 },

@@ -32,7 +32,8 @@ export function pose(t: number): { x: number; y: number; z: number; tilt: number
   return p;
 }
 /** How much she is pressed together: above 0 flat and wide, below 0 long and thin. */
-export const press = (t: number): number => PRESS.reduce((s, [at, a]) => { const e = t - at; return e < 0 || e > 2 ? s : s + a * (Math.min(1, e / 0.035) * Math.exp(-5.5 * e) * Math.cos(13 * e)); }, 0);
+const SQUEEZE: readonly (readonly [number, number])[] = [...PRESS.map(([at, a]): readonly [number, number] => [at, a * 1.45]), ...BLOWS.map((w): readonly [number, number] => [w.at, 0.7 + 0.5 * Math.abs(w.force)])];
+export const press = (t: number): number => SQUEEZE.reduce((s, [at, a]) => { const e = t - at; return e < 0 || e > 2 ? s : s + a * (Math.min(1, e / 0.035) * Math.exp(-5.5 * e) * Math.cos(13 * e)); }, 0);
 /** How far she is wrenched, and which way. */
 export const wrench = (t: number): number => RASP.reduce((s, at, i) => s + (i % 2 ? -1 : 1) * ring(t - at, 26, 9), 0);
 /** Jumps of the glass: three positions, one for each beep, held in between. */
@@ -42,7 +43,7 @@ export const alarm = (t: number): boolean => BEEP.some((b) => t >= b && t < b + 
 /** How much of the shell is gone. */
 export const lost = (t: number): number => BLOWS.reduce((s, w, i) => s + clamp((t - w.at) / 0.06) * (0.012 + 0.0085 * i), 0) + 0.10 * chop(t);
 /** How far the shards stand apart. Every blow throws them out; they swing back, but never quite. */
-const OPEN: readonly (readonly [number, number, number])[] = [[98.4, 0.6, 0], [100.25, 1.1, 0.12], [102.13, 1.4, 0.3], [104.02, 1.8, 0.45], [105.91, 5.2, 1.1], [107.8, 2.2, 1.35], [109.69, 4.2, 1.9], [111.57, 2.6, 2.1], [112.52, 3.4, 2.7]];
+const OPEN: readonly (readonly [number, number, number])[] = [[98.4, 1.5, 0.15], [100.25, 1.9, 0.3], [102.13, 2.3, 0.45], [104.02, 2.8, 0.7], [105.91, 5.2, 1.1], [107.8, 2.2, 1.35], [109.69, 4.2, 1.9], [111.57, 2.6, 2.1], [112.52, 3.4, 2.7]];
 export function burst(t: number): number {
   let v = 0, held = 0; // prettier-ignore
   for (const [at, out, stay] of OPEN) { const e = t - at; if (e < 0) break; v = held + (stay - held) * Math.min(1, e / 0.1) + out * Math.min(1, e / 0.05) * Math.exp(-2.6 * e); held = stay; } // prettier-ignore
@@ -57,8 +58,8 @@ export interface Visit { touch: number; part: number; at: V3; size: number; from
 export const VISITS: readonly Visit[] = [
   { touch: 30.28, part: 37.5, at: [-6.6, 16.6, 8.9], size: 3.6, from: [-46, 26, 60], to: [-60, 10, 40], draw: 5 },
   { touch: 42.08, part: 44.3, at: [6.0, -12.2, 7.2], size: 3.9, from: [60, -30, 50], to: [66, 8, -26], draw: 10 },
-  { touch: 49.55, part: 52.9, at: [7.3, 20.0, 6.0], size: 3.0, from: [70, 40, 60], to: [48, 2, 42], draw: 11, reach: 5.2, slow: [[50.8, 0.0], [51.1, 0.28], [51.45, 0.32], [51.6, 0.55], [52.3, 0.62], [52.62, 0.86], [52.9, 1]] }, // torn off slowly, a pull for every bass note,
-  { touch: 53.32, part: 56.15, at: [-7.2, 22.6, 7.6], size: 3.9, from: [-50, 50, 50], to: [-70, 14, -18], draw: 11 },
+  { touch: 49.55, part: 52.15, at: [6.9, 15.6, 7.6], size: 2.7, from: [70, 30, 60], to: [52, -4, 34], draw: 6.5, reach: 2.9, slow: [[50.4, 0.0], [50.55, 0.22], [50.9, 0.26], [51.1, 0.52], [51.4, 0.56], [51.6, 0.82], [52.15, 1]] }, // torn off slowly, a pull for every bass note,
+  { touch: 53.32, part: 55.45, at: [-6.6, 15.4, 8.2], size: 3.2, from: [-50, 10, 60], to: [-56, -6, 30], draw: 6, reach: 3.2 },
 ];
 /** The long falling note of 32.6 to 34.0 drags the first lump, and her cheek with it, down; when the voice returns it snaps back. */
 const SLIDE = { from: 32.6, to: 34.5, by: [-1.4, -10.5, 2.2] as V3 };
@@ -71,7 +72,7 @@ export function hold(t: number): Hold {
     return { at: VISITS[0].at, reach: 7.5, pull: SLIDE.by.map((x) => x * k) as unknown as V3 };
   }
   for (const v of VISITS) if (t > (v.slow ? v.slow[0][0] : v.part - 0.75) && t < v.part + 1.5) {
-    const e = t - v.part, l = Math.hypot(...v.to), k = e < 0 ? v.draw * (v.slow ? keys(t, v.slow) + 0.012 * Math.sin(t * 70) * ramp(t, v.slow[0][0], 1) : (1 + e / 0.75) ** 2.2) : -0.55 * v.draw * Math.exp(-5.5 * e) * Math.sin(17 * e + 0.4); // prettier-ignore
+    const e = t - v.part, l = Math.hypot(...v.to), k = e < 0 ? v.draw * (v.slow ? keys(t, v.slow) + 0.012 * Math.sin(t * 70) * ramp(t, v.slow[0][0], 1) : (1 + e / 0.75) ** 2.2) : v.draw * Math.exp(-4.2 * e) * Math.cos(15 * e); // prettier-ignore
     return { at: v.at, reach: v.reach ?? v.size * 1.5, pull: v.to.map((x) => (x / l) * k) as unknown as V3 };
   }
   return none;
