@@ -2,6 +2,7 @@
  * What her body does with the song. Every number here is a sound that can be heard: the bass that presses her flat, the rasp that wrenches her,
  * the beeps that make the glass jump, the blows that knock her from one pose into the next. Measured with tools/song.py.
  */
+import type { Knock } from "./physics/shell";
 import { clamp, keys, ramp } from "./score";
 
 /** Bass strikes of the glass age, and how hard. */
@@ -20,10 +21,18 @@ export const BLOWS: readonly Blow[] = [
   b(105.91, 1.35, 16, -7, 14, -0.50, 0.55), b(107.8, -0.6, 5, -9, 6, -0.30, 0.1), b(109.69, -0.95, -14, -10.5, 6, 0.46, -0.5), b(111.57, 0.6, -2, -11, 4, 0.16, -0.12), b(112.52, 0.5, 3, -11, 5, -0.12, 0.06),
 ]; // prettier-ignore
 
-/** Arrives hard and stays: she is heavy, and nothing pulls her back. */
-const thrown = (e: number): number => (e <= 0 ? 0 : 1 - Math.exp(-7.5 * e) * Math.cos(9.5 * e));
+/** A push into thick air: all the speed is there at once, and dies away. She stays where it ends. */
+const thrown = (e: number): number => (e <= 0 ? 0 : 1 - Math.exp(-6.5 * e));
 const ring = (e: number, f: number, d: number): number => (e < 0 || e > 3 ? 0 : Math.exp(-d * e) * Math.sin(f * e));
 
+/** The same blows as the glass feels them: where they land, which way they push, and how much of it they reach. */
+export const KNOCKS: readonly Knock[] = [
+  { at: 98.4, on: [-10, 14, 5], push: [58, 0, -10], reach: 5.5 }, { at: 100.25, on: [9.5, -6, 7], push: [-64, -6, -10], reach: 6 }, { at: 102.13, on: [-9, -10, 7], push: [66, 5, -12], reach: 6.5 }, { at: 104.02, on: [2, 28, 6], push: [-8, -72, -12], reach: 8 },
+  { at: 105.91, on: [-9, 4, 8], push: [70, 8, -10], reach: 13 }, { at: 107.8, on: [8, 20, 6], push: [-56, -10, -8], reach: 8 }, { at: 109.69, on: [9, -2, 8], push: [-74, 8, -12], reach: 11.5 }, { at: 111.57, on: [-6, -14, 8], push: [46, 14, -10], reach: 8.5 }, { at: 112.52, on: [-3, 6, 12], push: [44, 14, 40], reach: 13 },
+  // every cut of the voice breaks another place that still held
+  ...CHOP.slice(1).map((at, i): Knock => ({ at, on: ([[5.5, -1, 11], [-0.4, 9, 12], [-8, -3, 8], [6, -11, 9], [3, 18, 10], [-3, -16, 10]] as const)[i], push: [i % 2 ? -40 : 40, 8, 54], reach: 7 })),
+  { at: 113.5, on: [-0.4, 3, 2], push: [0, 14, 62], reach: 34 }, // the fire bursts what is left from within
+].sort((a, b) => a.at - b.at) as Knock[];
 /** Where the blows have left her by `t`. */
 export function pose(t: number): { x: number; y: number; z: number; tilt: number; turn: number } {
   const p = { x: 0, y: 0, z: 0, tilt: 0, turn: 0 }, back = 1 - ramp(t, 113.5, 3.2); // prettier-ignore
@@ -40,15 +49,6 @@ export const wrench = (t: number): number => RASP.reduce((s, at, i) => s + (i % 
 export const kink = (t: number): number => (t < BEEP[0] || t > 83.2 ? 0 : t < BEEP[1] ? 2.2 : t < BEEP[2] ? -2.8 : 3.6);
 /** The room itself turns inside out for a moment at every beep. */
 export const alarm = (t: number): boolean => BEEP.some((b) => t >= b && t < b + 0.13);
-/** How much of the shell is gone. */
-export const lost = (t: number): number => BLOWS.reduce((s, w, i) => s + clamp((t - w.at) / 0.06) * (0.012 + 0.0085 * i), 0) + 0.10 * chop(t);
-/** How far the shards stand apart. Every blow throws them out; they swing back, but never quite. */
-const OPEN: readonly (readonly [number, number, number])[] = [[98.4, 1.5, 0.15], [100.25, 1.9, 0.3], [102.13, 2.3, 0.45], [104.02, 2.8, 0.7], [105.91, 5.2, 1.1], [107.8, 2.2, 1.35], [109.69, 4.2, 1.9], [111.57, 2.6, 2.1], [112.52, 3.4, 2.7]];
-export function burst(t: number): number {
-  let v = 0, held = 0; // prettier-ignore
-  for (const [at, out, stay] of OPEN) { const e = t - at; if (e < 0) break; v = held + (stay - held) * Math.min(1, e / 0.1) + out * Math.min(1, e / 0.05) * Math.exp(-2.6 * e); held = stay; } // prettier-ignore
-  return v + 1.6 * chop(t);
-}
 /** 0 to 1 in steps: how far the last fracture has opened. */
 export const chop = (t: number): number => CHOP.reduce((s, at) => s + clamp((t - at) / 0.05) * (0.8 + 0.2 * Math.exp(-6 * Math.max(0, t - at))), 0) / CHOP.length;
 

@@ -123,9 +123,9 @@ export class Lake {
     const P = new THREE.Plane(new THREE.Vector3(0, 1, 0), -LEVEL + 0.05).applyMatrix4(e.matrixWorldInverse), c = new THREE.Vector4(P.normal.x, P.normal.y, P.normal.z, P.constant), M = e.projectionMatrix.elements, q = new THREE.Vector4((Math.sign(c.x) + M[8]) / M[0], (Math.sign(c.y) + M[9]) / M[5], -1, (1 + M[10]) / M[14]); // prettier-ignore
     c.multiplyScalar(2 / c.dot(q)); M[2] = c.x; M[6] = c.y; M[10] = c.z + 1; M[14] = c.w; e.projectionMatrixInverse.copy(e.projectionMatrix).invert(); // prettier-ignore
   }
-  set(t: number, pixel: number, blows: readonly (readonly number[])[], hits: readonly Blow[]): void {
+  set(t: number, pixel: number, blows: readonly (readonly number[])[], hits: readonly Blow[], fallen: readonly (readonly [number, number, number, number])[]): void {
     this.giants.visible = t >= 68.08; // prettier-ignore
-    const U = this.water.material.uniforms, all: [number, number, number][] = []; U.uTime.value = t; // prettier-ignore
+    const U = this.water.material.uniforms, all: [number, number, number, number?][] = []; for (const [at, x, z, r] of fallen) all.push([at, 0.10 + 0.10 * r, x, z]); U.uTime.value = t; // prettier-ignore
     for (let n = 25; n < 34; n++) if (n < 26 || n > 29) all.push([0.07 + (n * 480) / 127, 0.42, 0]);
     for (const b of blows) all.push([b[0] + 0.06, 0.45 + 0.6 * Math.abs(b[1]), 13 * b[1]]);
     const D = this.drops.material.uniforms, big = blows.filter((b) => b[0] + 0.05 <= t && t - b[0] < 3).slice(-4); D.uTime.value = t; D.uPixel.value = pixel; // prettier-ignore
@@ -133,6 +133,6 @@ export class Lake {
     const Y = this.spray.material.uniforms, just = hits.filter((b) => b.at <= t && t - b.at < 2.2).slice(-4); Y.uTime.value = t; Y.uPixel.value = pixel; // prettier-ignore
     (Y.uDrop.value as THREE.Vector4[]).forEach((v, i) => { const b = just[i]; if (b) v.set(b.x * 0.4, 1 + b.y, b.at, b.force); else v.set(0, 0, -99, 0); }); // prettier-ignore
     const now = all.filter((x) => x[0] <= t && t - x[0] < 9).sort((a, b) => b[0] - a[0]).slice(0, 8);
-    (U.uDrop.value as THREE.Vector4[]).forEach((v, i) => { const x = now[i]; if (x) v.set(x[2], 0, x[0], x[1]); else v.set(0, 0, -99, 0); }); // prettier-ignore
+    (U.uDrop.value as THREE.Vector4[]).forEach((v, i) => { const x = now[i]; if (x) v.set(x[2], x[3] ?? 0, x[0], x[1]); else v.set(0, 0, -99, 0); }); // prettier-ignore
   }
 }

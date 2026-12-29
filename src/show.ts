@@ -4,7 +4,7 @@
  */
 import * as THREE from "three";
 import { Flakes } from "./ash/flakes";
-import { alarm, BLOWS, burst, chop, kink, lost, pose, press, PRESS, wrench } from "./dance";
+import { alarm, BLOWS, chop, kink, KNOCKS, pose, press, PRESS, wrench } from "./dance";
 import { Chamber } from "./chamber/chamber";
 import { Forest } from "./forest/forest";
 import { readShapes, Skin } from "./her/body";
@@ -15,6 +15,7 @@ import { BLINK, BLINK_LENGTH, clamp, CUE, decay, keys, mix, ramp, smooth } from 
 import { shotAt, SHOTS } from "./shots";
 import { Seed } from "./opening/seed";
 import { Rubber } from "./physics/rubber";
+import { Shell } from "./physics/shell";
 import { Touch } from "./physics/touch";
 import { Post } from "./stage/post";
 import { Lake, LEVEL } from "./lake/lake";
@@ -50,6 +51,8 @@ export class Show {
   mask!: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   face!: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   springs!: Rubber;
+  /** The glass that breaks. */
+  shell!: Shell;
   /** The coarse cage, for finding out what the hand touches. */
   touch!: THREE.Mesh;
   private skin!: Skin;
@@ -87,6 +90,8 @@ export class Show {
     this.swarm = new Swarm(new Touch(shape));
     this.springs = new Rubber(maskShape.cage, maskShape.faces, maskShape.info);
     this.mask = new THREE.Mesh(this.skin.geometry, herMaterial());
+    this.shell = new Shell({ position: this.skin.position, normal: this.skin.normal, info: this.skin.geometry.attributes.aInfo.array as Uint8Array, index: this.skin.geometry.index!.array as Uint32Array }, CUE.shake - 0.05, KNOCKS, pose, LEVEL - 3);
+    this.mask.material.uniforms.uPieces.value = this.shell.pieces; this.mask.material.uniforms.uMap.value = this.shell.map; // prettier-ignore
     const cage = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(this.springs.now, 3)).setIndex(new THREE.BufferAttribute(maskShape.faces, 1)); // prettier-ignore
     cage.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 3, 0), 90);
     this.touch = new THREE.Mesh(cage);
@@ -176,7 +181,7 @@ export class Show {
     this.mask?.material.uniforms.uScreen.value.set(this.post.target.width, this.post.target.height);
     const wet = glass && !stone; this.lake.group.visible = wet; worldUniforms.uNight.value = wet && t >= 68.08 ? 1 : 0;
     if (wet) {
-      const L = this.lake, s = this.post.target; L.resize(s.width, s.height); L.set(t, this.instrument.plasma.uniforms.uPixel.value as number, STIRS, BLOWS); L.reflect(this.camera); L.water.visible = false;
+      const L = this.lake, s = this.post.target; L.resize(s.width, s.height); L.set(t, this.instrument.plasma.uniforms.uPixel.value as number, STIRS, BLOWS, this.shell.splashes); L.reflect(this.camera); L.water.visible = false;
       const dust = this.dust.visible; this.dust.visible = false; this.renderer.setRenderTarget(L.mirror); this.renderer.clear(); this.renderer.render(this.scene, L.eye); this.dust.visible = dust; L.water.visible = true; // her glass shows the upright room there, which nobody can tell in moving water
     }
     if (glass && this.mask.visible) {
@@ -257,7 +262,7 @@ export class Show {
     const far = this.frame(t, new THREE.Vector3(0, 3 + Math.min(lift, 14) * 0.5, 0), surge); // prettier-ignore
     this.face.position.set(this.mask.position.x, this.mask.position.y - 1, -9); this.face.rotation.set(0, 0, 0); this.face.scale.setScalar(0.74); this.face.visible = false; // prettier-ignore
     const drawn = ramp(t, 61, 3.2) * (1 - 0.3 * Math.max(0, Math.sin((t - 61) * 9)) * ramp(t, 62, 1)); this.mask.scale.set(1 - 0.06 * drawn, 1 + 0.17 * drawn, 1 - 0.06 * drawn); // she is drawn upward, and resists
-     m.uShear.value = m.uKink.value = m.uHot.value = m.uLost.value = m.uBurst.value = 0;
+     m.uShear.value = m.uKink.value = m.uHot.value = m.uShell.value = 0; this.mask.geometry = this.skin.geometry;
     for (const u of [m, f]) { u.uSoft.value = 1 - hard; u.uMagnet.value = hard; u.uGlass.value = u.uAsh.value = 0; u.uTime.value = t; u.uAlpha.value = 1; } // prettier-ignore
     const dim = keys(t, [[0, 0.02], [0.3, 0.04], [0.53, 0.04], [0.75, 0.16], [2.95, 0.20], [3.1, 0.40], [3.8, 0.44], [3.95, 1.05], [5, 1]]) * (1 + gather * 0.5 + (t < 27.5 ? 0.42 * this.hits(t, 2) : 0)); // prettier-ignore
     (m.uKey.value as THREE.Color).setRGB(5.0, 4.5, 5.9).multiplyScalar(dim * (1 + flash * 3 + seen * 5)); (m.uFill.value as THREE.Color).setRGB(1.15, 1.2, 3.1).multiplyScalar(dim * (1 + seen * 2)); // prettier-ignore
@@ -313,8 +318,10 @@ export class Show {
     this.face.rotation.set(-0.34 * struck(0, 2) - 0.10 * chin + tremble * 0.02 * wander(t, 12, 24), at.turn + last * 0.72 * struck(0, 1) - reveal * last + 0.05 * Math.sin(flow * 0.35) + 0.10 * wr, at.tilt - last * 0.26 * struck(0, 1) + away * 0.35 + 0.05 * wr);
     const part = burn * burn * 7; // the mask lifts off while it burns
     const late = (lag.x - at.x) / 15; // glass gives before what it covers
-    this.mask.position.set(x + late * 5 + 1.2 * jolt * cut + at.x * 0.10, y, z + part + Math.abs(struck(0, 1)) * 2.4); this.mask.rotation.copy(this.face.rotation); this.mask.rotation.z += late * 0.22 + at.tilt * 0.30; /* the shell has come loose from the head in it */ const wide = 1 + 0.085 * flat, tall = 1 - 0.15 * flat; this.mask.scale.set(wide, tall, wide); if (t < CUE.flake) this.face.scale.multiply(new THREE.Vector3(1 + 0.05 * flat, 1 - 0.10 * flat, 1 + 0.05 * flat)); // prettier-ignore
-    m.uShear.value = 1.5 * wr; m.uKink.value = kink(t); m.uBurst.value = t < CUE.shake ? 0 : burst(t) * (1 + 0.8 * ramp(t, 113.5, 3)); m.uLost.value = t < CUE.shake ? 0 : Math.min(0.42, lost(t)); m.uHot.value = t < CUE.shake ? 0 : ramp(t, 111.9, 1.5) * (1 - ramp(t, 113.9, 2)); // the bass presses her flat, the rasp shears her, a beep makes the glass jump // prettier-ignore
+    this.mask.position.set(x + late * 5 + 1.2 * jolt * cut + at.x * 0.10, y, z + part + Math.abs(struck(0, 1)) * 2.4); this.mask.rotation.copy(this.face.rotation); const broken = t >= CUE.shake; m.uShell.value = broken ? 1 : 0; this.mask.geometry = broken ? this.shell.geometry : this.skin.geometry;
+    if (broken) { this.shell.to(t); this.shell.show(); this.mask.position.set(x, y, z + part); this.mask.rotation.copy(this.face.rotation); } else this.mask.rotation.z += late * 0.22; // prettier-ignore
+    const wide = broken ? 1 : 1 + 0.085 * flat, tall = broken ? 1 : 1 - 0.15 * flat; this.mask.scale.set(wide, tall, wide); if (t < CUE.flake) this.face.scale.multiply(new THREE.Vector3(1 + 0.05 * flat, 1 - 0.10 * flat, 1 + 0.05 * flat)); // prettier-ignore
+    m.uShear.value = 1.5 * wr; m.uKink.value = kink(t); m.uHot.value = t < CUE.shake ? 0 : ramp(t, 111.9, 1.5) * (1 - ramp(t, 113.9, 2)); // the bass presses her flat, the rasp shears her, a beep makes the glass jump // prettier-ignore
     f.uWhole.value = free; this.mask.visible = burn < 1; // prettier-ignore
     for (const u of [m, f]) { u.uSoft.value = u.uMagnet.value = 0; u.uGlass.value = 1; u.uTime.value = flow; u.uFlash.value = 0; (u.uKey.value as THREE.Color).setRGB(4.4, 3.9, 5.6); } // prettier-ignore
     const kindle = t < 68.08; this.face.visible = !kindle; if (kindle) this.mask.visible = false; // prettier-ignore

@@ -27,7 +27,9 @@ src/
 ├── audio/engine.ts   the song and the noises, on @audiorective/core
 ├── forest/           the root forest: one lit tile that repeats along the passage and upward
 ├── her/              her two bodies, the springs of the soft mask, and one material for all four ages
-├── metal/            the lumps that the magnet draws in, and the dents they press into her
+├── dance.ts          what her body does with single sounds, and where the blows land
+├── physics/          iron on a magnet, a skin of rubber, a shell of glass: solved sixty times a second
+├── metal/            the lumps that the magnet draws in
 ├── orbit/            haze, engraved rings, the ring of sparks
 ├── lake/             the black water, its reflection and splashes, and the aisle of giant roots
 ├── ash/              the flakes she burns into
@@ -54,6 +56,7 @@ npm run deploy      # publishes dist/ to GitHub Pages
 |---|---|
 | `tools/blender/forest.py` | `public/data/forest.bin`: grows and lights the roots |
 | `tools/blender/her.py` | `public/data/her.bin`: her bodies, from `art/models` |
+| `tools/field.py` | `public/data/touch.bin`: the shape of her mask, for whatever touches it |
 | `tools/carving.py` | the carving on the mask |
 | `tools/stone.py` | the carved walls |
 | `tools/shoot.mjs`, `tools/record.mjs` | exact stills, and the whole film frame by frame |
