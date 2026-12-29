@@ -9,7 +9,7 @@ import type { Lump } from "./lump";
 /** Something that touches her, in her own space. */
 export interface Body { /** Near enough to matter. */ on: boolean; x: number; y: number; z: number; qx: number; qy: number; qz: number; qw: number; size: number; shape: Lump; /** Rubber sticks to it. */ sticky: boolean; /** How far the rubber may be drawn before it lets go. */ grip: number } // prettier-ignore
 
-const SUB = 4, H = 1 / 60 / SUB, CELL = 2, WAY = new THREE.Vector3(); // prettier-ignore
+const SUB = 3, H = 1 / 60 / SUB, CELL = 2, WAY = new THREE.Vector3(); // prettier-ignore
 
 export class Rubber {
   readonly now: Float32Array;
@@ -131,13 +131,13 @@ export class Rubber {
     for (let e = 0; e < this.width.length; e++) if (wide[F[e * 2]] & wide[F[e * 2 + 1]]) lf[nf++] = e;
     this.busy = m; for (let i = 0; i < n; i++) if (!wide[i]) v[i * 3] = v[i * 3 + 1] = v[i * 3 + 2] = 0; // prettier-ignore
     const calm = this.held < 0 && !bodies.length ? Math.max(0, 200 - this.awake) / 10 : 0, loose = (this.skin ? 330 : 120) * (1 + calm), damp = this.skin ? 9 : 6.5, grain = (this.skin ? 2e-5 : 9e-5) / (H * H), crease = (this.skin ? 6e-4 : 1.4e-3) / (H * H), W = this.W, C = this.C, A = this.A; // prettier-ignore
-    for (let u = 0; u < m; u++) { const i = list[u]; W[i] = loose + firm[i] * 5200; C[i] = Math.exp(-(damp + firm[i] * 60) * H); A[i] = shake > 0 ? shake * soft[i] * (0.65 + 0.35 * Math.sin(o[i * 3 + 1] * 0.4)) : 0; strain[i * 2] *= 0.82; } // prettier-ignore
+    for (let u = 0; u < m; u++) { const i = list[u]; W[i] = loose + firm[i] * 5200; C[i] = Math.exp(-(damp + firm[i] * 60 + 34 * Math.min(1, strain[i * 2 + 1])) * H); A[i] = shake > 0 ? shake * soft[i] * (0.65 + 0.35 * Math.sin(o[i * 3 + 1] * 0.4)) : 0; strain[i * 2] *= 0.82; } // prettier-ignore
     for (let s = 0; s < SUB; s++) {
       for (let u = 0; u < m; u++) {
         const i = list[u], k = i * 3, w = W[i], c = C[i], b = swell[i] * soft[i], a = A[i], f = 1 / (1 + w * H * H), x = p[k], y = p[k + 1], z = p[k + 2]; q[k] = x; q[k + 1] = y; q[k + 2] = z; // prettier-ignore
         p[k] = x + (v[k] * c + H * w * (o[k] + out[k] * b - x)) * f * H; p[k + 1] = y + (v[k + 1] * c + H * (w * (o[k + 1] + out[k + 1] * b - y) + a * 0.35)) * f * H; p[k + 2] = z + (v[k + 2] * c + H * (w * (o[k + 2] + out[k + 2] * b - z) + a)) * f * H; // prettier-ignore
       }
-      this.tie(T, this.length, lt, nt, grain, 1); if (s & 1) this.tie(F, this.width, lf, nf, crease, 0); // prettier-ignore
+      this.tie(T, this.length, lt, nt, grain, 1); if (s === 1) this.tie(F, this.width, lf, nf, crease * 0.6, 0); // prettier-ignore
       if (this.held >= 0) {
         const h = this.held, dx = this.goal.x - p[h], dy = this.goal.y - p[h + 1], dz = this.goal.z - p[h + 2]; // prettier-ignore
         for (let i = 0; i < n; i++) if (this.far[i] < 7) { const w = 1 - this.far[i] / 7, e = w * w * (3 - 2 * w) * 0.5; p[i * 3] += dx * e; p[i * 3 + 1] += dy * e; p[i * 3 + 2] += dz * e; } // prettier-ignore
@@ -164,7 +164,7 @@ export class Rubber {
       }
       // there is bone under it: what springs back does not fall through
       for (let u = 0; u < m; u++) { const i = list[u], k = i * 3, x = p[k] - o[k], y = p[k + 1] - o[k + 1], z = p[k + 2] - o[k + 2], d = x * out[k] + y * out[k + 1] + z * out[k + 2] + (strain[i * 2] > 0.04 ? 4.5 : 0.7 + 0.5 * soft[i]); if (d < 0) { p[k] -= out[k] * d; p[k + 1] -= out[k + 1] * d; p[k + 2] -= out[k + 2] * d; } } // prettier-ignore
-      for (let u = 0; u < m; u++) { const k = list[u] * 3; for (let d = k; d < k + 3; d++) { const e = (p[d] - q[d]) / H; v[d] = e > 260 ? 260 : e < -260 ? -260 : e; } } // prettier-ignore
+      for (let u = 0; u < m; u++) { const k = list[u] * 3; for (let d = k; d < k + 3; d++) { const e = (p[d] - q[d]) / H; v[d] = e > 120 ? 120 : e < -120 ? -120 : e; } } // prettier-ignore
     }
     for (let i = 0; i < n; i++) strain[i * 2 + 1] = 0;
     for (let u = 0; u < nt; u++) { const e = lt[u], i = T[e * 2], j = T[e * 2 + 1], a = i * 3, b = j * 3, x = p[b] - p[a], y = p[b + 1] - p[a + 1], z = p[b + 2] - p[a + 2], d = Math.sqrt(x * x + y * y + z * z) / this.length[e] - 1; if (d > 0) { strain[i * 2 + 1] += d / this.count[i]; strain[j * 2 + 1] += d / this.count[j]; } } // prettier-ignore

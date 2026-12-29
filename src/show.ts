@@ -168,7 +168,8 @@ export class Show {
     this.springTime += dt;
     let moved = false;
     this.springs.skin = t < CUE.magnet ? 1 : 0;
-    if (t < CUE.magnet || t >= CUE.glass) while (this.springTime > 1 / 60) { this.springTime -= 1 / 60; moved = this.springs.step() || moved; } // prettier-ignore
+    if (t >= CUE.glass) { if (this.springs.busy) { this.springs.reset(); this.springs.busy = 0; this.skin.follow(this.springs.now, this.springs.strain); } } // glass does not give // prettier-ignore
+    else if (t < CUE.magnet) while (this.springTime > 1 / 60) { this.springTime -= 1 / 60; moved = this.springs.step() || moved; } // prettier-ignore
     else { this.springTime = 0; moved = this.iron(t); } // prettier-ignore
     if (moved) this.skin.follow(this.springs.now, this.springs.strain, this.last < 0 || dt === 0 ? undefined : this.springs.wide);
     this.seed.group.visible = false; this.forest.group.visible = !glass; this.sky.mesh.visible = !stone; this.mask.visible = !stone && t < CUE.rise; this.face.visible = !stone; // prettier-ignore
@@ -193,12 +194,13 @@ export class Show {
   }
   /** Iron and rubber, brought to song time `t` in steps of a sixtieth of a second. Opened in the middle, the iron falls into place first and the rubber follows it for the last second. */
   private iron(t: number): boolean {
-    const w = this.swarm; let moved = false, n = 0; // prettier-ignore
+    const w = this.swarm, behind = Math.round((t - w.clock) * 60), jump = behind > 12; let moved = false, n = 0; // prettier-ignore
     if (t < w.clock - 0.5) { w.reset(); this.springs.reset(); }
     const late = t - w.clock > 1.2; if (late) this.springs.reset(); // prettier-ignore
     while (w.clock + 1 / 60 <= t + 1e-6 && n++ < 2400) {
       w.step(t - w.clock > 0.25);
-      if (t - w.clock < 1) moved = this.springs.step(w.bodies, 420 * Math.max(0, this.hits(w.clock, 0) - this.hits(w.clock - 0.07, 0))) || moved;
+      // a slow machine gets fewer steps of rubber, never slower time
+      if (jump ? t - w.clock < 1 : t - w.clock < 1.9 / 60) moved = this.springs.step(w.bodies, 420 * Math.max(0, this.hits(w.clock, 0) - this.hits(w.clock - 0.07, 0))) || moved;
     }
     return moved;
   }
