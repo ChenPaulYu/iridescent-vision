@@ -1,5 +1,6 @@
 /** Lumps of crumpled metal that the magnet draws in, holds, and lets go of. A click throws them off; a double click throws all of them hard. */
 import * as THREE from "three";
+import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { NOISE, WORLD } from "../util/glsl";
 import { worldUniforms } from "../her/material";
 import { CUE, SCATTER } from "../score";
@@ -13,16 +14,17 @@ function random(seed: number): () => number {
   let s = seed;
   return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; // prettier-ignore
 }
-/** A ball of foil: planes cut it again and again, which leaves flat facets and sharp folds. */
+/** A ball of crumpled foil: folds run through each other at every size, with soft ridges and deep pits. */
 function lump(seed: number): THREE.BufferGeometry {
-  const r = random(seed), g = new THREE.IcosahedronGeometry(1, 14), p = g.attributes.position as THREE.BufferAttribute, v = new THREE.Vector3(); // prettier-ignore
-  const cuts = Array.from({ length: 46 }, () => ({ n: new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize(), d: 0.66 + r() * 0.3 }));
-  const stretch = new THREE.Vector3(0.8 + r() * 0.3, 1 + r() * 0.45, 0.8 + r() * 0.3);
+  const r = random(seed), g = mergeVertices(new THREE.IcosahedronGeometry(1, 18).deleteAttribute("uv").deleteAttribute("normal")), p = g.attributes.position as THREE.BufferAttribute, v = new THREE.Vector3(); // prettier-ignore
+  const folds = Array.from({ length: 34 }, (_, i) => { const f = 1.3 + i * 0.22; return { n: new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize().multiplyScalar(f), q: r() * 9, a: 0.105 / f ** 0.72 }; }); // prettier-ignore
+  const stretch = new THREE.Vector3(0.8 + r() * 0.3, 1 + r() * 0.35, 0.8 + r() * 0.3), w = new THREE.Vector3(); // prettier-ignore
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i).normalize();
-    let d = 1.08;
-    for (const c of cuts) { const k = v.dot(c.n); if (k > 0.05) d = Math.min(d, c.d / k); } // prettier-ignore
-    v.multiplyScalar(d).multiply(stretch);
+    w.copy(v).addScaledVector(new THREE.Vector3(Math.sin(v.y * 3 + seed), Math.sin(v.z * 3.7), Math.sin(v.x * 3.3)), 0.22);
+    let d = 0.94;
+    for (const f of folds) { const x = w.dot(f.n) + f.q, t = Math.abs(((x % 1) + 1) % 1 - 0.5) * 2; d += (0.5 - t) * f.a; } // prettier-ignore
+    v.multiplyScalar(Math.max(0.45, d)).multiply(stretch);
     p.setXYZ(i, v.x, v.y, v.z);
   }
   g.computeVertexNormals();
@@ -52,10 +54,10 @@ export class Swarm {
       uniforms: { ...worldUniforms, uKey: { value: new THREE.Color(3.1, 2.7, 4.6) }, uShow: { value: 1 }, uDim: { value: new THREE.Color(1, 1, 1) } },
       vertexShader: /* glsl */ `varying vec3 vN, vW, vL; void main() { mat4 m = modelMatrix * instanceMatrix; vec4 w = m * vec4(position, 1.); vW = w.xyz; vL = position + vec3(instanceMatrix[3].w); vN = normalize(mat3(m) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: /* glsl */ `varying vec3 vN, vW, vL; uniform vec3 uKey, uDim; uniform float uShow; ${NOISE} ${WORLD}
-        void main() { vec3 v = normalize(cameraPosition - vW), n = normalize(vN + (vec3(vnoise(vL * 7.), vnoise(vL * 7. + 9.), vnoise(vL * 7. + 21.)) - .5) * .34);
-          float fold = fbm(vL * 2.2), rough = .10 + .22 * fold; vec3 f0 = mix(vec3(.60, .58, .66), vec3(.80, .77, .84), fold), rf = reflect(-v, n); float fr = pow(1. - max(dot(n, v), 0.), 5.);
-          vec3 c = (f0 + (1. - f0) * fr) * min(studio(rf, rough), vec3(2.2)) * (.20 + .34 * fold); vec3 h = normalize(normalize(vec3(-.35, .86, .62)) + v); c += f0 * uKey * pow(max(dot(n, h), 0.), 60.) * .16;
-          float rust = smoothstep(.56, .72, fbm(vL * 1.3 + 4.)); c = mix(c, vec3(.030, .022, .034) * (1. + 3. * max(n.y, 0.)), rust * .55); c = c * uDim * uShow; float air = 1. - exp(-pow(max(length(cameraPosition - vW) - 60., 0.) * .0062, 1.3)); c = mix(c, mix(haze(-v), vec3(1.25, 1.2, 1.35), uDawn), air * uHaze); gl_FragColor = vec4(c, 1.); }`,
+        void main() { vec3 v = normalize(cameraPosition - vW), n0 = normalize(vN); float px = length(fwidth(vL)), fine = 1. - smoothstep(.05, .22, px); vec3 dg = dnoise(vL * 5.) * .10 * fine; vec3 n = normalize(n0 - (dg - n0 * dot(dg, n0))); vec3 fw = fwidth(n0); float haste = min(dot(fw, fw) * .7, .25);
+          float tone = fbm3(vL * 1.6), rough = mix(.20, .42, tone) + haste; vec3 f0 = mix(vec3(.42, .40, .46), vec3(.66, .63, .70), tone), rf = reflect(-v, n), st = studio(rf, rough); st = st / (1. + st.b * .45); float fr = pow(1. - max(dot(n, v), 0.), 5.);
+          vec3 back = haze(rf) * uHaze * .5, c = (f0 + (1. - f0) * fr) * (st * .62 + back); vec3 L = normalize(vec3(-.52, .74, .60)), h = normalize(L + v); c += f0 * uKey * (pow(max(dot(n, h), 0.), 40.) * .10 + max(dot(n, L), 0.) * .022);
+          c *= .35 + .65 * smoothstep(-.9, .5, n0.y + dot(n0, v)); float dirt = smoothstep(.52, .75, fbm3(vL * 2.7 + 4.)); c = mix(c, vec3(.010, .008, .012), dirt * .6); c = c * uDim * uShow; float air = 1. - exp(-pow(max(length(cameraPosition - vW) - 60., 0.) * .0062, 1.3)); c = mix(c, mix(haze(-v), vec3(1.25, 1.2, 1.35), uDawn), air * uHaze); gl_FragColor = vec4(c, 1.); }`,
     });
     for (let k = 0; k < 4; k++) { const m = new THREE.InstancedMesh(lump(k * 31 + 5), this.material, N / 4); m.frustumCulled = false; this.meshes.push(m); this.group.add(m); } // prettier-ignore
     for (let i = 0; i < N; i++) this.q.push(new THREE.Quaternion());
@@ -102,7 +104,7 @@ export class Swarm {
     this.fling = 0;
     for (let i = 0; i < N; i++) {
       const k = i * 3, s = size[i]; // prettier-ignore
-      const sx = C.x + seat[k] * (R.x + s * 0.7), sy = C.y + seat[k + 1] * (R.y + s * 0.7), sz = C.z + seat[k + 2] * (R.z + s * 0.7); // prettier-ignore
+      const sx = C.x + seat[k] * (R.x + s * 0.34), sy = C.y + seat[k + 1] * (R.y + s * 0.34), sz = C.z + seat[k + 2] * (R.z + s * 0.34); // prettier-ignore
       let dx = sx - p[k], dy = sy - p[k + 1], dz = sz - p[k + 2]; // prettier-ignore
       const d = Math.hypot(dx, dy, dz) || 1;
       dx /= d; dy /= d; dz /= d; // prettier-ignore
@@ -117,7 +119,7 @@ export class Swarm {
       if (d > 9) { const sw = 26 * dt; v[k] += -dz * sw; v[k + 2] += dx * sw; } // the field turns them as they come // prettier-ignore
       p[k] += v[k] * dt; p[k + 1] += v[k + 1] * dt; p[k + 2] += v[k + 2] * dt; // prettier-ignore
       // land on the body
-      const ex = (p[k] - C.x) / (R.x + s * 0.62), ey = (p[k + 1] - C.y) / (R.y + s * 0.62), ez = (p[k + 2] - C.z) / (R.z + s * 0.62), e = Math.hypot(ex, ey, ez); // prettier-ignore
+      const ex = (p[k] - C.x) / (R.x + s * 0.30), ey = (p[k + 1] - C.y) / (R.y + s * 0.30), ez = (p[k + 2] - C.z) / (R.z + s * 0.30), e = Math.hypot(ex, ey, ez); // prettier-ignore
       if (e < 1) {
         let nx = ex / R.x, ny = ey / R.y, nz = ez / R.z; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l; // prettier-ignore
         p[k] = C.x + (p[k] - C.x) / e; p[k + 1] = C.y + (p[k + 1] - C.y) / e; p[k + 2] = C.z + (p[k + 2] - C.z) / e; // prettier-ignore

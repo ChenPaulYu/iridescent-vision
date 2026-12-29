@@ -56,13 +56,13 @@ export class Instrument {
   readonly group = new THREE.Group();
   readonly metal: THREE.ShaderMaterial;
   readonly plasma: THREE.ShaderMaterial;
-  private readonly rings: { mesh: THREE.Mesh; axis: THREE.Vector3; speed: number; lean: THREE.Quaternion }[] = [];
+  private readonly rings: { mesh: THREE.Mesh; speed: number; lean: number; phase: number }[] = [];
   private readonly halo: THREE.Points;
   constructor() {
     this.metal = new THREE.ShaderMaterial({
-      side: THREE.DoubleSide, transparent: true, uniforms: { ...worldUniforms, uShow: { value: 0 }, uTime: { value: 0 }, uHer: { value: new THREE.Vector3(0, 3, 0) } },
+      side: THREE.DoubleSide, transparent: true, uniforms: { ...worldUniforms, uShow: { value: 0 }, uTime: { value: 0 }, uNone: { value: 0 } },
       vertexShader: /* glsl */ `varying vec3 vN, vW; varying vec2 vUv; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vUv = uv; gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: /* glsl */ `varying vec3 vN, vW; varying vec2 vUv; uniform float uShow, uTime; uniform vec3 uHer; ${NOISE} ${WORLD}
+      fragmentShader: /* glsl */ `varying vec3 vN, vW; varying vec2 vUv; uniform float uShow, uTime; ${NOISE} ${WORLD}
         float groove(float x, float w) { float d = fwidth(x); return 1. - smoothstep(w, w + max(d, .002) * 1.5, abs(x)); }
         float cut(vec2 p) { // graduations and invented characters, engraved in the outer and inner face
           float a = p.x * 360., s = 0.; s = max(s, groove(p.y - .10, .012)); s = max(s, groove(p.y - .90, .012)); s = max(s, groove(p.y - .36, .008));
@@ -72,16 +72,15 @@ export class Instrument {
         void main() { vec3 v = normalize(cameraPosition - vW), n = normalize(vN); if (dot(n, v) < 0.) n = -n; float s = 0.; if (vUv.y > .999) { vec2 p = vec2(vUv.x, fract(vUv.y - (vUv.y >= 3. ? 3. : 1.))); s = cut(p); }
           float brush = vnoise(vec3(vUv.x * 2600., vUv.y * 40., 1.)); n = normalize(n + (brush - .5) * .10 * vec3(0., 0., 1.)); vec3 rf = reflect(-v, n); float wear = fbm(vW * .11); vec3 f0 = mix(vec3(.34, .31, .42), vec3(.66, .61, .74), wear); float fr = pow(1. - max(dot(n, v), 0.), 5.);
           vec3 c = (f0 + (1. - f0) * fr) * (studio(rf, .24) * .42 + haze(rf) * uHaze * .34); c = mix(c, vec3(.030, .022, .060) + vec3(.55, .42, 1.2) * .10, s * .92);
-          float dist = length(cameraPosition - vW); vec3 air = mix(vec3(.004, .0035, .011), haze(-v) , uHaze); c = mix(c, air, (1. - exp(-pow(max(dist - 120., 0.) * .0034, 1.4))) * .85); c = mix(c, vec3(1.25, 1.2, 1.35), uDawn); vec3 ax = uHer - cameraPosition, w = vW - cameraPosition; float al = dot(w, ax) / dot(ax, ax), off = length((w - ax * al) * vec3(1., .62, 1.)) / max(al, .05); float face = smoothstep(13., 24., off) + smoothstep(.93, 1.02, al); // where a ring would cross her face it thins to a breath
-          gl_FragColor = vec4(c, uShow * clamp(face, .0, 1.)); }`,
+          float dist = length(cameraPosition - vW); vec3 air = mix(vec3(.004, .0035, .011), haze(-v) , uHaze); c = mix(c, air, (1. - exp(-pow(max(dist - 120., 0.) * .0034, 1.4))) * .85); c = mix(c, vec3(1.25, 1.2, 1.35), uDawn); gl_FragColor = vec4(c, uShow); }`,
     }); // prettier-ignore
-    const spec: [number, number, number, number, [number, number, number]][] = [[56, 2.7, 0.7, 0.045, [0.22, 0.1, 0]], [48.5, 2.0, 0.6, -0.075, [1.2, 0.2, 0.3]], [42.5, 1.5, 0.5, 0.11, [0.5, 1.25, 0]]]; // prettier-ignore
-    for (const [r, w, h, speed, tilt] of spec) { const mesh = new THREE.Mesh(band(r, w, h), this.metal), lean = new THREE.Quaternion().setFromEuler(new THREE.Euler(...tilt)); mesh.renderOrder = 3; this.rings.push({ mesh, speed, lean, axis: new THREE.Vector3(Math.sin(r), Math.cos(r * 2.1), 0.4).normalize() }); this.group.add(mesh); } // prettier-ignore
+    const spec: [number, number, number, number, [number, number, number]][] = [[58, 3.0, 1.0, 0.045, [0.40, 0.0, 0]], [50, 2.2, 0.8, -0.075, [0.52, 2.2, 0]], [43.5, 1.6, 0.7, 0.11, [0.46, 4.3, 0]]]; // prettier-ignore
+    for (const [r, w, h, speed, tilt] of spec) { const mesh = new THREE.Mesh(band(r, w, h), this.metal); mesh.renderOrder = 3; this.rings.push({ mesh, speed, lean: tilt[0], phase: tilt[1] }); this.group.add(mesh); } // prettier-ignore
     // the ring of light: thousands of sparks that follow one circle and are torn away from it
     const n = 42000, seed = new Float32Array(n * 4); for (let i = 0; i < n * 4; i++) seed[i] = Math.random(); // prettier-ignore
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute("aSeed", new THREE.BufferAttribute(seed, 4)); // prettier-ignore
     this.plasma = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: true, blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uShow: { value: 0 }, uRadius: { value: 36 }, uPixel: { value: 800 }, uWild: { value: 0.3 }, uDawn: worldUniforms.uDawn },
+      transparent: true, depthWrite: true, blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uShow: { value: 0 }, uRadius: { value: 47 }, uPixel: { value: 800 }, uWild: { value: 0.3 }, uDawn: worldUniforms.uDawn },
       vertexShader: /* glsl */ `attribute vec4 aSeed; uniform float uTime, uRadius, uPixel, uWild, uShow; varying float vA; varying vec3 vC; ${NOISE}
         void main() { float life = fract(aSeed.w + uTime * (.22 + .3 * aSeed.z)), a = aSeed.x * 6.28318 + uTime * .55 + life * .9 * (aSeed.z - .2); vec3 ring = vec3(cos(a), 0., sin(a)); vec3 q = ring * 2.4 + vec3(0., uTime * .5, 0.);
           vec3 tear = vec3(vnoise(q * 1.7) - .5, vnoise(q * 1.7 + 17.) - .5, vnoise(q * 1.7 + 41.) - .5); float loose = pow(aSeed.y, 1.7) * (1. + 5. * uWild * vnoise(q * .8 + 5.)); float rag = smoothstep(.30, .62, vnoise(ring * 3.1 + vec3(0., uTime * .7, 0.))); vec3 p = ring * (uRadius + (aSeed.z - .5) * 1.6) + tear * (3.2 + 15. * loose * life) + vec3(0., (aSeed.y - .5) * .7, 0.) + ring * loose * life * 7.;
@@ -91,10 +90,15 @@ export class Instrument {
     this.halo = new THREE.Points(g, this.plasma); this.halo.frustumCulled = false; this.halo.renderOrder = 4; this.group.add(this.halo); // prettier-ignore
   }
   /** `spin` is the angle travelled, so that the rings can hurry without jumping. */
-  place(spin: number, shake: number, at: THREE.Vector3): void {
-    const q = new THREE.Quaternion();
+  place(spin: number, shake: number, at: THREE.Vector3, eye: THREE.Vector3): void {
+    const Z = new THREE.Vector3(0, 0, 1), X = new THREE.Vector3(1, 0, 0), q = new THREE.Quaternion(), face = new THREE.Quaternion().setFromUnitVectors(Z, eye.clone().sub(at).normalize()); // prettier-ignore
     this.group.position.copy(at);
-    for (const r of this.rings) r.mesh.quaternion.copy(r.lean).premultiply(q.setFromAxisAngle(r.axis, spin * r.speed * 3 + shake * r.speed)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), spin * r.speed)); // prettier-ignore
-    this.halo.rotation.set(0.34 + 0.07 * Math.sin(spin * 0.5) + shake * 0.05, 0, 0.10 + 0.05 * Math.cos(spin * 0.37));
+    // the rings wobble round the line of sight like a slowing top: they frame her and never cross her face
+    for (const r of this.rings) {
+      const turn = r.phase + spin * r.speed * 9, lean = r.lean + 0.13 * Math.sin(spin * 0.8 + r.phase) + shake * 0.12; // prettier-ignore
+      r.mesh.quaternion.copy(face).multiply(q.setFromAxisAngle(Z, turn)).multiply(new THREE.Quaternion().setFromAxisAngle(X, lean)).multiply(new THREE.Quaternion().setFromAxisAngle(Z, spin * r.speed * 4 - turn)); // prettier-ignore
+    }
+    this.halo.position.y = -7;
+    this.halo.rotation.set(0.30 + 0.07 * Math.sin(spin * 0.5) + shake * 0.05, 0, 0.10 + 0.05 * Math.cos(spin * 0.37));
   }
 }

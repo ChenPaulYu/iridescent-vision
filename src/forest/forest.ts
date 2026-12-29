@@ -29,7 +29,7 @@ void main() {
   vec2 dir = normalize(ax.xz + vec2(1e-4, 0.)), perp = vec2(-dir.y, dir.x), stand = (im * vec4(aStand.x, 0., aStand.y, 1.)).xz; float rx = dot(c.xz - eye.xz, perp), sd = dot(stand - eye.xz, perp) < 0. ? -1. : 1.; c.xz += perp * (sd * sqrt(rx * rx + gap * gap) - rx); // the curtain opens like a door, whichever side the lens comes from
   vec3 h = c - uHand; float hk = exp(-dot(h, h) / 620.) * uTension; c.xy += uHandPull * hk * (.35 + .65 * loose);
   vec4 mv = viewMatrix * vec4(c, 1.);
-  float px = -mv.z * uPixel, r0 = aSize * ${METRE.toFixed(1)}, rr = max(r0, px * .75);
+  float px = -mv.z * uPixel, r0 = aSize * ${METRE.toFixed(1)}, rr = max(r0, px * 1.05);
   vThin = clamp(r0 / rr, 0., 1.);
   mv.xyz += mat3(viewMatrix) * aOut.xyz * rr;
   vN = normalize(mat3(viewMatrix) * normal); vP = mv.xyz; vUv = uv; vL = aLight; vDepth = -mv.z;
@@ -38,7 +38,7 @@ void main() {
 
 const fragment = /* glsl */ `
 uniform sampler2D uBark, uBarkN, uFine, uFineN;
-uniform vec3 uKey, uSky, uFog, uGlow; uniform vec2 uScale; uniform float uFogDensity, uWet, uFade, uDim; uniform vec3 uLamp, uLampColor, uMoon, uMoonColor;
+uniform vec3 uKey, uSky, uFog, uGlow, uMist, uMid; uniform vec2 uScale; uniform float uFogDensity, uWet, uFade, uDim; uniform vec3 uLamp, uLampColor, uMoon, uMoonColor;
 centroid varying vec3 vN, vP; centroid varying vec2 vUv; centroid varying vec4 vL; centroid varying float vThin, vDepth;
 #include <common>
 vec3 bend(vec3 n, vec3 p, vec2 uv, vec3 t) { // normal map without stored tangents
@@ -74,8 +74,9 @@ void main() {
   // the moon rakes across the bark from high on the left; roots further back stand in the shade of those before them
   vec3 M = uMoon - vP; float md = length(M); M /= md; float shade = smoothstep(.06, .55, lit.y) * (.35 + .65 * lit.y), mw = max(dot(n, M), 0.); vec3 mh = normalize(M + v); float mn = max(dot(n, mh), 0.), mg = mn * mn * (a2 - 1.) + 1.;
   vec3 ml = uMoonColor * shade / (1. + md * md * .00006); col += (albedo * mw + min(a2 / (PI * mg * mg), 6.) * .035 * (.35 + damp) * mw) * ml;
-  float fog = 1. - exp(-pow(max(vDepth - 60., 0.) * uFogDensity, 1.35));
-  col = mix(col, uFog + uGlow * key * .05, fog);
+  float fog = 1. - exp(-pow(max(vDepth - uMid.z, 0.) * uFogDensity, 1.35));
+  // moonlit mist stands behind the gate and shows the gaps between the roots
+  vec2 dc = vP.xy / vDepth - uMid.xy; vec3 air = uFog + uMist * exp(-dot(dc, dc) * vec2(9., 5.).x) ; col = mix(col, air, fog);
   gl_FragColor = vec4(col * uDim, vThin * uFade);
 }`;
 
@@ -84,8 +85,8 @@ export class Forest {
   readonly uniforms = {
     uTime: { value: 0 }, uPixel: { value: 0.001 }, uFrame: { value: 0.6 }, uTension: { value: 0 }, uHer: { value: new THREE.Vector3(0, 3, 0) }, uHand: { value: new THREE.Vector3(0, 0, -999) }, uHandPull: { value: new THREE.Vector2() },
     uBark: { value: null as THREE.Texture | null }, uBarkN: { value: null as THREE.Texture | null }, uFine: { value: null as THREE.Texture | null }, uFineN: { value: null as THREE.Texture | null },
-    uKey: { value: new THREE.Color(0.62, 0.52, 1) }, uSky: { value: new THREE.Color(0.1, 0.09, 0.2) }, uFog: { value: new THREE.Color(0.0028, 0.0024, 0.0085) }, uGlow: { value: new THREE.Color(0.3, 0.25, 0.6) },
-    uScale: { value: new THREE.Vector2(1, 1) }, uFogDensity: { value: 0.0036 }, uWet: { value: 0.8 }, uFade: { value: 1 }, uDim: { value: 1 }, uLamp: { value: new THREE.Vector3() }, uLampColor: { value: new THREE.Color(0, 0, 0) }, uMoon: { value: new THREE.Vector3() }, uMoonColor: { value: new THREE.Color() },
+    uKey: { value: new THREE.Color(0.62, 0.52, 1) }, uSky: { value: new THREE.Color(0.1, 0.09, 0.2) }, uFog: { value: new THREE.Color(0.0028, 0.0024, 0.0085) }, uGlow: { value: new THREE.Color(0.3, 0.25, 0.6) }, uMist: { value: new THREE.Color(0, 0, 0) }, uMid: { value: new THREE.Vector3() },
+    uScale: { value: new THREE.Vector2(1, 1) }, uFogDensity: { value: 0.0058 }, uWet: { value: 0.8 }, uFade: { value: 1 }, uDim: { value: 1 }, uLamp: { value: new THREE.Vector3() }, uLampColor: { value: new THREE.Color(0, 0, 0) }, uMoon: { value: new THREE.Vector3() }, uMoonColor: { value: new THREE.Color() },
   }; // prettier-ignore
   private meshes: THREE.InstancedMesh[][] = [];
   /** On slow machines the fine threads stay away. */

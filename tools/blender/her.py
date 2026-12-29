@@ -37,10 +37,14 @@ def island(k):
     keep = A[2] == k; ix = np.full(len(Vm), -1); ix[keep] = np.arange(keep.sum()); f = A[1][keep[A[1]].all(1)]; return Vm[keep], ix[f]
 def thick(v, f, d):                                                            # the pendant's own outline, given a body and a rounded edge
     me = bpy.data.meshes.new('p'); me.from_pydata(v.tolist(), [], f.tolist()); o = bpy.data.objects.new('p', me); bpy.context.scene.collection.objects.link(o); bpy.context.view_layer.objects.active = o; o.select_set(True)
-    for t, kw in (('REMESH', dict(mode='VOXEL', voxel_size=.13)), ('SMOOTH', dict(factor=.6, iterations=5))):
+    for t, kw in (('REMESH', dict(mode='VOXEL', voxel_size=.10)), ('SMOOTH', dict(factor=.6, iterations=9))):
         if t == 'REMESH': s = o.modifiers.new('s', 'SOLIDIFY'); s.thickness = d; s.offset = 0; bpy.ops.object.modifier_apply(modifier='s')
         q = o.modifiers.new('q', t); [setattr(q, a, b) for a, b in kw.items()]; bpy.ops.object.modifier_apply(modifier='q')
-    q = o.modifiers.new('d', 'DECIMATE'); q.ratio = min(1, 5200 / max(1, len(o.data.polygons) * 2)); bpy.ops.object.modifier_apply(modifier='d'); bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.triangulate(bm, faces=bm.faces); bm.verts.index_update(); V = np.array([x.co[:] for x in bm.verts]); F = np.array([[x.index for x in g.verts] for g in bm.faces]); bm.free(); bpy.data.objects.remove(o); return V, F
+    q = o.modifiers.new('d', 'DECIMATE'); q.ratio = min(1, 7000 / max(1, len(o.data.polygons) * 2)); bpy.ops.object.modifier_apply(modifier='d'); bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.triangulate(bm, faces=bm.faces); bm.verts.index_update(); V = np.array([x.co[:] for x in bm.verts]); F = np.array([[x.index for x in g.verts] for g in bm.faces]); bm.free(); bpy.data.objects.remove(o); return V, F
+def rim(v, f, d):                                                               # the shell gets an edge as thick as carved wood
+    me = bpy.data.meshes.new('p'); me.from_pydata(v.tolist(), [], f.tolist()); o = bpy.data.objects.new('p', me); bpy.context.scene.collection.objects.link(o); bpy.context.view_layer.objects.active = o; o.select_set(True)
+    bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); c = bm.calc_volume(signed=True); (bmesh.ops.reverse_faces(bm, faces=bm.faces) if c < 0 else None); bm.to_mesh(me); bm.free()
+    s = o.modifiers.new('s', 'SOLIDIFY'); s.thickness = d; s.offset = -1; s.use_rim_only = True; bpy.ops.object.modifier_apply(modifier='s'); bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.triangulate(bm, faces=bm.faces); bm.verts.index_update(); V = np.array([x.co[:] for x in bm.verts]); F = np.array([[x.index for x in g.verts] for g in bm.faces]); bm.free(); bpy.data.objects.remove(o); return V, F
 def outward(V, F, isl):
     F = F.copy()
     for k in np.unique(isl):
@@ -54,7 +58,8 @@ for k in range(int(A[2].max()) + 1):
     if 5 <= k <= 12:
         c = v.mean(0); sg = np.sign(c[0]); y = c[1]; edge = np.interp(y, [-15.5, -8], [6.3, 8.9]); parts.append((*horn([sg * (edge - 1.3) - .42, y + .1, 5.6], [sg * (edge + 2.5) - .42, y + .7, 7.3], .52, .75), 3))
     elif k == 13: parts.append((*thick(v, f, .95), 5))
-    else: parts.append((v, f, {0: 0, 1: 1, 3: 2, 4: 2}.get(k, 3)))
+    elif k < 2: v, f = rim(v, f, 1.15 if k == 0 else .9); parts.append((v, f, k))
+    else: parts.append((v, f, {3: 2, 4: 2}.get(k, 3)))
 Vm, Fm, part, isl = join(parts)
 # her mouth: the corners hung, which read as sulking; a few points rise by half a millimetre and the face is calm
 for sg in (1, -1):
