@@ -144,6 +144,20 @@ export class Swarm {
       p[a] -= x * o; p[a + 1] -= y * o; p[a + 2] -= z * o; p[b] += x * o; p[b + 1] += y * o; p[b + 2] += z * o; // prettier-ignore
     }
   }
+  /** Where the lumps press into her: place on her, and how wide. A fresh landing goes deeper and rebounds. */
+  dents(out: THREE.Vector4[], t: number): void {
+    const near: [number, number][] = []; // prettier-ignore
+    for (let i = 0; i < N; i++) {
+      const k = i * 3, s = this.size[i], e = Math.hypot((this.p[k] - C.x) / (R.x + s * 0.3), (this.p[k + 1] - C.y) / (R.y + s * 0.3), (this.p[k + 2] - C.z) / (R.z + s * 0.3)); // prettier-ignore
+      const press = Math.min(1, Math.max(0, (1.28 - e) / 0.2)); if (press > 0) near.push([i, press * s]); // prettier-ignore
+    }
+    near.sort((a, b) => b[1] - a[1]);
+    out.forEach((v, j) => {
+      const q = near[j]; if (!q) { v.set(0, 0, 0, 0); return; } // prettier-ignore
+      const k = q[0] * 3, age = Math.max(0, t - this.touched[q[0]]), fade = near.length > out.length ? Math.min(1, (q[1] - near[out.length][1]) * 4) : 1; // prettier-ignore
+      v.set(this.p[k], this.p[k + 1], this.p[k + 2], q[1] * 1.25 * fade * (1 + 0.7 * Math.exp(-5 * age) * Math.cos(15 * age)));
+    });
+  }
   /** After the magnet has gone they hang in the haze and circle her, far and near. */
   drift(t: number, eye: THREE.Vector3): void {
     const m = new THREE.Matrix4(), at = new THREE.Vector3(), s = new THREE.Vector3(), q = new THREE.Quaternion(), ax = new THREE.Vector3(); // prettier-ignore

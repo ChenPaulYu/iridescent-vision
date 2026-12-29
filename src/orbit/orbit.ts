@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { NOISE, WORLD } from "../util/glsl";
 import { worldUniforms } from "../her/material";
+import { AIR } from "../lake/lake";
 
 export class Sky {
   readonly mesh: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
@@ -11,7 +12,7 @@ export class Sky {
       new THREE.ShaderMaterial({
         side: THREE.BackSide, depthWrite: false, uniforms: { ...worldUniforms, uShow: { value: 1 } },
         vertexShader: /* glsl */ `varying vec3 d; void main() { d = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); gl_Position = p.xyww; }`,
-        fragmentShader: /* glsl */ `varying vec3 d; uniform float uShow; ${NOISE} ${WORLD} void main() { vec3 n = normalize(d); vec3 c = mix(vec3(.002, .0018, .006), haze(n), uHaze); gl_FragColor = vec4(mix(c, vec3(1.25, 1.2, 1.35), uDawn) * uShow, 1.); }`,
+        fragmentShader: /* glsl */ `varying vec3 d; uniform float uShow; ${NOISE} ${WORLD} ${AIR} void main() { vec3 n = normalize(d); vec3 c = mix(mix(vec3(.002, .0018, .006), night(n), uNight), mix(haze(n), deep(n), uNight), uHaze); gl_FragColor = vec4(mix(c, vec3(1.25, 1.2, 1.35), uDawn) * uShow, 1.); }`,
       }),
     ); // prettier-ignore
     this.mesh.frustumCulled = false;

@@ -27,6 +27,7 @@ try {
   opening.fail("the light did not catch — please reload");
   throw error;
 }
+show.lake.plain = touch;
 const hands = listen(show, renderer.domElement);
 Object.assign(window, { __show: { at: (t: number) => show.draw(t), show, engine, renderer, post: show.post, songTime, startSong }, __ready: true });
 
@@ -42,7 +43,7 @@ if (!query.has("still")) {
     if (document.hidden || dt >= 0.1) return;
     mean += (dt - mean) * 0.04;
     slow = mean > 1 / 47 ? slow + dt : 0;
-    if (slow > 2.5 && step < steps.length - 1) { step++; if (step > 1) show.forest.plain = true; slow = 0; mean = 1 / 60; size(); } // prettier-ignore
+    if (slow > 2.5 && step < steps.length - 1) { step++; if (step > 1) show.forest.plain = show.lake.plain = true; slow = 0; mean = 1 / 60; size(); } // prettier-ignore
   });
 } else opening.fail("");
 if (query.has("still")) document.getElementById("opening")!.remove();

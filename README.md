@@ -1,6 +1,6 @@
 # Iridescent Vision
 
-An interactive music video that runs in the browser. A goddess is remade by every age that believed in her: she waits as skin and carved ebony in a forest of roots, hardens into magnetic ore, turns to glass with liquid metal running over it, and burns away. What is left is a stone room with words in the air.
+An interactive music video that runs in the browser. A goddess is remade by every age that believed in her: she waits as skin and carved ebony in a forest of roots, turns to black rubber that metal clings to, then to glass over dark water with liquid metal running over it, and burns away. What is left is a stone room with words in the air.
 
 **Live: <https://chenpaulyu.github.io/iridescent-vision/>** (sound on)
 
@@ -26,8 +26,9 @@ src/
 ├── audio/engine.ts   the song and the noises, on @audiorective/core
 ├── forest/           the root forest: one lit tile that repeats along the passage and upward
 ├── her/              her two bodies, the springs of the soft mask, and one material for all four ages
-├── metal/            the lumps that the magnet draws in, and the iron filings
+├── metal/            the lumps that the magnet draws in, and the dents they press into her
 ├── orbit/            haze, engraved rings, the ring of sparks
+├── lake/             the black water, its reflection and splashes, and the aisle of giant roots
 ├── ash/              the flakes she burns into
 ├── chamber/          the carved room
 └── stage/post.ts     depth of field, glow, film grain
