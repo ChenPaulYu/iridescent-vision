@@ -1,6 +1,6 @@
 /** What the visitor's hand does. The gestures are those of the first release, each where its stuff is: throw the iron, pull the rubber, turn the sky, light the glass, catch the words. */
 import * as THREE from "three";
-import { engine, once } from "./audio/engine";
+import { any, engine, once } from "./audio/engine";
 import { PORTRAIT_LINK } from "./chamber/chamber";
 import { clamp, CUE } from "./score";
 import type { Show } from "./show";
@@ -11,7 +11,7 @@ export function listen(show: Show, canvas: HTMLCanvasElement): (dt: number) => v
   let pressed = false, pulling = false, moved = 0, wasMoved = false, over = false, song = 0, pinch = 0, lastTap = 0; // prettier-ignore
   const aim = (e: PointerEvent): void => { at.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(at, show.camera); }; // prettier-ignore
   const iron = (): boolean => show.time < CUE.soften, soft = (): boolean => show.time >= CUE.soften && show.time < CUE.glass, inside = (): boolean => show.time >= CUE.chamber; // prettier-ignore
-  const { pull, letGo, fly, hum, hits, roll } = engine;
+  const { pull, letGo, fly, hum, hits, roll, glass } = engine;
 
   const drag = (): void => {
     // she follows the hand on a plane ten units in front of her
@@ -34,6 +34,12 @@ export function listen(show: Show, canvas: HTMLCanvasElement): (dt: number) => v
   };
   const scatter = (all: boolean): void => { show.swarm.scatter(all); fly.trigger(); }; // prettier-ignore
 
+  /** The glass can be struck from the moment the light plays on it until it has left her. */
+  const brittle = (): boolean => show.time >= CUE.handLight && show.time < CUE.flake + 2.6;
+  const strike = (): void => {
+    const hit = show.meets(ray); if (!hit) return; // prettier-ignore
+    inv.copy(show.mask.matrixWorld).invert(); if (show.shell.strike(hit.applyMatrix4(inv), ray.ray.direction.clone().transformDirection(inv))) any(glass.crack, 0.7 + 0.3 * Math.random()); // prettier-ignore
+  };
   canvas.addEventListener("pointerdown", (e) => {
     canvas.setPointerCapture(e.pointerId);
     down.set(e.pointerId, { x: e.clientX, y: e.clientY }); aim(e); show.handSeen = Math.max(show.handSeen, 0.5); moved = 0; // prettier-ignore
@@ -41,6 +47,7 @@ export function listen(show: Show, canvas: HTMLCanvasElement): (dt: number) => v
     if (e.button !== 0) return;
     pressed = true;
     if (soft()) drag();
+    else if (brittle()) strike();
     else if (iron()) { const now = e.timeStamp; scatter(now - lastTap < 320); lastTap = now; } // prettier-ignore
   });
   canvas.addEventListener("pointermove", (e) => {
@@ -69,6 +76,9 @@ export function listen(show: Show, canvas: HTMLCanvasElement): (dt: number) => v
   let hitAt = 0;
   show.swarm.onHit = (k) => { const s = hits[Math.floor(Math.random() * hits.length)]; hitAt++; s.trigger({ velocity: 0.35 + 0.65 * k }); }; // prettier-ignore
   show.swarm.onRoll = () => once(roll);
+  show.shell.onBreak = (pieces, last) => { if (last) any(glass.shatter); else if (pieces) any(glass.break, Math.min(1, 0.45 + pieces * 0.08)); }; // prettier-ignore
+  let wet = 0;
+  show.shell.onSplash = (size) => { const now = performance.now(); if (now - wet < 70) return; wet = now; any(glass.water, Math.min(1, 0.35 + size * 0.12)); }; // a shower of shards is heard as a few
 
   /** Once a frame. */
   return (dt) => {
@@ -85,6 +95,7 @@ export function listen(show: Show, canvas: HTMLCanvasElement): (dt: number) => v
     if (singing && wasMoved && over) once(hum[song]);
     else if (hum[song].cells.activeVoices.value > 0 && (!singing || !wasMoved || !over)) { hum[song].stopAll(); song = (song + 1) % hum.length; } // prettier-ignore
     if (soft() && wasMoved && !pressed) canvas.style.cursor = show.meets(ray) ? "grab" : ""; // she can be taken hold of
+    else if (brittle()) { if (wasMoved) canvas.style.cursor = show.meets(ray) ? "pointer" : ""; } // prettier-ignore
     else if (!soft() && !inside() && !pressed) canvas.style.cursor = "";
     wasMoved = false;
     if (inside()) {

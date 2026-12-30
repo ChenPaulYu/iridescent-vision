@@ -37,7 +37,7 @@ function flung(t: number): Frame {
 const UP = new THREE.Vector3(0, 1, 0);
 /** Where the mask is, and how it is turned. */
 export function pose(t: number): Frame {
-  if (t < CUE.shake) return still();
+  if (t < CUE.shake) return { x: 0, y: 0.9 * Math.sin(t * 0.61 + 1), z: 0, q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.05 * Math.sin(t * 0.29), 0)) }; // she floats // prettier-ignore
   return t < CUE.flake ? flung(t) : { ...still(), x: 0.24 * leaves(t - CUE.flake), z: leaves(t - CUE.flake) };
 }
 /** Where the head is: in the mask, then alone; flung once more; at last it flies up and away. */

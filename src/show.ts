@@ -96,7 +96,7 @@ export class Show {
     this.swarm = new Swarm(new Touch(shape));
     this.springs = new Rubber(maskShape.cage, maskShape.faces);
     this.mask = new THREE.Mesh(this.skin.geometry, herMaterial());
-    this.shell = new Shell({ position: this.skin.position, normal: this.skin.normal, info: this.skin.geometry.attributes.aInfo.array as Uint8Array, index: this.skin.geometry.index!.array as Uint32Array }, CUE.shake - 0.05, KNOCKS, pose, LEVEL - 3);
+    this.shell = new Shell({ position: this.skin.position, normal: this.skin.normal, info: this.skin.geometry.attributes.aInfo.array as Uint8Array, index: this.skin.geometry.index!.array as Uint32Array }, CUE.glass, KNOCKS, pose, LEVEL - 3);
     this.mask.material.uniforms.uPieces.value = this.shell.pieces; this.mask.material.uniforms.uMap.value = this.shell.map; // prettier-ignore
     const cage = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(this.springs.now, 3)).setIndex(new THREE.BufferAttribute(maskShape.faces, 1)); // prettier-ignore
     cage.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 3, 0), 90);
@@ -185,7 +185,7 @@ export class Show {
     }
     if (glass && this.mask.visible) {
       this.mask.visible = false;
-      this.window(t >= CUE.shake); this.renderer.setRenderTarget(this.behind); this.renderer.clear(); this.renderer.render(this.scene, this.camera); // prettier-ignore
+      this.window(t >= CUE.shake || this.shell.left < 1); this.renderer.setRenderTarget(this.behind); this.renderer.clear(); this.renderer.render(this.scene, this.camera); // prettier-ignore
       this.mask.visible = true;
     }
     this.post.render(this.scene, this.camera);
@@ -313,15 +313,13 @@ export class Show {
     // the bare head trembles where it stands, more and more, until it is flung again
     const amp = alone && t < CUE.shakeAgain ? 0.06 + 0.45 * clamp(alone / 6) : 0, free = smooth((alone - 1.4) / 1.6), h = head(t), nod = new THREE.Vector3(wander(t, 21, 21), wander(t, 23, 22), wander(t, 22, 23)).multiplyScalar(amp); // prettier-ignore
     this.face.quaternion.copy(h.q); if (amp) this.face.rotateX(0.024 * amp * wander(t, 20, 24)).rotateY(0.024 * amp * wander(t, 19, 25)); // prettier-ignore
-    if (!broken) { this.face.rotation.set(0, 0.05 * Math.sin(t * 0.29), 0); h.y = 0.9 * Math.sin(t * 0.61 + 1); } // prettier-ignore
     this.face.position.set(0.4, -0.5 - free, -7.5 + free * 3.5).applyQuaternion(h.q).add(nod).add(new THREE.Vector3(h.x, h.y, h.z));
     this.face.scale.setScalar(0.62 + 0.20 * free); // hidden in the mask until it has gone
-    m.uShell.value = broken ? 1 : 0; this.mask.geometry = broken ? this.shell.geometry : this.skin.geometry; this.mask.scale.set(1, 1, 1); // prettier-ignore
-    if (broken) { const p = pose(t); this.mask.position.set(p.x, p.y, p.z); this.mask.quaternion.copy(p.q); this.mask.visible = p.z < 150; if (this.mask.visible) { this.shell.to(t); this.shell.show(); } } // prettier-ignore
-    else { this.mask.position.set(h.x, h.y, h.z); this.mask.rotation.copy(this.face.rotation); } // prettier-ignore
+    m.uShell.value = 1; this.mask.geometry = this.shell.geometry; this.mask.scale.set(1, 1, 1); // prettier-ignore
+    { const p = pose(t); this.mask.position.set(p.x, p.y, p.z); this.mask.quaternion.copy(p.q); this.mask.visible = p.z < 150; if (this.mask.visible) { this.shell.to(t); this.shell.show(); } } // prettier-ignore
     f.uWhole.value = 1;
     for (const u of [m, f]) { u.uOre.value = u.uRubber.value = 0; u.uGlass.value = 1; u.uTime.value = flow; u.uFlash.value = 0; (u.uKey.value as THREE.Color).setRGB(4.4, 3.9, 5.6); } // prettier-ignore
-    m.uMetal.value = keys(t, [[67.5, 0.16], [76, 0.44], [98.4, 0.60], [113.5, 0.7]]) + 0.14 * Math.abs(struck(0.12)); m.uCrack.value = broken ? BLOWS.reduce((v, b) => v + 0.085 * (0.5 + Math.abs(b.force)) * ramp(t, b.at, 0.10), 0) + 0.55 * chop(t) : 0; for (const u of [m, f]) (u.uBass.value as THREE.Vector4).setScalar(beat); // prettier-ignore
+    m.uMetal.value = keys(t, [[67.5, 0.16], [76, 0.44], [98.4, 0.60], [113.5, 0.7]]) + 0.14 * Math.abs(struck(0.12)); m.uCrack.value = broken ? BLOWS.reduce((v, b) => v + 0.085 * (0.5 + Math.abs(b.force)) * ramp(t, b.at, 0.10), 0) + 0.55 * chop(t) : 1; for (const u of [m, f]) (u.uBass.value as THREE.Vector4).setScalar(beat); // prettier-ignore
     f.uInner.value = keys(t, [[98.4, 0], [120, 0.25], [127, 0.8]]); f.uMetal.value = keys(t, [[98.4, 0], [120, 0.42], [122.9, 0.50], [125.4, 0.10]]); // prettier-ignore
     const light = t >= CUE.handLight && t < CUE.shake ? this.handSeen * ramp(t, CUE.handLight, 1.2) : 0;
     for (const u of [m, f]) { (u.uHandLight.value as THREE.Vector3).copy(this.hand); (u.uHandColor.value as THREE.Color).setRGB(3.4, 3, 5).multiplyScalar(light); } // prettier-ignore
