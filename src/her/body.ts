@@ -28,12 +28,14 @@ export class Skin {
   readonly position: Float32Array;
   readonly normal: Float32Array;
 
-  constructor(readonly shape: Shape) {
-    const { cage, faces, info } = shape, V = cage.length / 3; // prettier-ignore
+  /** Works out how the fine skin hangs on the cage. */
+  static *grow(shape: Shape): Generator<void, Skin> {
+    const { cage, faces } = shape, V = cage.length / 3; // prettier-ignore
     const edge = new Map<number, { a: number; b: number; o: number[]; id: number }>(), near: Set<number>[] = Array.from({ length: V }, () => new Set()), rim: number[][] = Array.from({ length: V }, () => []); // prettier-ignore
     const key = (a: number, b: number): number => (a < b ? a * 65536 + b : b * 65536 + a);
     let id = V;
     for (let f = 0; f < faces.length; f += 3) for (let k = 0; k < 3; k++) {
+      if (k === 0 && f % 1536 === 0) yield;
       const a = faces[f + k], b = faces[f + ((k + 1) % 3)], c = faces[f + ((k + 2) % 3)], e = edge.get(key(a, b)); // prettier-ignore
       near[a].add(b); near[b].add(a); // prettier-ignore
       if (e) e.o.push(c); else edge.set(key(a, b), { a, b, o: [c], id: id++ }); // prettier-ignore
@@ -41,12 +43,18 @@ export class Skin {
     for (const e of edge.values()) if (e.o.length === 1) { rim[e.a].push(e.b); rim[e.b].push(e.a); } // prettier-ignore
     const rows: [number, number][][] = [];
     for (let v = 0; v < V; v++) {
+      if (v % 1024 === 0) yield;
       const ring = [...near[v]], n = ring.length; // prettier-ignore
       if (rim[v].length === 2) rows.push([[v, 0.75], [rim[v][0], 0.125], [rim[v][1], 0.125]]);
       else if (rim[v].length || n < 3) rows.push([[v, 1]]);
       else { const b = n === 3 ? 3 / 16 : 3 / (8 * n); rows.push([[v, 1 - n * b], ...ring.map((x): [number, number] => [x, b])]); } // prettier-ignore
     }
     for (const e of edge.values()) rows[e.id] = e.o.length === 2 ? [[e.a, 0.375], [e.b, 0.375], [e.o[0], 0.125], [e.o[1], 0.125]] : [[e.a, 0.5], [e.b, 0.5]]; // prettier-ignore
+    yield;
+    return new Skin(shape, rows, (a, b) => edge.get(key(a, b))!.id);
+  }
+  private constructor(readonly shape: Shape, rows: [number, number][][], between: (a: number, b: number) => number) {
+    const { cage, faces, info } = shape;
     this.count = rows.length;
     this.start = new Uint32Array(this.count + 1);
     rows.forEach((r, i) => (this.start[i + 1] = this.start[i] + r.length));
@@ -54,7 +62,7 @@ export class Skin {
     this.weight = Float32Array.from(rows.flatMap((r) => r.map((x) => x[1])));
     this.index = new Uint32Array(faces.length * 4);
     for (let f = 0, i = 0; f < faces.length; f += 3) {
-      const [a, b, c] = [faces[f], faces[f + 1], faces[f + 2]], ab = edge.get(key(a, b))!.id, bc = edge.get(key(b, c))!.id, ca = edge.get(key(c, a))!.id; // prettier-ignore
+      const [a, b, c] = [faces[f], faces[f + 1], faces[f + 2]], ab = between(a, b), bc = between(b, c), ca = between(c, a); // prettier-ignore
       for (const x of [a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca]) this.index[i++] = x;
     }
     this.position = new Float32Array(this.count * 3);

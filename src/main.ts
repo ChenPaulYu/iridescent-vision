@@ -3,6 +3,7 @@ import { engine, loadSound, songTime, startSong } from "./audio/engine";
 import { listen } from "./input";
 import { Opening } from "./opening/opening";
 import { Show } from "./show";
+import { levels, Quality } from "./stage/quality";
 import "./style.css";
 
 const base = import.meta.env.BASE_URL, query = new URLSearchParams(location.search), touch = matchMedia("(pointer: coarse)").matches; // prettier-ignore
@@ -10,15 +11,13 @@ const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "h
 document.body.append(renderer.domElement);
 const opening = new Opening(), show = new Show(renderer, 4, touch ? 28 : 48); // prettier-ignore
 
-// quality: the picture gives up sharpness before it gives up smoothness, and never takes it back in the middle of the song
-const steps = touch ? [1.5, 1.25, 1, 0.8, 0.65] : [2, 1.5, 1.25, 1, 0.8, 0.65];
-let step = 0, slow = 0, mean = 1 / 60; // prettier-ignore
-const size = (): void => show.resize(innerWidth, innerHeight, Math.min(devicePixelRatio, steps[step]));
+const screen = (): number => Math.min(devicePixelRatio, 2);
+const quality = new Quality(levels(screen(), touch));
+const size = (): void => { show.resize(innerWidth, innerHeight, screen(), quality.now.fine); show.forest.plain = quality.now.plain; if (show.lake) show.lake.plain = quality.now.plain; }; // prettier-ignore
 addEventListener("resize", size);
 size();
-if (touch) show.forest.plain = true;
 
-const still = query.has("still"), frame = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => r())); // prettier-ignore
+const still = query.has("still");
 let last = performance.now(), waited = 0, grown = 0, near = 0; // prettier-ignore
 /** Until the song begins the seed waits; its light follows the loading, and leans towards the hand. */
 const wait = (now: number): void => {
@@ -26,26 +25,23 @@ const wait = (now: number): void => {
   last = now; waited += dt; grown += (0.12 + 0.88 * opening.grown - grown) * (1 - Math.exp(-dt * 1.8)); near += ((opening.near ? 1 : 0) - near) * (1 - Math.exp(-dt * 5)); // prettier-ignore
   show.seed.charge = Math.min(1, Math.max(0, show.seed.charge + (opening.holding ? dt / 2.8 : -dt * 1.6))); show.seed.hand.set(opening.hand.x, opening.hand.y); show.wait(waited, grown, near); // prettier-ignore
 };
-if (!still) renderer.setAnimationLoop(wait);
+if (!still) void show.first().then(() => { last = performance.now(); renderer.setAnimationLoop(wait); }); // prettier-ignore
 
 try {
   let sound = 0, parts = 0; // prettier-ignore
   const grow = (): void => opening.progress(sound * 0.5 + (parts / 11) * 0.5);
   await Promise.all([loadSound((d, n) => { sound = d / n; grow(); }), show.load(base, () => { parts++; grow(); })]); // prettier-ignore
   if (!still) {
-    await show.warm(frame);
-    // a machine that is far too slow begins smaller; a small lack is made up for while the song runs
-    const sharp = (i: number): number => Math.min(devicePixelRatio, steps[i]), cost = await show.measure(frame);
-    if (cost > 30) while (step < steps.length - 1 && cost * (sharp(step) / sharp(0)) ** 2 > 20) step++;
-    if (step) { if (sharp(step) < 1) show.forest.plain = show.lake.plain = true; size(); } // prettier-ignore
+    await show.warm();
+    quality.begin(await show.measure(), screen()); size(); // prettier-ignore
   }
 } catch (error) {
   opening.fail("the light did not catch — please reload");
   throw error;
 }
-show.lake.plain ||= touch;
+show.lake.plain = quality.now.plain;
 const hands = listen(show, renderer.domElement);
-Object.assign(window, { __show: { at: (t: number) => show.draw(t), show, engine, renderer, post: show.post, songTime, startSong }, __ready: true });
+Object.assign(window, { __show: { at: (t: number) => show.draw(t), show, engine, renderer, quality, post: show.post, songTime, startSong }, __ready: true });
 
 if (!still) {
   opening.onHold = (on) => { if (on) void engine.core.resume().then(() => { if (opening.holding) engine.charge.trigger(); }); else engine.charge.stopAll(); }; // prettier-ignore
@@ -58,8 +54,6 @@ if (!still) {
     hands(dt);
     show.draw(songTime());
     if (document.hidden || dt >= 0.1) return;
-    mean += (dt - mean) * 0.04;
-    slow = mean > 1 / 47 ? slow + dt : 0;
-    if (slow > 1.2 && step < steps.length - 1) { step++; if (step > 1) show.forest.plain = show.lake.plain = true; slow = 0; mean = 1 / 60; size(); } // prettier-ignore
+    if (quality.feel(dt)) size();
   });
 } else opening.remove();

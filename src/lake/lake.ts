@@ -31,13 +31,13 @@ class Build {
   done(): THREE.BufferGeometry { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(this.nor, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute("aStand", new THREE.Float32BufferAttribute(this.stand, 3)); g.setIndex(this.idx); g.computeVertexNormals(); return g; } // prettier-ignore
 }
 /** An aisle of giant root pillars that lean together far above. */
-function roots(): THREE.BufferGeometry {
+export function* roots(): Generator<void, THREE.BufferGeometry> {
   const b = new Build(), R = rnd(7); // prettier-ignore
-  const pillar = (X: number, Z: number, size: number): void => {
+  const pillar = function* (X: number, Z: number, size: number): Generator<void> {
     const side = Math.sign(X), n = 26, tw = (R() - 0.5) * 2.4; b.at = [X, Z, size + 24]; // prettier-ignore
     for (let s = 0; s < n; s++) {
       const a0 = (s / n) * 6.283 + R() * 0.5, inner = s % 5 === 0 ? 0.25 : 1, r0 = size * (0.09 + 0.17 * R() ** 1.5), w1 = R() * 6, w2 = R() * 6, arch = R(), H = 330 + 90 * R(), sp = 0.8 + 0.5 * R(), R0 = R() ** 2; // prettier-ignore
-      b.tube((k) => {
+      yield; b.tube((k) => {
         const y = LEVEL - 14 + H * k ** 2.1, h = Math.max(0, y - LEVEL), flare = 1 + (0.9 + 1.3 * R0) * sp * Math.exp(-h / 19) + 0.5 * Math.exp(-h / 90), up = Math.max(0, h - 110) / 200, a = a0 + tw * k + 0.4 * Math.sin(k * 7 + w1); // prettier-ignore
         const rad = size * 0.62 * inner * flare * (1 + 0.9 * up * up); // prettier-ignore
         return [X + Math.cos(a) * rad + 5 * Math.sin(h * 0.02 + w2) - side * up * up * (30 + 60 * arch), y, Z + Math.sin(a) * rad + 5 * Math.sin(h * 0.017 + w1), r0 * (1 - 0.45 * k) * (1 + 0.25 * Math.exp(-h / 30))];
@@ -48,8 +48,8 @@ function roots(): THREE.BufferGeometry {
       b.tube((k) => { const y = end + (300 - end) * k; return [x + 3 * Math.sin(y * 0.03 + w), y, z + 3 * Math.cos(y * 0.024 + w), r * (0.7 + 0.8 * k)]; }, 26, 5, 0.1, s);
     }
   };
-  for (let i = 0; i < 9; i++) for (const side of [-1, 1]) { const Z = 300 - i * 122 + (R() - 0.5) * 46; pillar(side * (128 + R() * 26 + Math.max(0, i - 5) * -7), Z, 25 + 12 * R()); if (i > 1) pillar(side * (250 + R() * 90), Z - 60, 32 + 14 * R()); } // prettier-ignore
-  return b.done();
+  for (let i = 0; i < 9; i++) for (const side of [-1, 1]) { const Z = 300 - i * 122 + (R() - 0.5) * 46; yield* pillar(side * (128 + R() * 26 + Math.max(0, i - 5) * -7), Z, 25 + 12 * R()); if (i > 1) yield* pillar(side * (250 + R() * 90), Z - 60, 32 + 14 * R()); } // prettier-ignore
+  yield; return b.done();
 }
 const DROPS = 640;
 /** The water she strikes up: every blow throws a crown of drops, and where they are follows from the time alone. */
@@ -74,8 +74,8 @@ export class Lake {
   private readonly giants: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   readonly mirror = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 2 });
   readonly eye = new THREE.PerspectiveCamera();
-  constructor(bark: THREE.Texture, slope: THREE.Texture) {
-    this.giants = new THREE.Mesh(roots(), new THREE.ShaderMaterial({
+  constructor(bark: THREE.Texture, slope: THREE.Texture, giants: THREE.BufferGeometry) {
+    this.giants = new THREE.Mesh(giants, new THREE.ShaderMaterial({
       side: THREE.DoubleSide, uniforms: { ...worldUniforms, uMap: { value: bark }, uSlope: { value: slope } },
       vertexShader: `attribute vec3 aStand; varying vec3 vW, vN; varying vec2 vUv; varying float vClear; void main() { vec2 a = cameraPosition.xz, d = -a; float l = length(d), k = dot(aStand.xy - a, d) / (l * l); vClear = k > 1. - 30. / l || k < -.2 ? 99. : length(aStand.xy - a - d * max(k, 0.)) - aStand.z; /* whole roots give way when they come between the lens and her */ vW = position; vN = normal; vUv = uv; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`,
       fragmentShader: `varying vec3 vW, vN; varying vec2 vUv; uniform sampler2D uMap, uSlope; varying float vClear; ${NOISE} ${WORLD} ${AIR}

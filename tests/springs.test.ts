@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { readShapes, Skin } from "../src/her/body";
+import { finish } from "../src/util/later";
 import { Rubber } from "../src/physics/rubber";
 
 const file = readFileSync(new URL("../public/data/her.bin", import.meta.url)), shapes = readShapes(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer); // prettier-ignore
@@ -11,7 +12,7 @@ describe("the soft mask", () => {
   const [mask] = shapes, s = new Rubber(mask.cage, mask.faces); // prettier-ignore
   it("has two bodies, and a skin of finite numbers", () => {
     expect(shapes.length).toBe(2);
-    for (const x of shapes) { const k = new Skin(x); expect(k.position.every(Number.isFinite) && k.normal.every(Number.isFinite)).toBe(true); } // prettier-ignore
+    for (const x of shapes) { const k = finish(Skin.grow(x)); expect(k.position.every(Number.isFinite) && k.normal.every(Number.isFinite)).toBe(true); } // prettier-ignore
   });
   it("goes where the hand goes", () => {
     s.grab(new THREE.Vector3(0, -12, 12));

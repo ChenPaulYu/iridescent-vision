@@ -3,10 +3,11 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { KNOCKS, pose } from "../src/dance";
 import { readShapes, Skin } from "../src/her/body";
-import { Shell } from "../src/physics/shell";
+import { finish } from "../src/util/later";
+import { cut, Shell } from "../src/physics/shell";
 
-const f = readFileSync("public/data/her.bin"), skin = new Skin(readShapes(f.buffer.slice(f.byteOffset, f.byteOffset + f.byteLength) as ArrayBuffer)[0]); // prettier-ignore
-const shell = new Shell({ position: skin.position, normal: skin.normal, info: skin.geometry.attributes.aInfo.array as Uint8Array, index: skin.geometry.index!.array as Uint32Array }, 67.5, KNOCKS, pose, -38); // prettier-ignore
+const f = readFileSync("public/data/her.bin"), skin = finish(Skin.grow(readShapes(f.buffer.slice(f.byteOffset, f.byteOffset + f.byteLength) as ArrayBuffer)[0])); // prettier-ignore
+const shell = new Shell(finish(cut({ position: skin.position, normal: skin.normal, info: skin.geometry.attributes.aInfo.array as Uint8Array, index: skin.geometry.index!.array as Uint32Array }, KNOCKS)), 67.5, KNOCKS, pose, -38); // prettier-ignore
 
 describe("the glass", () => {
   it("is whole until it is struck, and then loses a little with every blow, but holds", () => {

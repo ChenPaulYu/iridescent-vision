@@ -72,8 +72,8 @@ export class Post {
   readonly tint = new THREE.Color(1, 1, 1);
   readonly shadow = new THREE.Color(0.012, 0.009, 0.026);
   readonly target: THREE.WebGLRenderTarget;
-  /** Where the finished picture goes: the screen, or a place where nobody sees it. */
-  sink: THREE.WebGLRenderTarget | null = null;
+  /** Nothing goes to the screen: the picture is only drawn so that the card has seen it all. */
+  blind = false;
   private readonly half: THREE.WebGLRenderTarget[];
   private readonly chain: THREE.WebGLRenderTarget[] = [];
   private readonly up: THREE.WebGLRenderTarget[] = [];
@@ -95,6 +95,12 @@ export class Post {
     this.quad.frustumCulled = false;
     this.scene.add(this.quad);
   }
+  /** Has all its programs made in the background. */
+  async ready(): Promise<void> {
+    for (const [m, to] of [[this.prep, this.half[0]], [this.blur, this.half[0]], [this.down, this.half[0]], [this.rise, this.half[0]], [this.print, null]] as const) { this.quad.material = m; this.renderer.setRenderTarget(to); const done = this.renderer.compileAsync(this.scene, this.eye); this.renderer.setRenderTarget(null); await done; } // prettier-ignore
+  }
+  /** Waits until the card has drawn what it was told to. */
+  settle(): void { this.renderer.readRenderTargetPixels(this.chain[5], 0, 0, 1, 1, new Uint16Array(4)); } // prettier-ignore
   resize(w: number, h: number): void {
     this.target.setSize(w, h);
     for (const t of this.half) t.setSize(Math.ceil(w / 2), Math.ceil(h / 2));
@@ -118,6 +124,6 @@ export class Post {
     for (let i = this.chain.length - 2; i >= 0; i--) { set(this.rise, { tIn: from.texture, tAdd: this.chain[i].texture }); this.draw(this.rise, this.up[i], from); from = this.up[i]; } // prettier-ignore
     (this.print.uniforms.uRing.value as THREE.Vector4).set(L.ringX, L.ringY, L.ringAt, L.ring);
     set(this.print, { tColor: this.target.texture, tBlur: blur.texture, tBloom: from.texture, tPrep: prep.texture, uExposure: L.exposure, uBloom: L.bloom, uGrain: L.grain, uTime: L.time, uVignette: L.vignette, uFringe: L.fringe, uWhite: L.white, uBlack: L.black, uAspect: this.target.width / this.target.height, uSat: L.sat, uIris: L.iris, uStreak: L.streak }); // prettier-ignore
-    this.draw(this.print, this.sink, this.target);
+    if (!this.blind) this.draw(this.print, null, this.target);
   }
 }

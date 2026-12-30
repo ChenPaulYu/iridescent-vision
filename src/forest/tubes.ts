@@ -12,7 +12,7 @@ interface Head { depth: number; height: number; lo: number[]; hi: number[]; rmax
 /** Around how many metres of bark one turn of the texture covers. */
 const BARK = [1.15, 0.62, 0.2, 0.2];
 
-export function readTile(data: ArrayBuffer): Tile {
+export function* readTile(data: ArrayBuffer): Generator<void, Tile> {
   const n = new DataView(data).getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, n))) as Head;
   let at = 4 + n;
@@ -27,6 +27,7 @@ export function readTile(data: ArrayBuffer): Tile {
     const centre = new Float32Array(V * 3), out = new Int8Array(V * 4), normal = new Int8Array(V * 4), size = new Float32Array(V), uv = new Float32Array(V * 2), light = new Uint8Array(V * 4), index = new Uint32Array(I), stand = new Float32Array(V * 2); // prettier-ignore
     let v = 0, i = 0; // prettier-ignore
     for (const [len, m, kind, closed] of mine) {
+      yield;
       const P: THREE.Vector3[] = [];
       for (let k = 0; k < len; k++) P.push(new THREE.Vector3(...[0, 1, 2].map((d) => head.lo[d] + (pos[(node + k) * 3 + d] / 65535) * (head.hi[d] - head.lo[d]))));
       const seed = (Math.imul(node + 1, 2654435761) >>> 24) & 255;
@@ -72,7 +73,7 @@ export function readTile(data: ArrayBuffer): Tile {
     g.setAttribute("aStand", new THREE.BufferAttribute(stand, 2));
     g.setIndex(new THREE.BufferAttribute(index, 1));
     g.userData.light = [head.keyMax, head.skyMax];
-    curtains.push([g, thin(g, mine)]);
+    yield; curtains.push([g, thin(g, mine)]); yield; // prettier-ignore
   }
   return { depth: head.depth, height: head.height, curtains };
 }

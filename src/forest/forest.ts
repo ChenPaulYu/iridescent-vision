@@ -4,6 +4,7 @@
  */
 import * as THREE from "three";
 import { random } from "../physics/ball";
+import { unfold } from "../util/later";
 import { readTile, type Tile } from "./tubes";
 
 /** Stage units in one metre of forest. */
@@ -129,7 +130,7 @@ export class Forest {
     const [data, ...t] = await Promise.all([fetch(`${base}data/forest.bin`).then((r) => { if (!r.ok) throw new Error(`forest ${r.status}`); return r.arrayBuffer(); }), ...["hackberry", "hackberry-n", "camphor", "camphor-n"].map((n) => loader.loadAsync(`${base}tex/${n}.webp`))]); // prettier-ignore
     t.forEach((x, i) => { x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = 8; if (i % 2 === 0) x.colorSpace = THREE.SRGBColorSpace; }); // prettier-ignore
     [this.uniforms.uBark.value, this.uniforms.uBarkN.value, this.uniforms.uFine.value, this.uniforms.uFineN.value] = t;
-    this.tile = readTile(data);
+    this.tile = await unfold(readTile(data));
     const [k, s] = this.tile.curtains[0][0].userData.light as number[];
     this.uniforms.uScale.value.set(k, s);
     const material = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: vertex, fragmentShader: fragment, alphaToCoverage: true, side: THREE.FrontSide });
@@ -141,6 +142,8 @@ export class Forest {
 
   /** Bits of bark and dry leaf that are shaken loose where a hand has passed. */
   readonly litter = litter(this.uniforms);
+  /** While everything is sent to the graphics card for the first time: one part at a time. */
+  solo = -1;
   private next = 0;
   /** A hand passes through the roots along `ray`, with this push, at song time `t`. */
   brush(ray: THREE.Vector3, push: THREE.Vector2, t: number): void {
@@ -167,7 +170,7 @@ export class Forest {
           if (n[fine] < 24) pair[fine].setMatrixAt(n[fine]++, this.m);
         }
       }
-      pair.forEach((mesh, k) => { mesh.count = n[k]; mesh.visible = n[k] > 0; mesh.instanceMatrix.needsUpdate = true; }); // prettier-ignore
+      pair.forEach((mesh, k) => { mesh.count = n[k]; mesh.visible = n[k] > 0 && (this.solo < 0 || this.solo === c * 2 + k); mesh.instanceMatrix.needsUpdate = true; }); // prettier-ignore
     });
   }
 }

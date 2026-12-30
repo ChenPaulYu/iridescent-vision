@@ -7,17 +7,18 @@ import { BLOWS, chop, head, KNOCKS, pose, PRESS } from "./dance";
 import { Chamber } from "./chamber/chamber";
 import { Forest } from "./forest/forest";
 import { readShapes, Skin } from "./her/body";
-import { herMaterial, worldUniforms } from "./her/material";
+import { GLASS, HEAD, herMaterials, ORE, RUBBER, worldUniforms } from "./her/material";
 import { Swarm } from "./metal/swarm";
 import { Instrument, motes, Sky } from "./orbit/orbit";
 import { BLINK, BLINK_LENGTH, clamp, CUE, decay, keys, mix, ramp, smooth } from "./score";
 import { shotAt } from "./shots";
 import { Seed } from "./opening/seed";
 import { Rubber } from "./physics/rubber";
-import { Shell } from "./physics/shell";
+import { cut, Shell } from "./physics/shell";
 import { Touch } from "./physics/touch";
 import { Post } from "./stage/post";
-import { Lake, LEVEL } from "./lake/lake";
+import { Lake, LEVEL, roots } from "./lake/lake";
+import { frame, unfold } from "./util/later";
 
 /** What the water feels: the bass that presses her, and the blows. */
 const STIRS: readonly (readonly number[])[] = [...PRESS.map(([t, a]) => [t, a * 0.12]), ...BLOWS.map((b) => [b.at, b.force])];
@@ -43,6 +44,13 @@ function pace(t: number): number {
   return calm * (1 + 0.28 * Math.sin(t * 0.61 + 0.8) + 0.16 * Math.sin(t * 0.27 + 2)) + push(CUE.soften, 0.52, 2.4) + push(CUE.light + 0.34, 0.42, 2.1);
 }
 
+/** One thing by itself, without taking it out of the scene. */
+class Alone extends THREE.Object3D {
+  constructor(private readonly one: THREE.Object3D) { super(); } // prettier-ignore
+  override traverse(f: (o: THREE.Object3D) => void): void { f(this.one); } // prettier-ignore
+  override traverseVisible(): void {}
+}
+
 export class Show {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(38, 1, 2, 2200);
@@ -59,6 +67,7 @@ export class Show {
   lake!: Lake;
   mask!: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   face!: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private ages!: THREE.ShaderMaterial[];
   springs!: Rubber;
   /** The glass that breaks. */
   shell!: Shell;
@@ -94,24 +103,25 @@ export class Show {
     this.pulse = new Uint8Array(song);
     this.wind();
     const [maskShape, faceShape] = readShapes(her);
-    this.skin = new Skin(maskShape);
+    this.skin = await unfold(Skin.grow(maskShape));
     this.swarm = new Swarm(new Touch(shape));
     this.springs = new Rubber(maskShape.cage, maskShape.faces);
-    this.mask = new THREE.Mesh(this.skin.geometry, herMaterial());
-    this.shell = new Shell({ position: this.skin.position, normal: this.skin.normal, info: this.skin.geometry.attributes.aInfo.array as Uint8Array, index: this.skin.geometry.index!.array as Uint32Array }, CUE.glass, KNOCKS, pose, LEVEL - 3);
+    this.mask = new THREE.Mesh(this.skin.geometry, (this.ages = herMaterials(ORE, RUBBER, GLASS))[0]);
+    const glass = { position: this.skin.position, normal: this.skin.normal, info: this.skin.geometry.attributes.aInfo.array as Uint8Array, index: this.skin.geometry.index!.array as Uint32Array };
+    this.shell = new Shell(await unfold(cut(glass, KNOCKS)), CUE.glass, KNOCKS, pose, LEVEL - 3); await frame();
     this.mask.material.uniforms.uPieces.value = this.shell.pieces; this.mask.material.uniforms.uMap.value = this.shell.map; // prettier-ignore
     const cage = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(this.springs.now, 3)).setIndex(new THREE.BufferAttribute(maskShape.faces, 1)); // prettier-ignore
     cage.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 3, 0), 90);
     this.touch = new THREE.Mesh(cage);
     this.touch.matrixAutoUpdate = false;
-    this.face = new THREE.Mesh(new Skin(faceShape).geometry, herMaterial());
+    this.face = new THREE.Mesh((await unfold(Skin.grow(faceShape))).geometry, herMaterials(HEAD)[0]); await frame();
     grain.wrapS = grain.wrapT = THREE.RepeatWrapping; grain.anisotropy = 8; this.mask.material.uniforms.uCap.value = cap; this.mask.material.uniforms.uGrain.value = grain;
     this.face.material.uniforms.uShut.value = 0.16; // her eyes are open all along
     carve.anisotropy = 8; this.mask.material.uniforms.uCarve.value = this.face.material.uniforms.uCarve.value = carve; // prettier-ignore
     this.mask.material.uniforms.uBehind.value = this.behind.texture; // prettier-ignore
     this.mask.renderOrder = 1; this.face.renderOrder = 2; /* what the mask hides of the head is never painted */ this.mask.frustumCulled = this.face.frustumCulled = false; // prettier-ignore
-    this.chamber = new Chamber(stone, slopes, portrait);
-    { const u = this.forest.uniforms; this.lake = new Lake(u.uBark.value!, u.uBarkN.value!); this.scene.add(this.lake.group); }
+    this.chamber = new Chamber(stone, slopes, portrait); await frame();
+    { const u = this.forest.uniforms; this.lake = new Lake(u.uBark.value!, u.uBarkN.value!, await unfold(roots())); this.scene.add(this.lake.group); }
     this.scene.add(this.sky.mesh, this.swarm.group, this.face, this.mask, this.instrument.group, this.chamber.group);
   }
   /** Where a ray meets her, if it does. */
@@ -120,12 +130,28 @@ export class Show {
     this.touch.matrixWorld.copy(this.mask.matrixWorld);
     return ray.intersectObject(this.touch, false)[0]?.point ?? null;
   }
-  /** Compiles every material while the seed still glows, so that no cue has to wait for it. */
-  async warm(between: () => Promise<void>): Promise<void> {
-    const sink = new THREE.WebGLRenderTarget(4, 4);
-    for (const t of [3, 40, 80, 100, 117, 126, 131]) { this.post.sink = sink; this.draw(t); this.post.sink = null; await between(); } // prettier-ignore
-    sink.dispose();
-    this.reset();
+  /** The first page: its programs are made before it moves. */
+  async first(): Promise<void> {
+    await this.post.ready(); await this.make(this.seed.group); await this.make(this.dust); // prettier-ignore
+  }
+  private async make(o: THREE.Object3D): Promise<void> {
+    this.renderer.setRenderTarget(this.post.target); const done = this.renderer.compileAsync(o, this.camera, this.scene); this.renderer.setRenderTarget(null); await done; // prettier-ignore
+  }
+  /** Makes every program and sends everything to the card while the seed glows, a little for every picture, so that nothing has to wait for it later. */
+  async warm(): Promise<void> {
+    const seen = new Set<THREE.Material>(), all: THREE.Object3D[] = [], maps = new Set<THREE.Texture>(); // prettier-ignore
+    this.scene.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined; if (!m) return; // prettier-ignore
+      if (!seen.has(m)) { seen.add(m); all.push(o); for (const u of Object.values(m.uniforms ?? {})) if (u.value instanceof THREE.Texture && u.value.image && !(u.value as THREE.Texture & { isRenderTargetTexture?: boolean }).isRenderTargetTexture) maps.add(u.value); } // prettier-ignore
+    });
+    for (const t of maps) { const i = t.image as HTMLImageElement; if (i.decode) await i.decode().catch(() => {}); this.renderer.initTexture(t); await frame(); } // prettier-ignore
+    for (const o of all) { await this.make(new Alone(o)); await frame(); } // prettier-ignore
+    for (const m of this.ages) { const o = new THREE.Mesh(this.shell.geometry, m); await this.make(o); await frame(); } // prettier-ignore
+    this.post.blind = true;
+    for (let i = 0; i < 6; i++) { this.forest.solo = i; this.draw(3); this.post.settle(); await frame(); } // prettier-ignore
+    this.forest.solo = -1;
+    for (const t of [3, 40, 80, 100, 117, 126, 131]) { this.draw(t); this.post.settle(); await frame(); } // prettier-ignore
+    this.post.blind = false; this.reset(); // prettier-ignore
   }
   /** Before the song: only the seed in the dark. `grown` follows the loading, `near` the hand. */
   wait(time: number, grown: number, near: number): void {
@@ -148,8 +174,11 @@ export class Show {
   reset(): void {
     this.orbit = this.spun = 0; this.last = -1; this.swarm.reset(); this.springs.reset(); this.skin.follow(this.springs.now); this.look.angle = 0.6; // prettier-ignore
   }
-  resize(w: number, h: number, ratio: number): void {
-    this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h); const s = this.renderer.getDrawingBufferSize(new THREE.Vector2()); // prettier-ignore
+  /** The print is always as fine as the screen; the scene in it is drawn with `fine` pixels for every point of the page. */
+  resize(w: number, h: number, screen: number, fine = screen): void {
+    if (this.renderer.getPixelRatio() !== screen) this.renderer.setPixelRatio(screen);
+    const old = this.renderer.getSize(new THREE.Vector2()); if (old.x !== w || old.y !== h) this.renderer.setSize(w, h); // prettier-ignore
+    const s = new THREE.Vector2(Math.round(w * fine), Math.round(h * fine));
     this.post.resize(s.x, s.y); this.behind.setSize(Math.ceil(s.x / 2), Math.ceil(s.y / 2)); this.camera.aspect = w / h; this.height = s.y; this.lens(); // prettier-ignore
   }
   private height = 1;
@@ -252,10 +281,10 @@ export class Show {
     b.scissor.set(x, y, Math.min(w, Math.ceil((r / 2 + 0.62) * w)) - x, Math.min(h, Math.ceil((u / 2 + 0.66) * h)) - y);
   }
   /** Milliseconds for one picture of the heaviest age at the size of now: the best of several, for a machine that has just loaded all this is still busy with it. */
-  async measure(between: () => Promise<void>): Promise<number> {
-    const sink = new THREE.WebGLRenderTarget(4, 4), px = new Uint8Array(4); let best = 1e9; // prettier-ignore
-    for (let i = 0; i < 14; i++) { const a = performance.now(); this.post.sink = sink; this.draw(80 + i / 60); this.renderer.readRenderTargetPixels(sink, 0, 0, 1, 1, px); this.post.sink = null; best = Math.min(best, performance.now() - a); if (i > 2 && best > 150) break; await between(); } // prettier-ignore
-    sink.dispose(); this.reset(); return best; // prettier-ignore
+  async measure(): Promise<number> {
+    let best = 1e9;
+    for (let i = 0; i < 14; i++) { const a = performance.now(); this.post.blind = true; this.draw(80 + i / 60); this.post.settle(); this.post.blind = false; best = Math.min(best, performance.now() - a); if (i > 2 && best > 150) break; await frame(); } // prettier-ignore
+    this.reset(); return best; // prettier-ignore
   }
   /** What stands behind the glass, for the glass to bend. */
   private readonly behind = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
@@ -273,8 +302,8 @@ export class Show {
     // the head is behind the mask all along: one sees it past the edge, and when the rubber is pulled aside
     this.face.position.set(this.mask.position.x + 0.6, this.mask.position.y - 2.2, -19); this.face.rotation.copy(this.mask.rotation); this.face.scale.setScalar(0.98); this.face.visible = true; // prettier-ignore
     this.mask.scale.set(1, 1, 1);
-    m.uShell.value = 0; this.mask.geometry = this.skin.geometry;
-    m.uOre.value = 1 - hard; m.uRubber.value = hard; m.uGlass.value = 0; m.uTime.value = t; f.uOre.value = f.uRubber.value = 0; f.uGlass.value = f.uWhole.value = 1; f.uInner.value = f.uMetal.value = 0; f.uTime.value = t; // prettier-ignore
+    this.mask.geometry = this.skin.geometry; this.mask.material = this.ages[hard ? RUBBER : ORE];
+    m.uTime.value = t; f.uWhole.value = 1; f.uInner.value = f.uMetal.value = 0; f.uTime.value = t; // prettier-ignore
     const dim = (0.02 + 0.98 * smooth(t / BURST)) * (1 + gather * 0.5 + (t < 27.5 ? 0.42 * this.hits(t, 2) : 0)); // prettier-ignore
     (m.uKey.value as THREE.Color).setRGB(5.0, 4.5, 5.9).multiplyScalar(dim * (1 + flash * 3 + seen * 5)); (m.uFill.value as THREE.Color).setRGB(1.15, 1.2, 3.1).multiplyScalar(dim * (1 + seen * 2)); // prettier-ignore
     (f.uKey.value as THREE.Color).copy(m.uKey.value as THREE.Color).multiplyScalar(0.55); f.uWarm.value = hard; (f.uHandLight.value as THREE.Vector3).copy(this.hand); (f.uHandColor.value as THREE.Color).setRGB(0.7, 0.5, 0.8).multiplyScalar(this.handSeen);
@@ -327,10 +356,10 @@ export class Show {
     this.face.quaternion.copy(h.q); if (amp) this.face.rotateX(0.024 * amp * wander(t, 20, 24)).rotateY(0.024 * amp * wander(t, 19, 25)); // prettier-ignore
     this.face.position.set(0.4, -0.5 - free, -7.5 + free * 3.5).applyQuaternion(h.q).add(nod).add(new THREE.Vector3(h.x, h.y, h.z));
     this.face.scale.setScalar(0.62 + 0.20 * free); // hidden in the mask until it has gone
-    m.uShell.value = 1; this.mask.geometry = this.shell.geometry; this.mask.scale.set(1, 1, 1); // prettier-ignore
+    this.mask.geometry = this.shell.geometry; this.mask.material = this.ages[GLASS]; this.mask.scale.set(1, 1, 1); // prettier-ignore
     { const p = pose(t); this.mask.position.set(p.x, p.y, p.z); this.mask.quaternion.copy(p.q); this.mask.visible = p.z < 150; if (this.mask.visible) { this.shell.to(t); this.shell.show(); } } // prettier-ignore
     f.uWhole.value = 1; f.uWarm.value = 0;
-    for (const u of [m, f]) { u.uOre.value = u.uRubber.value = 0; u.uGlass.value = 1; u.uTime.value = flow; u.uFlash.value = 0; (u.uKey.value as THREE.Color).setRGB(4.4, 3.9, 5.6); } // prettier-ignore
+    for (const u of [m, f]) { u.uTime.value = flow; u.uFlash.value = 0; (u.uKey.value as THREE.Color).setRGB(4.4, 3.9, 5.6); } // prettier-ignore
     m.uMetal.value = keys(t, [[67.5, 0.16], [76, 0.44], [98.4, 0.60], [113.5, 0.7]]) + 0.14 * Math.abs(struck(0.12)); m.uCrack.value = broken ? BLOWS.reduce((v, b) => v + 0.085 * (0.5 + Math.abs(b.force)) * ramp(t, b.at, 0.10), 0) + 0.55 * chop(t) : 1; for (const u of [m, f]) (u.uBass.value as THREE.Vector4).setScalar(beat); // prettier-ignore
     f.uInner.value = keys(t, [[98.4, 0], [120, 0.25], [127, 0.8]]); f.uMetal.value = keys(t, [[98.4, 0], [120, 0.42], [122.9, 0.50], [125.4, 0.10]]); // prettier-ignore
     const light = t >= CUE.handLight && t < CUE.shake ? this.handSeen * ramp(t, CUE.handLight, 1.2) : 0;

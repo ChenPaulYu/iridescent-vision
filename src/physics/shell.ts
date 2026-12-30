@@ -10,6 +10,31 @@ const SUB = 8, H = 1 / 60 / SUB, NEAR = 12; // prettier-ignore
 export interface Knock { at: number; /** Where it lands (her own space). */ on: readonly [number, number, number]; /** The way it pushes, as speed. */ push: readonly [number, number, number]; reach: number; /** Nothing holds on after this one. */ all?: boolean } // prettier-ignore
 export interface Frame { x: number; y: number; z: number; q: THREE.Quaternion } // prettier-ignore
 
+export interface Body { position: Float32Array; normal: Float32Array; info: Uint8Array; index: Uint32Array }
+/** Cuts her glass into `n` pieces: where they lie, which triangles belong to them and how far they touch. */
+export function* cut(body: Body, knocks: readonly Knock[], n = 130) {
+  const R = random(11), P = body.position, V = P.length / 3; // prettier-ignore
+  // seeds of the pieces: spread over the glass, closer together where a blow will land
+  const pick: number[] = [], best = new Float32Array(V).fill(1e9), dense = (i: number): number => { let d = 1; for (const k of knocks) d = Math.min(d, 0.52 + 0.48 * Math.min(1, Math.hypot(P[i * 3] - k.on[0], P[i * 3 + 1] - k.on[1], P[i * 3 + 2] - k.on[2]) / 13)); return d; }, scale = new Float32Array(V); // prettier-ignore
+  for (let i = 0; i < V; i++) scale[i] = (0.75 + 0.5 * R()) / dense(i);
+  for (let at = 7, k = 0; k < n; k++) { yield; pick.push(at); let far = -1, next = 0; for (let i = 0; i < V; i++) { const d = Math.hypot(P[i * 3] - P[at * 3], P[i * 3 + 1] - P[at * 3 + 1], P[i * 3 + 2] - P[at * 3 + 2]); if (d < best[i]) best[i] = d; const e = best[i] * scale[i]; if (e > far) { far = e; next = i; } } at = next; } // prettier-ignore
+  const S = Float64Array.from(pick.flatMap((i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]])), dist = (i: number, k: number): number => Math.hypot(P[i * 3] - S[k * 3], P[i * 3 + 1] - S[k * 3 + 1], P[i * 3 + 2] - S[k * 3 + 2]); // prettier-ignore
+  // every triangle goes to each piece that may own a part of it; the picture cuts them exactly
+  const near: number[][] = [], id = new Map<number, number>(), pos: number[] = [], nor: number[] = [], inf: number[] = [], own: number[] = [], idx: number[] = [], home = new Int16Array(V), touch = new Map<number, [number, number, number, number]>(); // prettier-ignore
+  for (let i = 0; i < V; i++) { if (i % 256 === 0) yield; let a = 1e9, o = 0; const ds = new Float32Array(n); for (let k = 0; k < n; k++) { ds[k] = dist(i, k); if (ds[k] < a) { a = ds[k]; o = k; } } home[i] = o; const l: number[] = []; for (let k = 0; k < n; k++) if (ds[k] < a + 1.7) l.push(k); near.push(l); } // prettier-ignore
+  const vert = (i: number, k: number): number => { const key = i * 256 + k; let j = id.get(key); if (j === undefined) { j = pos.length / 3; id.set(key, j); for (let c = 0; c < 3; c++) { pos.push(P[i * 3 + c]); nor.push(body.normal[i * 3 + c]); } for (let c = 0; c < 4; c++) inf.push(body.info[i * 4 + c]); own.push(k); } return j; }; // prettier-ignore
+  const area = new Float64Array(n), sum = new Float64Array(n * 3); // prettier-ignore
+  for (let f = 0; f < body.index.length; f += 3) {
+    if (f % 1536 === 0) yield;
+    const [a, b, c] = [body.index[f], body.index[f + 1], body.index[f + 2]], set = new Set([...near[a], ...near[b], ...near[c]]); // prettier-ignore
+    for (const k of set) idx.push(vert(a, k), vert(b, k), vert(c, k));
+    const o = home[a]; area[o]++; for (let d = 0; d < 3; d++) sum[o * 3 + d] += P[a * 3 + d]; // prettier-ignore
+    for (const [s, t] of [[a, b], [b, c], [c, a]]) { const u = Math.min(home[s], home[t]), w = Math.max(home[s], home[t]); if (u !== w) { const e = touch.get(u * 256 + w) ?? [0, 0, 0, 0]; e[0]++; for (let d = 0; d < 3; d++) e[d + 1] += (P[s * 3 + d] + P[t * 3 + d]) / 2; touch.set(u * 256 + w, e); } } // prettier-ignore
+  }
+  return { R, S, pos, nor, inf, own, idx, area, sum, touch, n };
+}
+type Cut = ReturnType<typeof cut> extends Generator<void, infer T> ? T : never;
+
 export class Shell {
   readonly geometry = new THREE.BufferGeometry();
   readonly count: number;
@@ -35,24 +60,8 @@ export class Shell {
   private listen = -1;
   private readonly head = new THREE.Matrix4(); private readonly turn = new THREE.Quaternion(); // prettier-ignore
 
-  constructor(body: { position: Float32Array; normal: Float32Array; info: Uint8Array; index: Uint32Array }, private readonly begin: number, private readonly knocks: readonly Knock[], private readonly pose: (t: number) => Frame, private readonly water: number, n = 130) {
-    const R = random(11), P = body.position, V = P.length / 3; // prettier-ignore
-    // seeds of the pieces: spread over the glass, closer together where a blow will land
-    const pick: number[] = [], best = new Float32Array(V).fill(1e9), dense = (i: number): number => { let d = 1; for (const k of knocks) d = Math.min(d, 0.52 + 0.48 * Math.min(1, Math.hypot(P[i * 3] - k.on[0], P[i * 3 + 1] - k.on[1], P[i * 3 + 2] - k.on[2]) / 13)); return d; }, scale = new Float32Array(V); // prettier-ignore
-    for (let i = 0; i < V; i++) scale[i] = (0.75 + 0.5 * R()) / dense(i);
-    for (let at = 7, k = 0; k < n; k++) { pick.push(at); let far = -1, next = 0; for (let i = 0; i < V; i++) { const d = Math.hypot(P[i * 3] - P[at * 3], P[i * 3 + 1] - P[at * 3 + 1], P[i * 3 + 2] - P[at * 3 + 2]); if (d < best[i]) best[i] = d; const e = best[i] * scale[i]; if (e > far) { far = e; next = i; } } at = next; } // prettier-ignore
-    this.count = n; const S = Float64Array.from(pick.flatMap((i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]])), dist = (i: number, k: number): number => Math.hypot(P[i * 3] - S[k * 3], P[i * 3 + 1] - S[k * 3 + 1], P[i * 3 + 2] - S[k * 3 + 2]); // prettier-ignore
-    // every triangle goes to each piece that may own a part of it; the picture cuts them exactly
-    const near: number[][] = [], id = new Map<number, number>(), pos: number[] = [], nor: number[] = [], inf: number[] = [], own: number[] = [], idx: number[] = [], home = new Int16Array(V), touch = new Map<number, [number, number, number, number]>(); // prettier-ignore
-    for (let i = 0; i < V; i++) { let a = 1e9, o = 0; const ds = new Float32Array(n); for (let k = 0; k < n; k++) { ds[k] = dist(i, k); if (ds[k] < a) { a = ds[k]; o = k; } } home[i] = o; const l: number[] = []; for (let k = 0; k < n; k++) if (ds[k] < a + 1.7) l.push(k); near.push(l); } // prettier-ignore
-    const vert = (i: number, k: number): number => { const key = i * 256 + k; let j = id.get(key); if (j === undefined) { j = pos.length / 3; id.set(key, j); for (let c = 0; c < 3; c++) { pos.push(P[i * 3 + c]); nor.push(body.normal[i * 3 + c]); } for (let c = 0; c < 4; c++) inf.push(body.info[i * 4 + c]); own.push(k); } return j; }; // prettier-ignore
-    const area = new Float64Array(n), sum = new Float64Array(n * 3); // prettier-ignore
-    for (let f = 0; f < body.index.length; f += 3) {
-      const [a, b, c] = [body.index[f], body.index[f + 1], body.index[f + 2]], set = new Set([...near[a], ...near[b], ...near[c]]); // prettier-ignore
-      for (const k of set) idx.push(vert(a, k), vert(b, k), vert(c, k));
-      const o = home[a]; area[o]++; for (let d = 0; d < 3; d++) sum[o * 3 + d] += P[a * 3 + d]; // prettier-ignore
-      for (const [s, t] of [[a, b], [b, c], [c, a]]) { const u = Math.min(home[s], home[t]), w = Math.max(home[s], home[t]); if (u !== w) { const e = touch.get(u * 256 + w) ?? [0, 0, 0, 0]; e[0]++; for (let d = 0; d < 3; d++) e[d + 1] += (P[s * 3 + d] + P[t * 3 + d]) / 2; touch.set(u * 256 + w, e); } } // prettier-ignore
-    }
+  constructor({ R, S, pos, nor, inf, own, idx, area, sum, touch, n }: Cut, private readonly begin: number, private readonly knocks: readonly Knock[], private readonly pose: (t: number) => Frame, private readonly water: number) {
+    this.count = n;
     const g = this.geometry; g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("aRest", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("aInfo", new THREE.BufferAttribute(Uint8Array.from(inf), 4, true)); g.setAttribute("aShard", new THREE.Float32BufferAttribute(own, 1)); g.setIndex(idx); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 120); // prettier-ignore
     const f = (k: number): Float64Array => new Float64Array(n * k), bonds = [...touch.entries()].filter(([, e]) => e[0] > 3); // prettier-ignore
     this.c = f(3); this.r = f(1); this.mass = f(1); this.p = f(3); this.q = f(4); this.v = f(3); this.w = f(3); this.p0 = f(3); this.q0 = f(4); this.held = new Uint8Array(n); this.grip = f(1); this.lost = new Uint8Array(n); this.free = new Uint8Array(n); // prettier-ignore
