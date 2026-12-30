@@ -6,10 +6,13 @@ export class Opening {
   grown = 0;
   /** The hand is over the seed, or the keyboard is on it. */
   near = false;
+  /** Where the hand is, -1 to 1 across the picture. */
+  readonly hand = { x: 0, y: 0 };
   constructor() {
     this.root.id = "opening";
     this.root.innerHTML = `<button class="seed" disabled aria-label="Begin" aria-describedby="hint"></button><p class="hint" id="hint" role="status"></p><h1>Iridescent Vision</h1>`;
     document.body.append(this.root);
+    this.root.addEventListener("pointermove", (e) => { this.hand.x = (e.clientX / innerWidth) * 2 - 1; this.hand.y = 1 - (e.clientY / innerHeight) * 2; }); // prettier-ignore
     this.seed = this.root.querySelector("button")!;
     for (const [on, off] of [["pointerenter", "pointerleave"], ["focus", "blur"]]) { this.seed.addEventListener(on, () => (this.near = true)); this.seed.addEventListener(off, () => (this.near = false)); } // prettier-ignore
   }

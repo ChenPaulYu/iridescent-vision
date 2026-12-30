@@ -33,6 +33,16 @@ function wander(t: number, f: number, seed: number): number {
   return mix(h(i), h(i + 1), k * k * k * (k * (k * 6 - 15) + 10));
 }
 
+/**
+ * Metres a second along the passage. What moves has weight: it starts from rest, never keeps one speed for long, all but stops while the light gathers,
+ * is pushed by the two flashes and glides on, and comes to rest before she is taken upward.
+ */
+function pace(t: number): number {
+  const push = (at: number, v: number, glide: number): number => (t < at ? 0 : v * (1 - Math.exp(-(t - at) / 0.18)) * Math.exp(-(t - at) / glide)); // prettier-ignore
+  const calm = keys(t, [[0, 0], [6.5, 0.17], [16, 0.13], [23, 0.19], [28.4, 0.02], [29.5, 0.02], [37, 0.09], [44, 0.04], [45.3, 0.04], [54, 0.10], [63.5, 0]]);
+  return calm * (1 + 0.28 * Math.sin(t * 0.61 + 0.8) + 0.16 * Math.sin(t * 0.27 + 2)) + push(CUE.soften, 0.52, 2.4) + push(CUE.light + 0.34, 0.42, 2.1);
+}
+
 export class Show {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(38, 1, 2, 2200);
@@ -127,10 +137,10 @@ export class Show {
   }
   /** The seed waits in the dark. Touched, it bursts: the picture stands behind its light at once. */
   private openSeed(t: number, glow: number, waiting = false): void {
-    const U = this.forest.uniforms, at = new THREE.Vector3(0, 3, 15), open = clamp(t / BURST), pulse = 0.88 + 0.12 * Math.sin((t + this.waited) * 1.35), live = t + this.waited; let size = 1; // prettier-ignore
+    const U = this.forest.uniforms, at = new THREE.Vector3(0, 3, 15), open = clamp(t / BURST), live = t + this.waited; let size = 1; // prettier-ignore
     if (!waiting) { const near = 90; this.camera.getWorldDirection(at).multiplyScalar(near).add(this.camera.position); size = (near / 248) * (Math.tan((this.camera.fov * Math.PI) / 360) / Math.tan((15 * Math.PI) / 360)); } // the cut must not change how large it looks // prettier-ignore
     this.seed.place(at, live, glow, open, size, waiting);
-    if (open < 1) { const f = glow * pulse * (1 + 7 * smooth(t / 0.25)) * (1 - open) ** 2; U.uLamp.value.set(0, 3, 22).applyMatrix4(this.camera.matrixWorldInverse); U.uLampColor.value.add(new THREE.Color(2.7, 2.0, 8.6).multiplyScalar(f)); } // prettier-ignore
+    if (open < 1) { const f = glow * (1 + 7 * smooth(t / 0.25)) * (1 - open) ** 2; U.uLamp.value.set(0, 3, 22).applyMatrix4(this.camera.matrixWorldInverse); U.uLampColor.value.add(new THREE.Color(2.7, 2.0, 8.6).multiplyScalar(f)); } // prettier-ignore
   }
   reset(): void {
     this.orbit = this.spun = 0; this.last = -1; this.swarm.reset(); this.springs.reset(); this.skin.follow(this.springs.now); this.look.angle = 0.6; // prettier-ignore
@@ -149,8 +159,8 @@ export class Show {
   }
 
   /** Metres travelled along the passage, and up the roots. */
-  private ahead(t: number): number { return 0.30 * Math.min(t, 27.5) + (t > 27.5 ? 0.17 * (Math.min(t, 68) - 27.5) : 0) + 0.9 * ramp(t, 27.5, 3); } // prettier-ignore
-  private climbed(t: number): number { const u = Math.max(0, t - CUE.soften), s = Math.max(0, Math.min(t, 69) - CUE.surge); return 0.014 * u + 0.0004 * u * u + 3.4 * s ** 2.6; } // prettier-ignore
+  private ahead(t: number): number { return this.read(this.way, Math.min(t, CUE.glass)); } // prettier-ignore
+  private climbed(t: number): number { const u = Math.max(0, t - CUE.soften), s = Math.max(0, Math.min(t, 69) - CUE.surge); return 0.0007 * u * u + 3.4 * s ** 2.6; } // prettier-ignore
 
   draw(t: number): void {
     const dt = this.last < 0 || t < this.last || t - this.last > 1 ? 0 : t - this.last;
@@ -197,19 +207,22 @@ export class Show {
   }
   /** Puts the lens in its place. Returns how far it stands from her. */
   private frame(t: number, seed = false): number {
-    const s = shotAt(t), at = new THREE.Vector3(...s.aim), eye = new THREE.Vector3(...s.from).sub(at), far = eye.length(), fov = seed ? 15 : s.fov; // prettier-ignore
+    const s = shotAt(t), at = new THREE.Vector3(...s.aim), eye = new THREE.Vector3(...s.from).sub(at).multiplyScalar(seed ? 262 / 112 : 1), far = eye.length(), fov = seed ? 15 : s.fov; // before the song the lens stands far off and looks closely // prettier-ignore
     // on a narrow screen the lens steps back until she fits
     eye.multiplyScalar(mix(1, 0.42, this.lean) * Math.min(1.5, Math.max(1, 0.92 / this.camera.aspect))).applyAxisAngle(UP, this.orbit);
-    at.y += 3; this.camera.position.copy(at).add(eye); if (seed) at.set(0, 3.5, 14); // before the song the lens is close to the seed // prettier-ignore
+    at.y += 3; this.camera.position.copy(at).add(eye); if (seed) at.set(0, 3.5, 14); // prettier-ignore
     if (this.camera.fov !== fov) { this.camera.fov = fov; this.lens(); } // prettier-ignore
     if (t >= CUE.glass) this.camera.position.y = Math.max(this.camera.position.y, LEVEL + 3.2); // the lens may skim the water, not sink
     this.camera.lookAt(at); this.camera.updateMatrixWorld(); // prettier-ignore
     return far;
   }
-  /** How far the rings have turned by every sixtieth of a second. */
+  /** How far we have come along the passage by every sixtieth of a second. */
+  private way = new Float32Array(1);
+  /** How far the rings have turned by then. */
   private turned = new Float32Array(1);
   private wind(): void {
-    const n = this.pulse.length / 3; this.turned = new Float32Array(n + 1);
+    const n = this.pulse.length / 3; this.turned = new Float32Array(n + 1); this.way = new Float32Array(n + 1); // prettier-ignore
+    for (let i = 0; i < n; i++) this.way[i + 1] = this.way[i] + pace(i / 60) / 60;
     for (let i = CUE.glass * 60; i < n; i++) this.turned[i + 1] = this.turned[i] + (0.5 * this.spinSpeed(i / 60)) / 60;
   }
   private read(a: Float32Array, t: number): number { const x = Math.max(0, Math.min(a.length - 1.001, t * 60)), i = Math.floor(x); return mix(a[i], a[i + 1] ?? a[i], x - i); } // prettier-ignore
@@ -242,7 +255,7 @@ export class Show {
     // stone, and yet the eyes are alive: they look away, find the lens, and blink
     const blinkAt = [18.5, 21.3, 24.13, 27.32]; m.uLid.value = clamp(keys(t, [[15.62, 1], [16.02, 0.05], [17.2, 0.12]]) + (t > 17 ? 0.04 * Math.sin(t * 0.7) - 0.10 * gather : 0) + blinkAt.reduce((s, b) => s + (t < b ? smooth(1 - (b - t) / 0.11) : smooth(1 - (t - b - 0.04) / 0.32)), 0)); // shut fast, open slowly // prettier-ignore
     const G = m.uGaze.value as THREE.Vector2; G.x += keys(t, [[15.9, -0.30], [16.7, -0.28], [16.84, 0.02], [19, 0.02], [19.12, 0.36], [21.2, 0.34], [21.34, -0.1], [22.7, -0.42], [24.5, -0.40], [24.66, 0.0], [26.4, 0.02], [26.52, 0.26], [27.15, 0.26], [27.3, 0.0]]); G.y += keys(t, [[27.5, 0], [29.3, 0.12]]); // prettier-ignore
-    U.uClick.value = this.hits(t, 2) * keys(t, [[0, 1.2], [15, 1.2], [15.4, 2.2], [27, 3.6], [29.4, 4.2], [29.5, 1]]); // the drums shake the roots, more as they thicken
+    U.uClick.value = this.hits(t, 2) * keys(t, [[0, 0.5], [15, 0.5], [27, 1.1], [29.4, 1.2], [29.5, 0.4]]); // the drums stir the roots, a little more as they thicken
     m.uFlash.value = gather * 0.16 + flash * 0.6; m.uCrack.value = 0; (m.uBass.value as THREE.Vector4).setScalar(this.hits(t, 0));  // prettier-ignore
     const force = this.swarm.magnet.strength; m.uField.value = hard ? 0 : force * (0.30 + 0.45 * this.hits(t, 0) + 0.8 * gather); // the lines of force glow in the cuts, with the bass
     // the light in the hand

@@ -24,7 +24,7 @@ let last = performance.now(), waited = 0, grown = 0, near = 0; // prettier-ignor
 const wait = (now: number): void => {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now; waited += dt; grown += (0.12 + 0.88 * opening.grown - grown) * (1 - Math.exp(-dt * 1.8)); near += ((opening.near ? 1 : 0) - near) * (1 - Math.exp(-dt * 5)); // prettier-ignore
-  show.wait(waited, grown, near);
+  show.seed.hand.set(opening.hand.x, opening.hand.y); show.wait(waited, grown, near); // prettier-ignore
 };
 if (!still) renderer.setAnimationLoop(wait);
 
