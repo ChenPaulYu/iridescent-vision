@@ -33,6 +33,8 @@ export class Magnet {
   private rnd = random(7);
   /** The field as it shows on her: it dies at once and takes a moment to come back. */
   strength = 0;
+  /** A stronger magnet in the visitor's hand, in her own space. */
+  readonly hand = { on: false, x: 0, y: 0, z: 0 };
   onHit: (strength: number) => void = () => {};
   onRoll: () => void = () => {};
 
@@ -51,7 +53,7 @@ export class Magnet {
       const x = r() - 0.5, y = r() - 0.5, z = r() - 0.5, w = r() - 0.5, l = Math.hypot(x, y, z, w); this.q.set([x / l, y / l, z / l, w / l], i * 4); // prettier-ignore
       this.touched[i] = -9; this.sat[i] = this.calm[i] = 0; // prettier-ignore
     }
-    this.off = this.fling = this.strength = 0;
+    this.off = this.fling = this.strength = 0; this.hand.on = false;
   }
   /** The magnet lets go for a moment, and the iron is thrown off. */
   scatter(all: boolean): void { this.fling = all ? 2 : 1; } // prettier-ignore
@@ -74,7 +76,7 @@ export class Magnet {
     { const f = this.off > 0 ? 0 : 1; this.strength += (f - this.strength) * (f < this.strength ? 0.3 : 0.07); } // prettier-ignore
     // iron on a pole leads its field away
     for (let j = 0; j < pole.length; j++) { let iron = 0; for (let i = 0; i < count; i++) { if (this.sat[i] <= 0) continue; const k = i * 3, d2 = (p[k] - POLES[j][0]) ** 2 + (p[k + 1] - POLES[j][1]) ** 2 + (p[k + 2] - POLES[j][2]) ** 2; if (d2 < 49) iron += size[i] ** 2; } pole[j] = POLES[j][3] / (1 + 0.78 * iron); } // prettier-ignore
-    if (this.off > 0) this.calm.fill(0);
+    if (this.off > 0 || this.hand.on) this.calm.fill(0);
     const hit = new Float64Array(count);
     for (let s = 0; s < SUB; s++) this.sub(t, hit);
     for (let i = 0; i < count; i++) {
@@ -90,6 +92,10 @@ export class Magnet {
     for (let i = 0; i < count; i++) {
       if (this.asleep(i)) { const k = i * 3, m = i * 4; for (let c = 0; c < 3; c++) p0[k + c] = p[k + c]; for (let c = 0; c < 4; c++) q0[m + c] = q[m + c]; continue; } // prettier-ignore
       const k = i * 3, x = p[k], y = p[k + 1], z = p[k + 2]; let gx = 0, gy = 0, gz = 0; // prettier-ignore
+      if (this.hand.on && this.off <= 0) { // drawn to the hand, and round it
+        const X = this.hand.x - x, Y = this.hand.y - y, Z = this.hand.z - z, D = Math.hypot(X, Y, Z) || 1, a = Math.min(520, 34 * D) / D, s = 70 / (6 + D); this.sat[i] = 0; // prettier-ignore
+        v[k] += (X * a - Y * s) * H; v[k + 1] += (Y * a + X * s) * H; v[k + 2] += Z * a * H; const e = Math.exp(-3.4 * H); v[k] *= e; v[k + 1] *= e; v[k + 2] *= e; // prettier-ignore
+      } else {
       // which way the field grows, and how fast
       for (let j = 0; j < pole.length; j++) { const P = POLES[j], dx = P[0] - x, dy = P[1] - y, dz = P[2] - z, d2 = dx * dx + dy * dy + dz * dz + 3, f = pole[j] / (d2 * d2); gx += dx * f; gy += dy * f; gz += dz * f; } // prettier-ignore
       const l = Math.hypot(gx, gy, gz) || 1, d = Math.hypot(x + 0.4, (y - 3.2) * 0.5, z - 1.5), near = Math.max(0, Math.min(1, (26 - d) / 12)); // prettier-ignore
@@ -99,8 +105,10 @@ export class Magnet {
         // held: the pull goes straight into her, so that it is friction that keeps the ball where it landed
         touch.out(x, y, z, n); const stuck = this.was[i] > size[i] * 0.22, hold = stuck ? -160 : pull * 340; /* what is wedged in a fold works itself out */ v[k] += (-n[0] * hold + (gx / l) * a * 0.10) * H; v[k + 1] += (-n[1] * hold + (gy / l) * a * 0.10 - 0.6) * H; v[k + 2] += (-n[2] * hold + (gz / l) * a * 0.10) * H; a = 0; // prettier-ignore
       } else { v[k] += (gx / l) * a * H; v[k + 1] += ((gy / l) * a - 5) * H; v[k + 2] += (gz / l) * a * H; if (d > 26) { v[k] -= (gz / l) * 26 * H; v[k + 2] += (gx / l) * 26 * H; } } // prettier-ignore
-      const keep = Math.exp(-drag * H), turn = Math.exp(-(this.sat[i] > 0 ? 5 : 0.5) * H); // prettier-ignore
-      for (let c = 0; c < 3; c++) { v[k + c] *= keep; w[k + c] *= turn; p0[k + c] = p[k + c]; p[k + c] += v[k + c] * H; } // prettier-ignore
+      const keep = Math.exp(-drag * H); for (let c = 0; c < 3; c++) v[k + c] *= keep;
+      }
+      const turn = Math.exp(-(this.sat[i] > 0 ? 5 : 0.5) * H); // prettier-ignore
+      for (let c = 0; c < 3; c++) { w[k + c] *= turn; p0[k + c] = p[k + c]; p[k + c] += v[k + c] * H; } // prettier-ignore
       const m = i * 4, qx = q[m], qy = q[m + 1], qz = q[m + 2], qw = q[m + 3], h = H * 0.5, wx = w[k], wy = w[k + 1], wz = w[k + 2]; q0[m] = qx; q0[m + 1] = qy; q0[m + 2] = qz; q0[m + 3] = qw; // prettier-ignore
       this.put(m, qx + h * (wx * qw + wy * qz - wz * qy), qy + h * (wy * qw + wz * qx - wx * qz), qz + h * (wz * qw + wx * qy - wy * qx), qw - h * (wx * qx + wy * qy + wz * qz));
       this.was[i] = depth[i]; depth[i] = -9;

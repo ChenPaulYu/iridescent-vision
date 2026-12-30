@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { any, engine, once } from "./audio/engine";
 import { PORTRAIT_LINK } from "./chamber/chamber";
+import { LEVEL } from "./lake/lake";
 import { clamp, CUE } from "./score";
 import type { Show } from "./show";
 
@@ -11,7 +12,7 @@ export function listen(show: Show, canvas: HTMLCanvasElement): (dt: number) => v
   let pressed = false, pulling = false, moved = 0, wasMoved = false, over = false, song = 0, pinch = 0, lastTap = 0; // prettier-ignore
   const aim = (e: PointerEvent): void => { at.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(at, show.camera); }; // prettier-ignore
   const iron = (): boolean => show.time < CUE.soften, soft = (): boolean => show.time >= CUE.soften && show.time < CUE.glass, inside = (): boolean => show.time >= CUE.chamber; // prettier-ignore
-  const { pull, letGo, fly, hum, hits, roll, glass } = engine;
+  const { pull, letGo, fly, hum, hits, roll, glass, hand, field } = engine;
 
   const drag = (): void => {
     // she follows the hand on a plane ten units in front of her
@@ -40,6 +41,42 @@ export function listen(show: Show, canvas: HTMLCanvasElement): (dt: number) => v
     const hit = show.meets(ray); if (!hit) return; // prettier-ignore
     inv.copy(show.mask.matrixWorld).invert(); if (show.shell.strike(hit.applyMatrix4(inv), ray.ray.direction.clone().transformDirection(inv))) any(glass.crack, 0.7 + 0.3 * Math.random()); // prettier-ignore
   };
+  // ---- what the hand stirs in passing
+  const last = new THREE.Vector2(), way = new THREE.Vector2(), spot = new THREE.Vector3(), sea = new THREE.Plane(new THREE.Vector3(0, 1, 0), -LEVEL), room = new THREE.Box3(new THREE.Vector3(-200, -140, -200), new THREE.Vector3(200, 140, 200)); // prettier-ignore
+  let now = 0, stirred = -9, since = 0, heard = 0, groaned = 0, held = 0, sighed = 0; // prettier-ignore
+  /** Not more often than every `gap` seconds. */
+  const ready = (then: number, gap: number): boolean => now - then > gap;
+  const wet = (): boolean => show.time >= CUE.glass + 1 && show.time < CUE.chamber;
+  /** Notes that belong to the song whatever it plays: A, B, D and E, low on the left and high on the right. */
+  const NOTES = [-5, 0, 2, 5, 7, 12, 14, 17, 19];
+  /** How far the hand has gone across the picture since the last stroke, and how fast; null while that is too little. */
+  const stroke = (least: number): number | null => {
+    way.set((at.x - last.x) * show.camera.aspect, at.y - last.y); const l = way.length(); if (l < least) return null; // prettier-ignore
+    const v = l / Math.max(0.016, now - since); last.copy(at); since = now; return v; // prettier-ignore
+  };
+  /** Roots: each part of the picture has its own, so the same place always answers with the same voice. */
+  const strum = (): void => {
+    const v = stroke(0.07); if (v === null || v < 0.25 || show.meets(ray)) return; // prettier-ignore
+    const f = Math.min(1, v / 3.2), cell = Math.floor((at.x + 1) * 9), kind = Math.abs(Math.sin(cell * 127.1 + 3.7) * 43758.5) % 1; // prettier-ignore
+    show.forest.brush(ray.ray.direction, way.normalize().multiplyScalar(2.5 + 6.5 * f), show.time);
+    if (!ready(heard, 0.085)) return; heard = now; // prettier-ignore
+    if (kind < 0.2 && ready(groaned, 1.4)) { groaned = now; any(hand.creak, 0.45 + 0.55 * f, -2 + 4 * Math.random()); } // prettier-ignore
+    else if (kind < 0.62) any(hand.pluck, 0.35 + 0.6 * f, NOTES[Math.min(8, Math.floor((at.x + 1) * 4.5))]);
+    else any(hand.brush, 0.35 + 0.65 * f, -3 + 6 * Math.random());
+  };
+  /** Water: rings where it is touched, a swish where the hand is quick. */
+  const wade = (force: number, v = 0): void => {
+    if (!ray.ray.intersectPlane(sea, spot) || spot.length() > 420) return;
+    show.lake.touch(show.time, spot.x, spot.z, force);
+    if (v > 2.4 && ready(groaned, 0.7)) { groaned = heard = now; any(hand.swirl, Math.min(1, v / 6)); } // prettier-ignore
+    else if (ready(heard, 0.13)) { heard = now; any(hand.ripple, Math.min(1, 0.35 + force), -4 + 8 * Math.random()); } // prettier-ignore
+  };
+  /** Stone: what is carved there glows for a while. */
+  const feel = (): void => {
+    if (stroke(0.09) === null || !ray.ray.intersectBox(room, spot)) return;
+    show.chamber.touch(spot); if (ready(heard, 0.24)) { heard = now; any(hand.stone, 0.5 + 0.5 * Math.random(), -3 + 6 * Math.random()); } // prettier-ignore
+  };
+
   canvas.addEventListener("pointerdown", (e) => {
     canvas.setPointerCapture(e.pointerId);
     down.set(e.pointerId, { x: e.clientX, y: e.clientY }); aim(e); show.handSeen = Math.max(show.handSeen, 0.5); moved = 0; // prettier-ignore
@@ -47,7 +84,8 @@ export function listen(show: Show, canvas: HTMLCanvasElement): (dt: number) => v
     if (e.button !== 0) return;
     pressed = true;
     if (soft()) drag();
-    else if (brittle()) strike();
+    else if (brittle() && show.meets(ray)) strike();
+    else if (wet()) wade(0.55);
     else if (iron()) { const now = e.timeStamp; scatter(now - lastTap < 320); lastTap = now; } // prettier-ignore
   });
   canvas.addEventListener("pointermove", (e) => {
@@ -77,30 +115,39 @@ export function listen(show: Show, canvas: HTMLCanvasElement): (dt: number) => v
   show.swarm.onHit = (k) => { const s = hits[Math.floor(Math.random() * hits.length)]; hitAt++; s.trigger({ velocity: 0.35 + 0.65 * k }); }; // prettier-ignore
   show.swarm.onRoll = () => once(roll);
   show.shell.onBreak = (pieces, last) => { if (last) any(glass.shatter); else if (pieces) any(glass.break, Math.min(1, 0.45 + pieces * 0.08)); }; // prettier-ignore
-  let wet = 0;
-  show.shell.onSplash = (size) => { const now = performance.now(); if (now - wet < 70) return; wet = now; any(glass.water, Math.min(1, 0.35 + size * 0.12)); }; // a shower of shards is heard as a few
+  let splashed = 0;
+  show.shell.onSplash = (size) => { const now = performance.now(); if (now - splashed < 70) return; splashed = now; any(glass.water, Math.min(1, 0.35 + size * 0.12)); }; // a shower of shards is heard as a few
 
   /** Once a frame. */
   return (dt) => {
-    ray.setFromCamera(at, show.camera);
+    ray.setFromCamera(at, show.camera); now += dt; if (wasMoved) stirred = now; else if (now - stirred > 0.15) { last.copy(at); since = now; } // prettier-ignore
     if (pressed && soft()) drag();
     else if (pulling) drop();
     // the light hangs between the visitor and her
     plane.setFromNormalAndCoplanarPoint(show.camera.getWorldDirection(new THREE.Vector3()).negate(), show.camera.position.clone().setLength(30));
     if (ray.ray.intersectPlane(plane, out)) show.hand.lerp(out, 1 - Math.exp(-dt * 9));
     show.handSeen += ((wasMoved || pressed ? 1 : 0.25) - show.handSeen) * (1 - Math.exp(-dt * 2.5));
+    show.company = pressed || now - stirred < 5;
+    // iron: a hand that stays down is the stronger magnet
+    held = pressed && iron() ? held + dt : 0; const m = show.swarm.magnet.hand, was = m.on; m.on = held > 0.28; // prettier-ignore
+    if (m.on) { inv.copy(show.mask.matrixWorld).invert(); spot.copy(show.hand).applyMatrix4(inv); m.x = spot.x; m.y = spot.y; m.z = spot.z; if (!was) field.trigger({ loop: true, loopStart: 0.5, loopEnd: 4.5 }); } // prettier-ignore
+    else if (field.cells.activeVoices.value > 0) field.stopAll();
+    if (wasMoved && show.time < CUE.surge && !(pressed && soft())) strum();
+    else if (wasMoved && wet() && !(brittle() && over)) { const v = stroke(0.06); if (v !== null && v > 0.2) wade(Math.min(0.3, 0.07 + 0.05 * v), v); } // prettier-ignore
+    // the bare head breathes when a hand comes close
+    if (show.time > CUE.flake + 2.6 && show.time < CUE.turn && show.company && ready(sighed, 3.6)) { spot.copy(show.face.position).project(show.camera); if (Math.hypot((spot.x - at.x) * show.camera.aspect, spot.y - at.y) < 0.55) { sighed = now; any(hand.breath, 0.9); } } // prettier-ignore
     // glass that is lit sings: three notes in turn, for as long as the light moves on it
     const singing = show.time >= CUE.handLight && show.time < CUE.shake;
-    if (singing && wasMoved) over = show.meets(ray) !== null;
+    if (brittle() && wasMoved) over = show.meets(ray) !== null;
     if (singing && wasMoved && over) once(hum[song]);
     else if (hum[song].cells.activeVoices.value > 0 && (!singing || !wasMoved || !over)) { hum[song].stopAll(); song = (song + 1) % hum.length; } // prettier-ignore
     if (soft() && wasMoved && !pressed) canvas.style.cursor = show.meets(ray) ? "grab" : ""; // she can be taken hold of
-    else if (brittle()) { if (wasMoved) canvas.style.cursor = show.meets(ray) ? "pointer" : ""; } // prettier-ignore
+    else if (brittle()) { if (wasMoved) canvas.style.cursor = over ? "pointer" : ""; } // prettier-ignore
     else if (!soft() && !inside() && !pressed) canvas.style.cursor = "";
-    wasMoved = false;
+    const moving = wasMoved; wasMoved = false; // prettier-ignore
     if (inside()) {
       const face = !pressed && ray.intersectObject(show.chamber.portrait, false).length > 0;
-      show.chamber.near = face;
+      show.chamber.near = face; if (moving && !face && !pressed) feel();
       canvas.style.cursor = face || ray.intersectObjects(show.chamber.free, false).length ? "pointer" : pressed ? "grabbing" : "grab";
       const v = show.look, way = show.turn; // prettier-ignore
       // the portrait winds the room up; whirled fast enough, the words come home

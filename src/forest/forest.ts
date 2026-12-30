@@ -10,7 +10,7 @@ export const METRE = 26;
 
 const vertex = /* glsl */ `
 attribute vec4 aOut; attribute vec2 aStand; attribute float aSize; attribute vec4 aLight;
-uniform float uTime, uPixel, uTension, uFrame, uClick; uniform vec3 uHer, uHand; uniform vec2 uHandPull;
+uniform float uTime, uPixel, uTension, uFrame, uClick; uniform vec3 uHer, uHand; uniform vec2 uHandPull; uniform vec4 uStroke[4]; uniform vec2 uPush[4]; uniform int uStrokes; uniform float uNow;
 centroid varying vec3 vN, vP; centroid varying vec2 vUv; centroid varying vec4 vL; centroid varying float vThin, vDepth;
 #include <common>
 void main() {
@@ -29,6 +29,8 @@ void main() {
   vec3 eye = cameraPosition, ax = uHer - eye; float len = length(ax), al = dot(c - eye, ax) / (len * len); float d = max(al, 0.) * len, wide = d * uFrame, door = smoothstep(7., 46., len - d), gap = max(wide * (.80 + .14 * sin(aLight.w * 40.)), 20.) * door;
   vec2 dir = normalize(ax.xz + vec2(1e-4, 0.)), perp = vec2(-dir.y, dir.x), stand = (im * vec4(aStand.x, 0., aStand.y, 1.)).xz; float rx = dot(c.xz - eye.xz, perp), mid_ = dot(stand - eye.xz, perp), sd = mid_ < 0. ? -1. : 1.; float slip = mix(1., smoothstep(.4, 7., abs(mid_)), clamp(gap / 6., 0., 1.)); /* a strand on the line itself thins to nothing, so that it can change sides unseen */ c.xz += perp * (sd * sqrt(rx * rx + gap * gap) - rx); // the curtain opens like a door, whichever side the lens comes from
   vec3 h = c - uHand; float hk = exp(-dot(h, h) / 620.) * uTension; c.xy += uHandPull * hk * (.35 + .65 * loose);
+  // a hand that brushes past: what it touches is carried along, springs back and swings, thin roots quicker and longer; it runs on to their neighbours
+  for (int i = 0; i < uStrokes; i++) { vec3 o = c - eye; float al = dot(o, uStroke[i].xyz); if (al < 0.) continue; vec3 off = o - uStroke[i].xyz * al; float d2 = off.x * off.x + off.z * off.z + off.y * off.y * .22, R = 9. + al * .085, g = exp(-d2 / (R * R)), e = uNow - uStroke[i].w - sqrt(d2) * .010; if (g < .01 || e < 0.) continue; c.xy += uPush[i] * (.22 + .78 * loose) * g * exp(-e * mix(3.6, 2.0, loose)) * sin(e * mix(9., 17., loose)); }
   vec4 mv = viewMatrix * vec4(c, 1.);
   float px = -mv.z * uPixel, r0 = slip * aSize * ${METRE.toFixed(1)}, rr = max(r0, px * 1.05);
   vThin = clamp(r0 / rr, 0., 1.);
@@ -84,7 +86,7 @@ void main() {
 export class Forest {
   readonly group = new THREE.Group();
   readonly uniforms = {
-    uTime: { value: 0 }, uPixel: { value: 0.001 }, uClick: { value: 0 }, uFrame: { value: 0.6 }, uTension: { value: 0 }, uHer: { value: new THREE.Vector3(0, 3, 0) }, uHand: { value: new THREE.Vector3(0, 0, -999) }, uHandPull: { value: new THREE.Vector2() },
+    uTime: { value: 0 }, uPixel: { value: 0.001 }, uClick: { value: 0 }, uFrame: { value: 0.6 }, uTension: { value: 0 }, uStroke: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 0, -99)) }, uPush: { value: Array.from({ length: 4 }, () => new THREE.Vector2()) }, uStrokes: { value: 0 }, uNow: { value: 0 }, uHer: { value: new THREE.Vector3(0, 3, 0) }, uHand: { value: new THREE.Vector3(0, 0, -999) }, uHandPull: { value: new THREE.Vector2() },
     uBark: { value: null as THREE.Texture | null }, uBarkN: { value: null as THREE.Texture | null }, uFine: { value: null as THREE.Texture | null }, uFineN: { value: null as THREE.Texture | null },
     uKey: { value: new THREE.Color(0.62, 0.52, 1) }, uSky: { value: new THREE.Color(0.1, 0.09, 0.2) }, uFog: { value: new THREE.Color(0.0028, 0.0024, 0.0085) }, uGlow: { value: new THREE.Color(0.3, 0.25, 0.6) }, uMist: { value: new THREE.Color(0, 0, 0) }, uMid: { value: new THREE.Vector3() },
     uScale: { value: new THREE.Vector2(1, 1) }, uFogDensity: { value: 0.0058 }, uWet: { value: 0.8 }, uFade: { value: 1 }, uDim: { value: 1 }, uLamp: { value: new THREE.Vector3() }, uLampColor: { value: new THREE.Color(0, 0, 0) }, uMoon: { value: new THREE.Vector3() }, uMoonColor: { value: new THREE.Color() },
@@ -109,6 +111,11 @@ export class Forest {
     }
   }
 
+  private next = 0;
+  /** A hand passes through the roots along `ray`, with this push, at song time `t`. */
+  brush(ray: THREE.Vector3, push: THREE.Vector2, t: number): void {
+    const u = this.uniforms, i = this.next++ % 4; u.uStroke.value[i].set(ray.x, ray.y, ray.z, t); u.uPush.value[i].copy(push); // prettier-ignore
+  }
   /** `ahead` and `climbed` are metres travelled along the passage and up the roots. */
   place(ahead: number, climbed: number, camera: THREE.PerspectiveCamera, far = 13.5): void {
     const { depth, height } = this.tile, D = depth / 3, eye = camera.position.z / METRE, away = camera.position.length() / METRE; // prettier-ignore

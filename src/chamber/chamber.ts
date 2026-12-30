@@ -51,15 +51,19 @@ export class Chamber {
   }
   private last = 0;
   private readonly lamps = Array.from({ length: 12 }, () => new THREE.Vector4());
+  private readonly touches = Array.from({ length: 5 }, () => new THREE.Vector4());
+  private marks = 0;
+  /** A hand glides over the wall at this place. */
+  touch(at: THREE.Vector3): void { this.touches[this.marks++ % 5].set(at.x, at.y, at.z, 1); } // prettier-ignore
   readonly wall: THREE.ShaderMaterial;
 
   constructor(stone: THREE.Texture, slopes: THREE.Texture, face: THREE.Texture) {
     for (const t of [stone, slopes]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; } // prettier-ignore
     this.wall = new THREE.ShaderMaterial({
-      uniforms: { uStone: { value: stone }, uSlope: { value: slopes }, uLamps: { value: this.lamps }, uTime: { value: 0 }, uShow: { value: 1 }, uPoem: { value: 0 } },
+      uniforms: { uStone: { value: stone }, uSlope: { value: slopes }, uLamps: { value: this.lamps }, uTouch: { value: this.touches }, uTime: { value: 0 }, uShow: { value: 1 }, uPoem: { value: 0 } },
       side: THREE.BackSide,
       vertexShader: /* glsl */ `varying vec3 vP, vN; void main() { vP = position; vN = -normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-      fragmentShader: /* glsl */ `varying vec3 vP, vN; uniform sampler2D uStone, uSlope; uniform vec4 uLamps[12]; uniform float uTime, uShow, uPoem; ${NOISE}
+      fragmentShader: /* glsl */ `varying vec3 vP, vN; uniform sampler2D uStone, uSlope; uniform vec4 uLamps[12], uTouch[5]; uniform float uTime, uShow, uPoem; ${NOISE}
         void main() { vec3 n = normalize(vN), a = abs(n); vec3 T, B; vec2 uv; float k = 1. / 176.;
           if (a.x > .5) { T = vec3(0., 0., -n.x); B = vec3(0., 1., 0.); uv = vec2(dot(vP, T), vP.y + (n.x > 0. ? 33. : 91.)); } else if (a.z > .5) { T = vec3(n.z, 0., 0.); B = vec3(0., 1., 0.); uv = vec2(dot(vP, T) + 47., vP.y + (n.z > 0. ? 12. : 140.)); } else { T = vec3(1., 0., 0.); B = vec3(0., 0., n.y > 0. ? -1. : 1.); uv = vec2(vP.x + 20., dot(vP, B) + 60.); }
           bool floor_ = n.y > .5; vec4 st = texture2D(uStone, uv * k); vec3 sl = texture2D(uSlope, uv * k).rgb; float shade = sl.r; vec2 g = (sl.gb * 2. - 1.); // each face tells its own part of the story, and none of them starts at an edge
@@ -69,7 +73,8 @@ export class Chamber {
           vec3 light = vec3(.010, .008, .022); vec3 spec = vec3(0.);
           for (int i = 0; i < 12; i++) { vec4 q = uLamps[i]; vec3 L = q.xyz - vP; float d2 = dot(L, L); L *= inversesqrt(d2); float f = q.w / (1. + d2 * .00085); float d = max(dot(m, L), 0.); vec3 tint = i == 0 ? vec3(1.05, .82, 1.45) : vec3(.62, .46, 1.35); light += tint * f * d; vec3 h = normalize(L + v); spec += tint * f * pow(max(dot(m, h), 0.), mix(18., 90., damp)) * (damp * 1.2 + .06); }
           vec3 L = normalize(vec3(-20., 150., 30.) - vP); light += vec3(.30, .25, .52) * max(dot(m, L), 0.) * .10 * (floor_ ? 1.8 : 1.);
-          vec3 col = c * light * shade * corner * 2.1 + spec * shade * .10 * corner; gl_FragColor = vec4(col * uShow, 1.); }`.replace("SIZE_", "vec3(400., 280., 400.)"),
+          vec3 col = c * light * shade * corner * 2.1 + spec * shade * .10 * corner; float warm = 0.; for (int i = 0; i < 5; i++) { vec3 o = vP - uTouch[i].xyz; warm += uTouch[i].w * exp(-dot(o, o) / 420.); } col += min(warm, 1.) * (vec3(1.7, 1.2, 3.6) * smoothstep(.035, .16, abs(shade - .5)) + c * vec3(.10, .08, .20)); // carving that was touched glows for a while
+          gl_FragColor = vec4(col * uShow, 1.); }`.replace("SIZE_", "vec3(400., 280., 400.)"),
     }); // prettier-ignore
     const room = new THREE.Mesh(new THREE.BoxGeometry(SIZE.x, SIZE.y, SIZE.z), this.wall);
     face.colorSpace = THREE.SRGBColorSpace;
@@ -122,7 +127,7 @@ export class Chamber {
   }
   update(now: number, camera: THREE.Camera): void {
     const dt = Math.min(0.05, Math.max(0, now - this.last)), k = dt * 60, ease = (x: number): number => x * x * (3 - 2 * x); // prettier-ignore
-    this.last = now;
+    this.last = now; for (const m of this.touches) m.w *= Math.exp(-1.5 * dt); // prettier-ignore
     if (this.completed >= 0 && now - this.completed > WHOLE) { this.lines.forEach((l) => (l.caught = false)); this.charms.forEach((c) => (c.caught = false)); this.completed = -1; } // prettier-ignore
     else if (this.completed < 0) this.lines.forEach((l, i) => { if (l.caught && now - l.since > HOLD) { l.caught = false; this.charms.forEach((c) => { if (c.line === i) c.caught = false; }); } }); // prettier-ignore
     const done = this.completed >= 0;

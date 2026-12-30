@@ -112,6 +112,9 @@ export class Lake {
     this.water.position.y = LEVEL; this.water.renderOrder = -4; this.water.frustumCulled = false; // prettier-ignore
     this.group.add(this.drops, this.spray, this.water, this.giants);
   }
+  /** Where the visitor has touched the water: when, how hard, x and z. */
+  private readonly touches: [number, number, number, number][] = [];
+  touch(t: number, x: number, z: number, force: number): void { this.touches.push([t, force, x, z]); if (this.touches.length > 10) this.touches.shift(); } // prettier-ignore
   resize(w: number, h: number): void { const k = this.plain ? 0.28 : 0.5; this.mirror.setSize(Math.ceil(w * k), Math.ceil(h * k)); }
   /** The same view from under the water. */
   reflect(cam: THREE.PerspectiveCamera): void {
@@ -124,7 +127,7 @@ export class Lake {
     c.multiplyScalar(2 / c.dot(q)); M[2] = c.x; M[6] = c.y; M[10] = c.z + 1; M[14] = c.w; e.projectionMatrixInverse.copy(e.projectionMatrix).invert(); // prettier-ignore
   }
   set(t: number, pixel: number, blows: readonly (readonly number[])[], hits: readonly Blow[], fallen: readonly (readonly [number, number, number, number])[]): void {
-    const U = this.water.material.uniforms, all: [number, number, number, number?][] = []; for (const [at, x, z, r] of fallen) all.push([at, 0.10 + 0.10 * r, x, z]); U.uTime.value = t; // prettier-ignore
+    const U = this.water.material.uniforms, all: [number, number, number, number?][] = []; for (const [at, x, z, r] of fallen) all.push([at, 0.10 + 0.10 * r, x, z]); all.push(...this.touches); U.uTime.value = t; // prettier-ignore
     for (let n = 25; n < 34; n++) if (n < 26 || n > 29) all.push([0.07 + (n * 480) / 127, 0.42, 0]);
     for (const b of blows) all.push([b[0] + 0.06, 0.45 + 0.6 * Math.abs(b[1]), 13 * b[1]]);
     const D = this.drops.material.uniforms, big = blows.filter((b) => b[0] + 0.05 <= t && t - b[0] < 3).slice(-4); D.uTime.value = t; D.uPixel.value = pixel; // prettier-ignore

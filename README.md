@@ -8,10 +8,14 @@ An interactive music video that runs in the browser. A goddess is remade by ever
 
 | When | Gesture |
 |---|---|
-| 0:00 | Click to throw off the iron that clings to her; the magnet draws it back. A double click throws all of it. |
+| Before | Touch the light to begin. Stay on it and it gathers strength first. |
+| 0:00 | Click to throw off the iron that clings to her; the magnet draws it back. A double click throws all of it. Hold on and it comes to your hand instead. |
+| 0:00 | Brush through the roots: they bend, swing and sound, low on the left and high on the right. |
 | 0:29 | Take hold of her and pull. Let go and she springs back. |
 | 1:08 | Strike the glass: pieces come off where you hit it, and in the end all of it. Move over it to light it and make it sing. The left and right arrow keys turn the view. |
-| 2:09 | Drag to look round. Touch a flying line to pin it to the ceiling; pin them all and the poem shows whole. Touch the portrait to meet the artist. |
+| 1:08 | Touch the water, or draw your hand through it. |
+| 1:56 | Her eyes follow your hand; come close and you hear her breathe. |
+| 2:09 | Drag to look round. Glide over the walls and the carving glows. Touch a flying line to pin it to the ceiling; pin them all and the poem shows whole. Touch the portrait to meet the artist. |
 
 The wheel or a pinch leans in at any time. If you touch nothing, everything still happens on time.
 
@@ -68,5 +72,5 @@ The Blender scripts need `pip install bpy numpy` on Python 3.11 and a GPU. `docs
 - **Song and original music video:** *Iridescent Vision*, [Sonia Calico feat. Taj Raiden](https://www.youtube.com/watch?v=ybhHULq5148); visuals of the video by Celso Urroz.
 - **First interactive version (2019):** Sonia Lai, [lojoyu](https://github.com/lojoyu) and [Paul Chen](https://github.com/ChenPaulYu). The mask, the head, the portrait and the sounds come from it ([original repository](https://github.com/Sonia-lai/Iridescent-Vision)).
 - **Remake (2026):** Paul Chen.
-- **Sounds of the breaking glass** (`public/sounds/glass`): generated with OpenAI's sound model.
+- **Sounds of glass, roots, water, stone, field and breath** (`public/sounds/glass`, `public/sounds/hand`): generated with OpenAI's sound model.
 - Bark and rock scans from [Poly Haven](https://polyhaven.com) (CC0). Typeface Gelasio (OFL).

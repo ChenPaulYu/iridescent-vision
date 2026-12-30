@@ -25,7 +25,7 @@ const STIRS: readonly (readonly number[])[] = [...PRESS.map(([t, a]) => [t, a * 
 /** Seconds in which the seed bursts and the picture comes up behind its light. */
 const BURST = 1.2;
 
-const UP = new THREE.Vector3(0, 1, 0);
+const UP = new THREE.Vector3(0, 1, 0), GAZE = new THREE.Vector2();
 
 /** Smooth noise of time, -1 to 1: `f` swings a second. */
 function wander(t: number, f: number, seed: number): number {
@@ -71,6 +71,8 @@ export class Show {
   lean = 0;
   readonly hand = new THREE.Vector3(0, 0, 60);
   handSeen = 0;
+  /** The visitor's hand has moved within the last few seconds. */
+  company = false;
   private orbit = 0;
   private spun = 0;
   private last = -1;
@@ -104,7 +106,7 @@ export class Show {
     this.touch.matrixAutoUpdate = false;
     this.face = new THREE.Mesh(new Skin(faceShape).geometry, herMaterial());
     grain.wrapS = grain.wrapT = THREE.RepeatWrapping; grain.anisotropy = 8; this.mask.material.uniforms.uCap.value = cap; this.mask.material.uniforms.uGrain.value = grain;
-    this.face.material.uniforms.uShut.value = 0.16; (this.face.material.uniforms.uGaze.value as THREE.Vector2).set(0.02, 0.04); // her eyes are open all along, and look at us
+    this.face.material.uniforms.uShut.value = 0.16; // her eyes are open all along
     carve.anisotropy = 8; this.mask.material.uniforms.uCarve.value = this.face.material.uniforms.uCarve.value = carve; // prettier-ignore
     this.mask.material.uniforms.uBehind.value = this.behind.texture; // prettier-ignore
     this.mask.renderOrder = 1; this.face.renderOrder = 2; /* what the mask hides of the head is never painted */ this.mask.frustumCulled = this.face.frustumCulled = false; // prettier-ignore
@@ -141,7 +143,7 @@ export class Show {
     const U = this.forest.uniforms, at = new THREE.Vector3(0, 3, 15), open = clamp(t / BURST), live = t + this.waited; let size = 1; // prettier-ignore
     if (!waiting) { const near = 90; this.camera.getWorldDirection(at).multiplyScalar(near).add(this.camera.position); size = (near / 248) * (Math.tan((this.camera.fov * Math.PI) / 360) / Math.tan((15 * Math.PI) / 360)); } // the cut must not change how large it looks // prettier-ignore
     this.seed.place(at, live, glow, open, size, waiting);
-    if (open < 1) { const f = glow * (1 + 7 * smooth(t / 0.25)) * (1 - open) ** 2; U.uLamp.value.set(0, 3, 22).applyMatrix4(this.camera.matrixWorldInverse); U.uLampColor.value.add(new THREE.Color(2.7, 2.0, 8.6).multiplyScalar(f)); } // prettier-ignore
+    if (open < 1) { const f = glow * (1 + this.seed.charge) * (1 + 7 * smooth(t / 0.25)) * (1 - open) ** 2; U.uLamp.value.set(0, 3, 22).applyMatrix4(this.camera.matrixWorldInverse); U.uLampColor.value.add(new THREE.Color(2.7, 2.0, 8.6).multiplyScalar(f)); } // prettier-ignore
   }
   reset(): void {
     this.orbit = this.spun = 0; this.last = -1; this.swarm.reset(); this.springs.reset(); this.skin.follow(this.springs.now); this.look.angle = 0.6; // prettier-ignore
@@ -166,7 +168,7 @@ export class Show {
   draw(t: number): void {
     const dt = this.last < 0 || t < this.last || t - this.last > 1 ? 0 : t - this.last;
     if (dt === 0 && t !== this.last) this.jump();
-    this.last = this.time = t;
+    this.last = this.time = t; this.forest.uniforms.uNow.value = t; this.forest.uniforms.uStrokes.value = this.forest.uniforms.uStroke.value.some((v) => t - v.w < 3 && t >= v.w) ? 4 : 0; // prettier-ignore
     const glass = t >= CUE.glass, stone = t >= CUE.chamber, P = this.post.look; // prettier-ignore
     P.time = t; worldUniforms.uWorldTime.value = t; // prettier-ignore
     // ---- iron and rubber run at their own sixtieth of a second
@@ -174,6 +176,7 @@ export class Show {
     this.seed.group.visible = false; this.forest.group.visible = !glass; this.sky.mesh.visible = !stone; this.mask.visible = !stone && t < CUE.rise; this.face.visible = !stone; // prettier-ignore
     this.swarm.group.visible = t < CUE.soften; this.dust.visible = !stone; this.instrument.group.visible = glass && !stone; this.chamber.group.visible = stone; // prettier-ignore
     P.white = P.black = P.iris = P.streak = P.ring = 0; P.sat = 1; P.exposure = 1; P.aperture = 0.72; P.grain = 0.05; P.bloom = 0.5; P.knee = 1; P.vignette = 0.62; // prettier-ignore
+    this.watch(dt);
     if (stone) this.drawChamber(t);
     else if (glass) this.drawOrbit(t, dt);
     else this.drawForest(t);
@@ -189,6 +192,11 @@ export class Show {
       this.mask.visible = true;
     }
     this.post.render(this.scene, this.camera);
+  }
+  /** Her eyes follow the hand; when nobody is there they look straight at us. */
+  private watch(dt: number): void {
+    const g = this.face.material.uniforms.uGaze.value as THREE.Vector2, k = this.company ? 1 : 0, p = this.face.position; // prettier-ignore
+    g.lerp(GAZE.set(0.02 + k * 0.36 * clamp((this.hand.x - p.x) / 34, -1, 1), 0.04 + k * 0.20 * clamp((this.hand.y - p.y - 3) / 26, -1, 1)), 1 - Math.exp(-7 * dt));
   }
   /** Iron on stone, and then rubber, in steps of a sixtieth of a second. Says whether her shape has changed. */
   private feel(t: number, dt: number): boolean {

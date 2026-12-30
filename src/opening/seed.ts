@@ -9,6 +9,8 @@ const BREATH = /* glsl */ `float a = .5 + .5 * sin(t * .92 + 1.3 * sin(t * .37))
 export class Seed {
   /** Where the hand is, -1 to 1 across the picture: the stone turns towards it. */
   readonly hand = new THREE.Vector2();
+  /** 0 to 1: how much light a hand that stays on it has gathered. The more, the wider it bursts. */
+  charge = 0;
   private readonly to = new THREE.Vector2();
   /** It turns without haste, now a little faster, now slower, and never stops or starts at once. */
   private roll(t: number): void {
@@ -56,9 +58,9 @@ export class Seed {
   }
   /** `glow` 0 to 1 while loading, a little more under the hand; `open` runs from 0 to 1 once it is touched: it swells, and bursts into light. */
   place(at: THREE.Vector3, time: number, glow: number, open: number, scale: number, waiting: boolean): void {
-    this.uniforms.uAir.value = (1 - open) ** 1.5; const e = 1 - (1 - open) ** 2, swell = e < 0.4 ? 1 + 3.5 * e : 2.4 + 5 * (e - 0.4); this.uniforms.uTime.value = time; this.uniforms.uGlow.value = glow; this.uniforms.uOpen.value = 0.55 * Math.min(1, e * 1.6); this.uniforms.uFade.value = Math.max(0, 1 - Math.max(0, (e - 0.35) / 0.3)) ** 1.5; // prettier-ignore
-    const size = (2.6 + 3.6 * Math.min(1, glow)) * swell * scale ;
+    this.uniforms.uAir.value = (1 - open) ** 1.5; const e = 1 - (1 - open) ** 2, swell = e < 0.4 ? 1 + 3.5 * e : 2.4 + 5 * (e - 0.4); this.uniforms.uTime.value = time; const c = this.charge; this.uniforms.uGlow.value = glow * (1 + 0.35 * c); this.uniforms.uOpen.value = Math.min(1, 0.55 * Math.min(1, e * 1.6) + 0.07 * c * c * (1 - e)); this.uniforms.uFade.value = Math.max(0, 1 - Math.max(0, (e - 0.35) / 0.3)) ** 1.5; // prettier-ignore
+    const size = (2.6 + 3.6 * Math.min(1, glow)) * swell * scale * (1 + 0.5 * c * e) * (1 - 0.07 * c * (1 - e)) ;
     this.rock.scale.setScalar(Math.max(0.001, size)); this.roll(time);  // prettier-ignore
-    (this.rock.material as THREE.ShaderMaterial).depthTest = waiting; this.rock.renderOrder = waiting ? 1 : 7; this.air.scale.setScalar(74 * scale * (1 + 0.35 * (swell - 1))); this.group.position.copy(at); this.group.visible = open < 1; // prettier-ignore
+    (this.rock.material as THREE.ShaderMaterial).depthTest = waiting; this.rock.renderOrder = waiting ? 1 : 7; this.air.scale.setScalar(74 * scale * (1 + 0.35 * (swell - 1))); this.group.position.copy(at); { const q = 0.10 * c * c * (1 - e) * scale; this.group.position.x += q * Math.sin(time * 71); this.group.position.y += q * Math.sin(time * 83 + 1); } /* it can hardly hold it */ this.group.visible = open < 1; // prettier-ignore
   }
 }

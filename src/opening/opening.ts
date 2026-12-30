@@ -6,6 +6,9 @@ export class Opening {
   grown = 0;
   /** The hand is over the seed, or the keyboard is on it. */
   near = false;
+  /** A hand stays on the seed. */
+  holding = false;
+  onHold: (on: boolean) => void = () => {};
   /** Where the hand is, -1 to 1 across the picture. */
   readonly hand = { x: 0, y: 0 };
   constructor() {
@@ -28,8 +31,14 @@ export class Opening {
     this.say("touch the light, sound on");
     this.seed.disabled = false;
     return new Promise((done) => {
-      const go = (): void => { this.root.classList.add("lit"); setTimeout(() => this.root.remove(), 1300); done(); }; // prettier-ignore
-      this.seed.addEventListener("click", go, { once: true });
+      const b = this.seed; let gone = false;
+      const go = (): void => { if (gone) return; gone = true; this.holding = false; this.root.classList.add("lit"); setTimeout(() => this.root.remove(), 1300); done(); }; // prettier-ignore
+      // a touch begins; a hand that stays gathers light first and lets it go when it leaves
+      b.addEventListener("pointerdown", (e) => { if (e.button === 0) { this.holding = true; this.onHold(true); } }); // prettier-ignore
+      b.addEventListener("pointerup", () => { if (this.holding) { this.onHold(false); go(); } }); // prettier-ignore
+      for (const x of ["pointerleave", "pointercancel"]) b.addEventListener(x, () => { if (this.holding && !gone) { this.holding = false; this.onHold(false); } }); // prettier-ignore
+      b.addEventListener("contextmenu", (e) => e.preventDefault());
+      b.addEventListener("click", go);
     });
   }
   fail(message: string): void {

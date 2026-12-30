@@ -15,10 +15,14 @@ export const engine = createEngine((context, { defineGraph }: any) => {
   const hum = Array.from({ length: 3 }, () => make(dB(-10), 1.5));
   // her glass: a crack, pieces that come off, a shard in the water, and all of it at once
   const glass = { crack: Array.from({ length: 8 }, () => make(dB(-7), 0.02, 2)), break: Array.from({ length: 6 }, () => make(dB(-5), 0.05, 2)), water: Array.from({ length: 8 }, () => make(dB(-9), 0.05, 2)), shatter: Array.from({ length: 3 }, () => make(dB(-1), 0.1, 1)) }; // prettier-ignore
+  // what the hand stirs: roots, water, stone, a sleeper's breath; and two sounds that last as long as it holds on
+  const takes = (n: number, level: number, release = 0.05): Sampler[] => Array.from({ length: n }, () => make(dB(level), release, 3));
+  const hand = { pluck: takes(8, -6), brush: takes(8, -8), creak: takes(6, -7), ripple: takes(8, -9), swirl: takes(5, -9), breath: takes(5, -8), stone: takes(8, -7) }; // prettier-ignore
+  const charge = make(dB(-5), 0.5), field = make(dB(-9), 0.6); // prettier-ignore
   void defineGraph;
-  for (const p of [song, pull, letGo, fly, ...hits, ...hum, ...Object.values(glass).flat()]) p.output.connect(context.destination);
+  for (const p of [song, pull, letGo, fly, ...hits, ...hum, ...Object.values(glass).flat(), ...Object.values(hand).flat(), charge, field]) p.output.connect(context.destination);
   roll.output.connect(lift).connect(context.destination);
-  return { song, pull, letGo, fly, roll, hits, hum, glass };
+  return { song, pull, letGo, fly, roll, hits, hum, glass, hand, charge, field };
 });
 
 let startedAt: number | null = null;
@@ -26,7 +30,7 @@ let from = 0;
 
 /** Loads the song and the noises. A missing noise is silence; only the song itself is needed to begin. */
 export async function loadSound(progress: (done: number, all: number) => void): Promise<void> {
-  const { song, pull, letGo, fly, roll, hits, hum, glass } = engine;
+  const { song, pull, letGo, fly, roll, hits, hum, glass, hand, charge, field } = engine;
   const jobs: [string, (b: AudioBuffer) => void][] = [
     ["bgm", (b) => (song.buffer = b)],
     ["mask_pull", (b) => (pull.sound = b)],
@@ -36,6 +40,8 @@ export async function loadSound(progress: (done: number, all: number) => void): 
     ...hits.map((s, i): [string, (b: AudioBuffer) => void] => [`collide/${i + 1}`, (b) => (s.sound = b)]),
     ...hum.map((s, i): [string, (b: AudioBuffer) => void] => [`light${i + 1}`, (b) => (s.sound = b)]),
     ...Object.entries(glass).flatMap(([kind, all]) => all.map((s: Sampler, i: number): [string, (b: AudioBuffer) => void] => [`glass/${kind}${i + 1}`, (b) => (s.sound = b)])),
+    ...Object.entries(hand).flatMap(([kind, all]) => all.map((s: Sampler, i: number): [string, (b: AudioBuffer) => void] => [`hand/${kind}${i + 1}`, (b) => (s.sound = b)])),
+    ["hand/charge", (b) => (charge.sound = b)], ["hand/field", (b) => (field.sound = b)],
   ];
   let done = 0;
   await Promise.all(
@@ -68,9 +74,9 @@ export function songTime(): number {
 
 /** Plays one of several takes, never the same twice in a row. */
 const before = new Map<Sampler[], number>();
-export function any(takes: Sampler[], velocity = 1): void {
+export function any(takes: Sampler[], velocity = 1, pitch = 0): void {
   let i = Math.floor(Math.random() * (takes.length - 1)); if (i >= (before.get(takes) ?? takes.length)) i++; // prettier-ignore
-  before.set(takes, i); takes[i].trigger({ velocity }); // prettier-ignore
+  before.set(takes, i); takes[i].trigger({ velocity, pitch }); // prettier-ignore
 }
 
 /** Plays a noise unless it is still sounding, as the first release did. */

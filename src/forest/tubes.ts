@@ -83,7 +83,7 @@ function thin(g: THREE.BufferGeometry, strands: Head["strands"]): THREE.BufferGe
   let at = 0;
   strands.forEach(([len, m, kind], s) => {
     if (kind < 2 || (kind === 2 && s % 4 === 0) || (kind === 3 && len > 20 && s % 4 === 0)) {
-      const sj = m % 2 === 0 ? 2 : 1, sk = len > 90 ? 3 : len > 40 ? 4 : 3; // prettier-ignore
+      const sj = m % 2 === 0 ? 2 : 1, sk = len > 90 ? 3 : len > 40 ? 2 : 3; // prettier-ignore
       for (let k = 0; k < len - 1; k += sk) for (let j = 0; j < m; j += sj) {
         const k2 = Math.min(len - 1, k + sk), p = at + k * (m + 1) + j, q = at + k2 * (m + 1) + j; // prettier-ignore
         idx.push(p, q, p + sj, p + sj, q, q + sj);
