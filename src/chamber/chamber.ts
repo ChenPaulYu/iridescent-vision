@@ -1,5 +1,6 @@
 /** The closing chamber: carved stone, the portrait of the artist, and round it the poem (verse.ts). */
 import * as THREE from "three";
+import { CUE } from "../score";
 import { NOISE } from "../util/glsl";
 import { type Likeness, Verse } from "./verse";
 
@@ -63,7 +64,7 @@ export class Chamber {
     const dt = Math.min(0.05, Math.max(0, now - this.last)), v = this.verse; this.last = now; for (const m of this.touches) m.w *= Math.exp(-1.5 * dt); // prettier-ignore
     v.update(now, dt, camera, pixel);
     // the moon lights the room, and the letters do where they are
-    const Y = this.portrait.position.y, come = Math.min(1, Math.max(0, (now - 131) / 3)), f = v.face; // prettier-ignore
+    const Y = this.portrait.position.y, come = Math.min(1, Math.max(0, (now - CUE.chamber - 1) / 2)), f = v.face; // prettier-ignore
     this.lamps[0].set(0, Y, 0, (1.75 + 0.12 * Math.sin(now * 0.8)) * (1 - 0.55 * f));
     for (let i = 1; i < 12; i++) { const a = i * 2.4 + now * 0.12, R = 26 + 5 * (i % 4); this.lamps[i].set(Math.cos(a) * R, Y - 8 + 14 * Math.sin(a * 1.7), Math.sin(a) * R, come * (0.20 + 0.22 * f * (1 + v.voice))); } // prettier-ignore
     this.portrait.lookAt(camera.position); this.portrait.rotateX(-0.36); this.portrait.rotateY(-1.06 + 0.10 * Math.sin(now * 0.3)); // she looks at whoever stands here // prettier-ignore

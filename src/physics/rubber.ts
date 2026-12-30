@@ -8,16 +8,18 @@ import * as THREE from "three";
 const BACK = 1.36, OUT = 0.97, HOME = 0.5, REACH = 25, FADE = 0.04; // prettier-ignore
 
 /** A place where she has been hung up: which point, how much of its way every other point goes, and where it hangs (her own space). */
-interface Hook { point: number; hold: Float32Array; at: THREE.Vector3 } // prettier-ignore
+export interface Hook { point: number; hold: Float32Array; at: THREE.Vector3; /** When it was hung up, on the clock of the hooks. */ since: number } // prettier-ignore
 
 export class Rubber {
   readonly hooks: Hook[] = [];
+  /** The clock of the hooks. */
+  private strain = 0;
   /** How far the hooks stretch her, each 0 to 1, together. */
   get hung(): number { let s = 0; for (const k of this.hooks) s += Math.min(1, Math.hypot(k.at.x - this.rest[k.point], k.at.y - this.rest[k.point + 1], k.at.z - this.rest[k.point + 2]) / 30); return s; } // prettier-ignore
   /** Leaves what the hand holds hanging where it is. */
   hang(): void {
     if (this.held < 0) return;
-    this.hooks.push({ point: this.held, hold: this.hold.map((w) => Math.max(0, (w - 0.42) / 0.58)), at: this.goal.clone() }); this.held = -1; // prettier-ignore
+    this.hooks.push({ point: this.held, hold: this.hold.map((w) => Math.max(0, (w - 0.42) / 0.58)), at: this.goal.clone(), since: this.strain }); this.held = -1; // prettier-ignore
   }
   /** Takes the hook nearest to `at` back into the hand, if there is one within `reach` across the picture. */
   unhook(at: THREE.Vector3, reach: number): boolean {
@@ -68,7 +70,11 @@ export class Rubber {
   }
   /** The hand and all hooks at once: where two of them want the same point, it goes between them. */
   private stretch(): void {
-    const { now: p, n } = this, all = this.held >= 0 ? [...this.hooks, { point: this.held, hold: this.hold, at: this.goal }] : this.hooks, d = all.map((k) => [k.at.x - p[k.point], k.at.y - p[k.point + 1], k.at.z - p[k.point + 2]]); // prettier-ignore
+    this.strain += 1 / 120; // twice a step
+    const { now: p, rest: r, n } = this, all = this.held >= 0 ? [...this.hooks, { point: this.held, hold: this.hold, at: this.goal }] : this.hooks, d = all.map((k, i) => { // what holds her gives way until both pull alike, and she goes on working against it
+      const e = i < this.hooks.length ? Math.max(0, this.strain - this.hooks[i].since - 0.42) : 0, g = i < this.hooks.length ? 1 - 0.13 * (1 - Math.exp(-6 * e) * Math.cos(11 * e)) + 0.022 * Math.sin(this.strain * 1.35 + i * 1.9) : 1, h = k.point; // prettier-ignore
+      return [r[h] + (k.at.x - r[h]) * g - p[h], r[h + 1] + (k.at.y - r[h + 1]) * g - p[h + 1], r[h + 2] + (k.at.z - r[h + 2]) * g - p[h + 2]];
+    }); // prettier-ignore
     for (let i = 0, k = 0; i < n; i++, k += 3) {
       let x = 0, y = 0, z = 0, s = 0, sq = 0; for (let j = 0; j < all.length; j++) { const w = all[j].hold[i]; if (w > 0) { const q = w * w * w; x += d[j][0] * w * q; y += d[j][1] * w * q; z += d[j][2] * w * q; s += q; sq++; } } // prettier-ignore
       if (sq && s > 1e-6) { p[k] += x / s; p[k + 1] += y / s; p[k + 2] += z / s; } // prettier-ignore

@@ -1,6 +1,6 @@
 # Iridescent Vision
 
-An interactive music video that runs in the browser. A goddess is remade by every age that believed in her: she waits as magnetic stone in a forest of roots and draws iron out of the dark, turns to garnet rubber when the magnet dies, then to glass over dark water that cracks, bursts and leaves her bare. She shakes through every age and goes over into writing. What is left is a stone room with words in the air.
+An interactive music video that runs in the browser. A goddess is remade by every age that believed in her: she waits as magnetic stone in a forest of roots and draws iron out of the dark, turns to garnet rubber when the magnet dies, then to glass over dark water that cracks, bursts and leaves her bare. Her image in the water turns against her, all her ages tear at her, and on the last note she falls in. Letters rise and are her face for a while. What is left is a stone room with words in the air and a few voices humming.
 
 **Live: <https://chenpaulyu.github.io/iridescent-vision/>** (sound on)
 
@@ -12,12 +12,12 @@ An interactive music video that runs in the browser. A goddess is remade by ever
 | 0:00 | Click to throw off the iron that clings to her; the magnet draws it back. A double click throws all of it. |
 | 0:00 | Hold on to her and draw the iron away: it clings, comes off piece by piece and follows your hand. Let go and it slams back, the harder the further it was. Every blow makes her carving glow brighter, and that stays. |
 | 0:00 | Push through the roots: they give way, swing back in their own time, rustle and knock against each other. |
-| 0:29 | Take hold of her and pull. Let go over her face and she springs back; let go among the roots and she stays hanging there, up to six times over. A touch lets all of it snap back. The tighter she is, the duller the song. |
+| 0:29 | Take hold of her and pull. Let go over her face and she springs back; let go among the roots and one of them comes down, winds itself round the tip and draws tight, up to six of them. Take a tip back to hang it elsewhere, or touch her and all of them let go. The tighter she is, the duller the song. |
 | 0:29 | The roots are alive now: they lean towards your hand, and something warm runs along them where you touched. |
 | 1:08 | Strike the glass: cracks run from every blow, a piece falls out where you strike often, and in the end all of it bursts. Move over it to light it and make it sing. The left and right arrow keys turn the view. |
 | 1:08 | Touch the water, or draw your hand through it. |
-| 1:56 | Her eyes follow your hand. When she begins to shake, lay your hand on her face: she grows calm under it, and you hear her breathe. |
-| 2:09 | Drag to look round. Glide over the walls and the carving glows. The poem turns round the portrait in rings: touch a ring and it opens into its line and is spoken. Open them all, or stay on the portrait until the room whirls, and the letters become her face and say the whole poem. Touch the portrait to meet the artist. |
+| 1:55 | Her image in the water is no longer hers: iron, rubber and she herself fight over it, and at two minutes over her. The side on which your hand lies wins; in the middle she does. Touch the water and the image is thrown aside. |
+| 2:17 | Drag to look round. Glide over the walls and the carving glows. The poem turns round the portrait in rings: touch a ring and it opens into its line and is spoken. Open them all, or stay on the portrait until the room whirls, and the letters become her face and say the whole poem. Touch the portrait to meet the artist. |
 
 The wheel or a pinch leans in at any time. If you touch nothing, everything still happens on time.
 
@@ -26,14 +26,14 @@ The wheel or a pinch leans in at any time. If you touch nothing, everything stil
 ```
 src/
 ├── score.ts          when everything happens, in seconds of the song (frozen by tests/score.test.ts)
-├── shots.ts          where the lens stands: in front of her, still, with a new place only where the world changes
+├── shots.ts          where the lens stands: in front of her; it only ever goes slowly in, with a new place where the world changes
 ├── show.ts           paints the picture that belongs to second t
 ├── input.ts          the visitor's hand
 ├── opening/          the first page: a seed of light in the dark, the title and one line
 ├── audio/engine.ts   the song and the noises, on @audiorective/core
-├── forest/           the root forest: one lit tile that repeats along the passage and upward
-├── her/              her two bodies, and one material for all four ages
-├── dance.ts          what her body does with single sounds, where the blows land, and how she shakes
+├── forest/           the root forest: one lit tile that repeats along the passage and upward; and the roots that catch her
+├── her/              her two bodies, one material for all four ages, the quarrel over her, and her face of letters
+├── dance.ts          what her body does with single sounds, where the blows land, and how she is torn
 ├── physics/          iron on a magnet, a body of rubber, a shell of glass: solved sixty times a second
 ├── metal/            the steel balls that the magnet draws in
 ├── orbit/            haze, engraved rings, the ring of sparks
@@ -63,6 +63,7 @@ npm run deploy      # publishes dist/ to GitHub Pages
 | `tools/blender/her.py` | `public/data/her.bin`: her bodies, from `art/models` |
 | `tools/field.py` | `public/data/touch.bin`: the shape of her mask, for whatever touches it |
 | `tools/carving.py` | the carving on the mask |
+| `tools/calm.py` | `public/sounds/after/hum.mp3`: takes the flutter out of the humming in the chamber, and makes it loop |
 | `tools/voice.py` | `public/sounds/voice`: cuts the readings into lines and puts them into a stone room |
 | `tools/skin.py` | `public/tex/skin.webp`: the skin of the head from the first release, seen from the front |
 | `tools/stone.py` | the carved walls |

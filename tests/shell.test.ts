@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { KNOCKS, pose } from "../src/dance";
+import { HAIRLINES, KNOCKS, pose } from "../src/dance";
 import { readShapes, Skin } from "../src/her/body";
 import { finish } from "../src/util/later";
 import { cut, Shell } from "../src/physics/shell";
@@ -11,7 +11,7 @@ const shell = new Shell(finish(cut({ position: skin.position, normal: skin.norma
 
 describe("the glass", () => {
   it("is whole until it is struck, and then loses a little with every blow, but holds", () => {
-    shell.to(98.38); expect(shell.broken).toBe(0); // prettier-ignore
+    shell.to(86.9); expect(shell.broken).toBe(0); shell.to(98.3); expect(shell.left).toBeGreaterThan(0.6); // prettier-ignore
     const b = [100, 103, 107, 111, 113.4].map((t) => { shell.to(t); return shell.broken; });
     b.slice(1).forEach((x, i) => expect(x).toBeGreaterThanOrEqual(b[i]));
     expect(b[0]).toBeGreaterThan(0); expect(b[4]).toBeLessThan(0.6); // prettier-ignore
@@ -39,5 +39,10 @@ describe("the glass", () => {
     let bursts = 0; shell.onBurst = () => bursts++; shell.ends = 113.5; // prettier-ignore
     shell.to(113.4); expect(shell.left).toBeGreaterThan(0.5); shell.to(113.52); expect(shell.burstAt).toBeCloseTo(113.5, 1); expect(bursts).toBe(1); // prettier-ignore
     shell.to(70); shell.to(116); expect(shell.left).toBe(0); expect(bursts).toBe(1); // it is not heard late // prettier-ignore
+  });
+  it("cracks with the song long before anything falls", () => {
+    shell.ends = Infinity; shell.hairlines = HAIRLINES; shell.to(68); shell.to(71); expect(shell.broken).toBe(0); // prettier-ignore
+    shell.to(76.2); const few = shell.broken; expect(few).toBeGreaterThan(0); shell.to(86.9); expect(shell.broken).toBeGreaterThan(few); expect(shell.left).toBe(1); // prettier-ignore
+    let was = 1; for (const t of [88, 92, 95.8]) { shell.to(t); expect(shell.left).toBeLessThan(was); was = shell.left; } // with the groove she loses more with every phrase
   });
 });

@@ -40,6 +40,8 @@ export class Magnet {
   get load(): number { let k = 0; for (const c of this.carried) k += c; return k; } // prettier-ignore
   /** 0 to 1: every blow that comes home makes her stronger, and that stays. Full, she never lets go by herself again. */
   charge = 0;
+  /** How much harder she draws than at first. */
+  greed = 1;
   onPluck: (load: number) => void = () => {};
   onHome: (strength: number, x: number, y: number) => void = () => {};
   onHit: (strength: number) => void = () => {};
@@ -124,7 +126,7 @@ export class Magnet {
       // which way the field grows, and how fast
       for (let j = 0; j < pole.length; j++) { const P = POLES[j], dx = P[0] - x, dy = P[1] - y, dz = P[2] - z, d2 = dx * dx + dy * dy + dz * dz + 3, f = pole[j] / (d2 * d2); gx += dx * f; gy += dy * f; gz += dz * f; } // prettier-ignore
       const l = Math.hypot(gx, gy, gz) || 1, d = Math.hypot(x + 0.4, (y - 3.2) * 0.5, z - 1.5), near = Math.max(0, Math.min(1, (26 - d) / 12)); // prettier-ignore
-      let a = pull * (this.eager[i] + 900 / Math.max(9, d)) * (1 + near * 1.6);
+      let a = pull * (this.eager[i] + 900 / Math.max(9, d)) * this.greed * (1 + near * 1.6);
       const drag = near > 0 ? 0.6 + near * 1.6 : 0.9;
       if (this.sat[i] > 0) {
         // held: the pull goes straight into her, so that it is friction that keeps the ball where it landed

@@ -69,6 +69,11 @@ function splash(her: boolean): THREE.Points<THREE.BufferGeometry, THREE.ShaderMa
 
 export class Lake {
   readonly drops = splash(false);
+  /** The sheet of water that something heavy pushes aside; it stands for a moment and falls back as drops. */
+  readonly crown = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 144, 20, true).translate(0, 0.5, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...worldUniforms, uE: { value: -1 } },
+    vertexShader: `uniform float uE; varying vec3 vW; varying float vH, vEdge; ${NOISE} vec3 at(float a, float h) { float k = clamp(uE / .62, 0., 1.), up = sin(3.1416 * pow(k, .62)), n = .45 + .9 * vnoise(vec3(cos(a) * 3.2, sin(a) * 3.2, 2.)) + .45 * vnoise(vec3(cos(a) * 11., sin(a) * 11., uE * 3.)), H = 23. * up * n, r = 13. + 26. * uE + h * h * (5. + 11. * k); return vec3(cos(a) * r, ${LEVEL.toFixed(1)} - .5 + H * h, sin(a) * r - 4.); }
+      void main() { float a = atan(position.z, position.x); vec3 p = at(a, position.y); vW = p; vH = position.y; vEdge = vnoise(vec3(cos(a) * 14., sin(a) * 14., position.y * 5. - uE * 9.)); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
+    fragmentShader: `uniform float uE; varying vec3 vW; varying float vH, vEdge; ${NOISE} ${WORLD} void main() { float k = clamp(uE / .62, 0., 1.); if (vEdge < smoothstep(.45, 1., vH) * .62 + k * k * .75 - .12) discard; vec3 v = normalize(cameraPosition - vW), n = normalize(cross(dFdx(vW), dFdy(vW))); if (dot(n, v) < 0.) n = -n; n = normalize(n + .55 * (vec3(vnoise(vW * .5), vnoise(vW * .5 + 9.), vnoise(vW * .5 + 17.)) - .5)); float f = .06 + .94 * pow(1. - max(dot(n, v), 0.), 4.); vec3 c = world(reflect(-v, n), .06) * (.25 + f) + vec3(1.8, 1.6, 2.4) * pow(max(dot(n, normalize(normalize(vec3(-.5, .7, .5)) + v)), 0.), 40.) * .6 + vec3(.20, .15, .36) * .5; gl_FragColor = vec4(c, (.30 + .55 * f + .25 * vH) * (1. - k * .6)); }` }));
   /** Liquid metal thrown off her, away from the blow. */
   readonly spray = splash(true);
   /** On slow machines the reflection is coarser. */
@@ -97,23 +102,25 @@ export class Lake {
     this.giants.frustumCulled = false;
     const plane = new THREE.CircleGeometry(1500, 96); plane.rotateX(-Math.PI / 2); // prettier-ignore
     this.water = new THREE.Mesh(plane, new THREE.ShaderMaterial({
-      side: THREE.DoubleSide, uniforms: { ...worldUniforms, uMirror: { value: this.mirror.texture }, uMat: { value: new THREE.Matrix4() }, uDrop: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, -99, 0)) }, uTime: { value: 0 } },
+      side: THREE.DoubleSide, uniforms: { ...worldUniforms, uMirror: { value: this.mirror.texture }, uMat: { value: new THREE.Matrix4() }, uDrop: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, -99, 0)) }, uTime: { value: 0 }, uStill: { value: 0 }, uDeep: { value: 0 } },
       vertexShader: `varying vec3 vW; varying vec4 vM; uniform mat4 uMat; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vM = uMat * w; gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: `varying vec3 vW; varying vec4 vM; uniform sampler2D uMirror; uniform vec4 uDrop[8]; uniform float uTime; ${NOISE} ${WORLD} ${AIR}
+      fragmentShader: `varying vec3 vW; varying vec4 vM; uniform sampler2D uMirror; uniform vec4 uDrop[8]; uniform float uTime, uStill, uDeep; ${NOISE} ${WORLD} ${AIR}
         float wave(vec2 p) { float h = 0.; if (dot(p, p) > 90000.) return h; for (int i = 0; i < 8; i++) { float e = uTime - uDrop[i].z; if (e < 0. || e > 9.) continue; float r = length(p - uDrop[i].xy), x = r - 34. * e - 2.; h += uDrop[i].w * 1.25 * exp(-x * x / (50. + 60. * e)) * cos(x * .62) * exp(-e * .42) / (1. + r * .008); } return h; }
         void main() {
           vec3 V = vW - cameraPosition; float dist = length(V); V /= dist; vec2 p = vW.xz; float calm = 1. / (1. + dist * .004);
           const float E = .35; float h0 = wave(p); vec2 g = vec2(wave(p + vec2(E, 0.)) - h0, wave(p + vec2(0., E)) - h0) / E;
-          vec3 q = vec3(p.x * .055, uTime * .16, p.y * .055); g += (dnoise(q).xz * .030 + dnoise(q * vec3(3.7, 1.7, 3.7) + 9.).xz * .016) * calm;
+          vec3 q = vec3(p.x * .055, uTime * .16, p.y * .055); g += (dnoise(q).xz * .030 + dnoise(q * vec3(3.7, 1.7, 3.7) + 9.).xz * .016) * calm * (1. - .72 * uStill);
           vec3 n = normalize(vec3(-g.x, 1., -g.y)); float nv = max(dot(n, -V), 0.02);
-          vec2 m = vM.xy / vM.w * .5 + .5; vec3 vn = mat3(viewMatrix) * vec3(n.x, 0., n.z); vec2 o = vec2(vn.x, vn.y - vn.z * .6) * .55 / (1. + dist * .002);
+          vec2 m = vM.xy / vM.w * .5 + .5; vec3 vn = mat3(viewMatrix) * vec3(n.x, 0., n.z); vec2 o = vec2(vn.x, vn.y - vn.z * .6) * .55 * (1. - .62 * uStill) / (1. + dist * .002);
           vec3 r = vec3(0.); float ws = 0.; for (int i = -3; i <= 3; i++) { float w = exp(-float(i * i) * .22); r += min(texture2D(uMirror, clamp(m + o + vec2(0., float(i) * .0028 * (.4 + dist * .004)), .002, .998)).rgb, vec3(12.)) * w; ws += w; } r /= ws;
-          float fr = .02 + .98 * pow(1. - nv, 5.); fr = mix(.17, .85, pow(fr, .85)); // blacker and brighter than water: a mirror of ink
+          float fr = .02 + .98 * pow(1. - nv, 5.); fr = mix(mix(.17, .85, pow(fr, .85)), .92, uStill * .85); // blacker and brighter than water: a mirror of ink
           vec3 c = vec3(.004, .003, .012) + r * fr * vec3(.86, .84, .98);
+          { vec2 s = p + g * 60.; float r = length(s), ray = .7 + .5 * vnoise(vec3(atan(s.y, s.x) * 3., uTime * 1.5, r * .05)); c += vec3(.62, .40, 1.45) * uDeep * (exp(-r * r / 260.) * 1.5 + exp(-r / 26.) * .55 * ray); }
           vec3 R = reflect(V, n); c += world(R, .1) * .05 * length(g) * 3.;
           float f = 1. - exp(-pow(dist / 900., 2.4)); vec3 hd = normalize(vec3(V.x, max(V.y, 0.) + .004, V.z)); gl_FragColor = vec4(mix(c, air(hd), clamp(f, 0., 1.)), 1.); }`,
     })); // prettier-ignore
     this.water.position.y = LEVEL; this.water.renderOrder = -4; this.water.frustumCulled = false; // prettier-ignore
+    this.crown.frustumCulled = false; this.crown.visible = false; this.crown.renderOrder = 4; this.group.add(this.crown); // prettier-ignore
     this.group.add(this.drops, this.spray, this.water, this.giants);
   }
   /** Where the visitor has touched the water: when, how hard, x and z. */
@@ -133,9 +140,9 @@ export class Lake {
   set(t: number, pixel: number, blows: readonly (readonly number[])[], hits: readonly Blow[], fallen: readonly (readonly [number, number, number, number])[]): void {
     const U = this.water.material.uniforms, all: [number, number, number, number?][] = []; for (const [at, x, z, r] of fallen) all.push([at, 0.10 + 0.10 * r, x, z]); all.push(...this.touches); U.uTime.value = t; // prettier-ignore
     for (let n = 25; n < 34; n++) if (n < 26 || n > 29) all.push([0.07 + (n * 480) / 127, 0.42, 0]);
-    for (const b of blows) all.push([b[0] + 0.06, 0.45 + 0.6 * Math.abs(b[1]), 13 * b[1]]);
+    for (const b of blows) all.push([b[0] + 0.06, 0.45 + 0.6 * Math.abs(b[1]), b[2] ?? 13 * b[1]]);
     const D = this.drops.material.uniforms, big = blows.filter((b) => b[0] + 0.05 <= t && t - b[0] < 3).slice(-4); D.uTime.value = t; D.uPixel.value = pixel; // prettier-ignore
-    (D.uDrop.value as THREE.Vector4[]).forEach((v, i) => { const b = big[i]; if (b) v.set(13 * b[1], 0, b[0] + 0.05, 0.35 + 0.75 * Math.abs(b[1])); else v.set(0, 0, -99, 0); }); // prettier-ignore
+    (D.uDrop.value as THREE.Vector4[]).forEach((v, i) => { const b = big[i]; if (b) v.set(b[2] ?? 13 * b[1], 0, b[0] + 0.05, 0.35 + 0.75 * Math.abs(b[1])); else v.set(0, 0, -99, 0); }); // prettier-ignore
     const Y = this.spray.material.uniforms, just = hits.filter((b) => b.at <= t && t - b.at < 2.2).slice(-4); Y.uTime.value = t; Y.uPixel.value = pixel; // prettier-ignore
     (Y.uDrop.value as THREE.Vector4[]).forEach((v, i) => { const b = just[i]; if (b) v.set(b.x * 0.4, 1 + b.y, b.at, b.force); else v.set(0, 0, -99, 0); }); // prettier-ignore
     const now = all.filter((x) => x[0] <= t && t - x[0] < 9).sort((a, b) => b[0] - a[0]).slice(0, 8);

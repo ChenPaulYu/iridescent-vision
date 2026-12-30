@@ -3,6 +3,7 @@
  * When all of them are there, or the room is whirled, the letters become her face, and she says the whole poem while it is written below her.
  */
 import * as THREE from "three";
+import { CUE } from "../score";
 import { random } from "../physics/ball";
 
 const HOLD = 12, STAY = 9, FONT = '600 %px "Gelasio", Georgia, serif', SIGNS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ,.:;?'-—", GRID = 8, DEPTH = 100; // prettier-ignore
@@ -121,7 +122,7 @@ export class Verse {
       const s0 = seed[k * 3], s1 = seed[k * 3 + 1], s2 = seed[k * 3 + 2], L = this.letters[k], first = L?.copy === 0; // prettier-ignore
       let h = 0.9, turn = 0, glow = 0; // prettier-ignore
       if (L) {
-        const l = lines[L.line], come = ease((now - 130.7 - L.line * 0.45 - s0 * 0.5) / 2.2), a = Math.PI / 2 - l.angle - L.ring, R = 5 + (l.radius - 5) * come, [X, Y] = basis[L.line], cx = Math.cos(a), sx = Math.sin(a); // prettier-ignore
+        const l = lines[L.line], come = ease((now - CUE.chamber - 0.9 - L.line * 0.28 - s0 * 0.4) / 1.7), a = Math.PI / 2 - l.angle - L.ring, R = 5 + (l.radius - 5) * come, [X, Y] = basis[L.line], cx = Math.cos(a), sx = Math.sin(a); // prettier-ignore
         w.set(X.x * cx + Y.x * sx, X.y * cx + Y.y * sx, X.z * cx + Y.z * sx); p.copy(this.heart).addScaledVector(w, R); // prettier-ignore
         turn = Math.atan2(w.dot(right), w.dot(up)); h = 3.05 * fit; glow = come * (0.50 + 0.10 * Math.sin(now * 0.7 + l.phase) + 0.75 * l.near) * (1 - 0.82 * this.face); // prettier-ignore
         w.copy(p).sub(eye); if (open > 0 && (w.dot(up) / Math.max(1, -w.dot(to))) * DEPTH < floor) glow *= 1 - 0.88 * open; // the rings give way where a line is written

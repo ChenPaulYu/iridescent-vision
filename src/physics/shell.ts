@@ -68,6 +68,8 @@ export class Shell {
   onBurst: () => void = () => {};
   /** What nobody has broken by then breaks by itself. */
   ends = Infinity;
+  /** Cracks that come with the song, without a blow: when, where, how far. */
+  hairlines: readonly (readonly [number, number, number, number, number])[] = []; private drawn = 0; // prettier-ignore
   /** All that is left goes at once. */
   burst(on = new THREE.Vector3(0, 3, 9)): void {
     if (this.burstAt >= 0 || this.left === 0) return;
@@ -103,7 +105,7 @@ export class Shell {
   reset(): void {
     const R = random(5); this.clock = this.begin; this.frame(this.begin); this.splashes.length = 0; this.was = 1; this.listen = -1; // prettier-ignore
     this.worn = new Float64Array(this.whole.length); this.running.length = this.blows.length = 0; this.strained = 0; // prettier-ignore
-    this.burstAt = -1; this.now = -1;
+    this.burstAt = -1; this.now = -1; this.drawn = 0;
     this.struck.length = 0; const a = new THREE.Vector3();
     for (let k = 0; k < this.count; k++) { a.set(this.c[k * 3], this.c[k * 3 + 1], this.c[k * 3 + 2]).applyMatrix4(this.head); this.p.set([a.x, a.y, a.z], k * 3); this.q.set([this.turn.x, this.turn.y, this.turn.z, this.turn.w], k * 4); this.held[k] = 1; this.lost[k] = this.free[k] = 0; this.grip[k] = 1.1 + 1.6 * R(); } // prettier-ignore
     this.v.fill(0); this.w.fill(0); this.whole.fill(1); const m = this.map.image.data as unknown as Float32Array; for (const s of this.slot) if (s >= 0) m[s] = 0; this.map.needsUpdate = true; // prettier-ignore
@@ -114,7 +116,7 @@ export class Shell {
 
   /** How much of it still sits on her, 0 to 1. */
   /** Nothing has struck it yet: it is one piece. */
-  get sound(): boolean { return !this.struck.length && !this.blows.length && !this.knocks.some((k) => k.at > this.begin && k.at - 1 / 30 <= this.clock); } // prettier-ignore
+  get sound(): boolean { return !this.struck.length && !this.blows.length && !this.drawn && !this.knocks.some((k) => k.at > this.begin && k.at - 1 / 30 <= this.clock); } // prettier-ignore
   get left(): number { let k = 0; for (const h of this.held) k += h; return k / this.count; } // prettier-ignore
   /** The piece that still holds nearest to a point, within a hand's breadth; -1 if there is none. */
   private nearest(x: number, y: number, z: number): number {
@@ -144,9 +146,16 @@ export class Shell {
   }
 
   private now = -1;
+  /** While pictures are only made ready nothing has to break: the pieces stay where they are. */
+  asleep = false;
   to(real: number): void {
+    if (this.asleep) return;
     if (real < this.now - 1e-4) this.reset();
     this.now = real; if (this.burstAt < 0 && real >= this.ends && this.left > 0) { this.run(this.ends); this.burst(); }
+    while (this.drawn < this.hairlines.length && this.hairlines[this.drawn][0] <= real) {
+      const [at, x, y, z, far] = this.hairlines[this.drawn++], { mid, worn, whole, force } = this; if (this.burstAt >= 0) continue; // prettier-ignore
+      for (let e = 0; e < worn.length; e++) { const d = Math.hypot(mid[e * 3] - x, mid[e * 3 + 1] - y, mid[e * 3 + 2] - z), was = worn[e], bear = 0.5 + 0.8 * ((force[e] * 7.31) % 1); worn[e] += 0.95 * Math.exp(-((d / far) ** 2)); if (whole[e] && was < bear && worn[e] >= bear) this.running.push([e, at + d * 0.03]); } // prettier-ignore
+    }
     const t = this.slowed(real); if (t < this.clock - 1e-4) this.reset(); this.run(t); // prettier-ignore
   }
   private run(t: number): void {

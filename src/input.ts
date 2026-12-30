@@ -1,6 +1,6 @@
 /** What the visitor's hand does. The gestures are those of the first release, each where its stuff is: throw the iron, pull the rubber, turn the sky, light the glass, catch the words. */
 import * as THREE from "three";
-import { any, engine, once, speak, spoken, voiceLevel } from "./audio/engine";
+import { afterwards, any, engine, once, speak, spoken, voiceLevel } from "./audio/engine";
 import { PORTRAIT_LINK } from "./chamber/chamber";
 import { LEVEL } from "./lake/lake";
 import { clamp, CUE } from "./score";
@@ -31,16 +31,16 @@ export function listen(show: Show, canvas: HTMLCanvasElement): (dt: number) => v
     if (ray.ray.intersectPlane(plane, out)) { const g = show.springs.grip, d = Math.hypot(out.x - show.mask.position.x - g.x, out.y - show.mask.position.y - g.y), k = clamp((d - 10) / 20); plane.setFromNormalAndCoplanarPoint(n, show.mask.position.clone().addScaledVector(n, 10 + 26 * k * k * (3 - 2 * k))); } // pulled far, she comes out in front of the roots
     if (ray.ray.intersectPlane(plane, out)) show.springs.drag(out.clone().applyMatrix4(inv.copy(show.mask.matrixWorld).invert()));
     // the tighter she is, the higher she sounds
-    { const k = [0.5, 0.75, 0.95].filter((x) => show.springs.tension > x).length; if (k > tight) { pull.stopAll(); pull.trigger({ velocity: 0.6 + 0.13 * k, pitch: 3 * k }); } tight = k; } // prettier-ignore
+    { const k = [0.5, 0.75, 0.95].filter((x) => show.springs.tension > x).length; if (k > tight) { pull.stopAll(); pull.trigger({ velocity: 0.55 + 0.12 * k, pitch: 2 * k - 3 }); any(hand.creak, 0.25 + 0.15 * k, -9 + k); } tight = k; } // prettier-ignore
   };
   const drop = (): void => {
     if (pulling) {
       const s = show.springs, x = s.grip.x + s.lean.x, y = s.grip.y + s.lean.y, tap = moved < 6 && s.hooks.length > 0; pull.stopAll(); // prettier-ignore
       // let go among the roots she stays hanging there; let go over her face she springs back
       if (soft() && s.hooks.length < 6 && ((x + 0.4) / 17) ** 2 + ((y - 3.4) / 33) ** 2 > 1 && s.tension > 0.3) {
-        s.hang(); any(hand.creak, 0.7, 2 + s.hooks.length); any(hand.knock, 0.6, -2); // prettier-ignore
+        s.hang(); any(hand.litter, 0.7, -2); any(hand.creak, 0.45, 3); // prettier-ignore
         show.forest.brush(ray.ray.direction, way.set(-s.lean.x, -s.lean.y).normalize().multiplyScalar(5), show.time, false);
-      } else { s.release(); if (tap) popping = 0; else once(letGo); } // a touch lets all of it go // prettier-ignore
+      } else { s.release(); if (tap) { popping = 0.15; show.vines.loosen(); any(hand.creak, 0.6, 5); } else once(letGo); } // a touch lets all of it go // prettier-ignore
     }
     pulling = pressed = false;
     canvas.style.cursor = "";
@@ -83,14 +83,14 @@ export function listen(show: Show, canvas: HTMLCanvasElement): (dt: number) => v
   /** Water: rings where it is touched, a swish where the hand is quick. */
   const wade = (force: number, v = 0): void => {
     if (!ray.ray.intersectPlane(sea, spot) || spot.length() > 420) return;
-    show.lake.touch(show.time, spot.x, spot.z, force);
+    show.lake.touch(show.time, spot.x, spot.z, force); if (force > 0.3) show.breakImage();
     if (v > 2.4 && ready(groaned, 0.7)) { groaned = heard = now; any(hand.swirl, Math.min(1, v / 6)); } // prettier-ignore
     else if (ready(heard, 0.13)) { heard = now; any(hand.ripple, Math.min(1, 0.35 + force), -4 + 8 * Math.random()); } // prettier-ignore
   };
   /** Stone: what is carved there glows for a while. */
   const feel = (): void => {
     if (stroke(0.09) === null || !ray.ray.intersectBox(room, spot)) return;
-    show.chamber.touch(spot); if (ready(heard, 0.24)) { heard = now; any(hand.stone, 0.5 + 0.5 * Math.random(), -3 + 6 * Math.random()); } // prettier-ignore
+    show.chamber.touch(spot); if (ready(heard, 0.24)) { heard = now; any(hand.stone, 0.2 + 0.2 * Math.random(), -4 + 5 * Math.random()); } // prettier-ignore
   };
 
   canvas.addEventListener("pointerdown", (e) => {
@@ -130,11 +130,15 @@ export function listen(show: Show, canvas: HTMLCanvasElement): (dt: number) => v
   window.addEventListener("keydown", (e) => { if (e.key === "ArrowLeft") show.turn = -1; if (e.key === "ArrowRight") show.turn = 1; }); // prettier-ignore
 
   let hitAt = 0;
-  show.swarm.onHit = (k) => { const s = hits[Math.floor(Math.random() * hits.length)]; hitAt++; s.trigger({ velocity: 0.35 + 0.65 * k }); }; // prettier-ignore
+  let struckAt = 0; show.swarm.onHit = (k) => { const n = performance.now(); if (k < 0.16 || n - struckAt < 55 + 90 * (1 - k)) return; struckAt = n; const s = hits[Math.floor(Math.random() * hits.length)]; hitAt++; s.trigger({ velocity: 0.35 + 0.65 * k }); }; // prettier-ignore
+  show.vines.onTight = () => { any(hand.creak, 0.9, -7); any(hand.knock, 0.45, -9); };
+  show.onDip = () => { engine.weight.trigger(); engine.plunge.trigger(); engine.spray.trigger(); setTimeout(() => engine.under.trigger(), 320); }; // the weight, the splash, the drops: all of it at once // prettier-ignore
+  show.onGather = () => engine.rise.trigger();
+  show.onWin = (who, byHand) => { const v = byHand ? 0.9 : 0.4; if (who === 0) { any(hand.stone, v, -8); any(hand.knock, 0.6 * v, -8); } else if (who === 2) { letGo.stopAll(); letGo.trigger({ velocity: 0.55 * v, pitch: -4 }); } else any(hand.breath, v, 0); }; // prettier-ignore
   show.swarm.onRoll = () => once(roll);
   show.swarm.magnet.onPluck = (load) => { const n = performance.now(); if (n - plucked < 45) return; plucked = n; hits[Math.floor(Math.random() * hits.length)].trigger({ velocity: 0.22, pitch: 5 + Math.min(9, load * 0.2) }); }; // prettier-ignore
-  show.swarm.magnet.onHome = (k, x, y) => { show.struck = Math.min(1, show.struck + 0.12 * k); show.shove(-x * 0.12 * k, -(y - 3) * 0.04 * k, -5.5 * k); };
-  show.shell.onBurst = () => engine.finale.trigger();
+  let slammed = 0; show.swarm.magnet.onHome = (k, x, y) => { { const n = performance.now(); if (k > 0.35 && n - slammed > 110) { slammed = n; any(hand.knock, 0.5 + 0.5 * k, -11); } } show.struck = Math.min(1, show.struck + 0.12 * k); show.shove(-x * 0.12 * k, -(y - 3) * 0.04 * k, -5.5 * k); };
+  show.shell.onBurst = () => { any(blow.run, 1, 5); engine.finale.trigger(); };
   show.shell.onBreak = (pieces) => { if (pieces) any(glass.break, Math.min(1, 0.45 + pieces * 0.08)); }; // prettier-ignore
   show.chamber.verse.say = speak; show.chamber.verse.length = spoken; // prettier-ignore
   let splashed = 0;
@@ -146,9 +150,9 @@ export function listen(show: Show, canvas: HTMLCanvasElement): (dt: number) => v
     if (pressed && soft()) drag();
     else if (pulling) drop();
     // one after another they snap back, and the last one opens the song again
-    if (show.springs.hooks.length && show.time >= CUE.surge && popping < 0) popping = 0;
-    if (popping >= 0 && (popping -= dt) < 0) { const s = show.springs, n = s.hooks.length; if (s.drop()) { letGo.stopAll(); letGo.trigger({ velocity: n === 1 ? 1 : 0.7, pitch: n === 1 ? -4 : n - 1 }); show.shove(0, 0, n === 1 ? -26 : -9); popping = n > 1 ? 0.09 : -1; } else popping = -1; } // prettier-ignore
-    { const s = show.springs, e = show.shell.burstAt < 0 ? 9 : show.time - show.shell.burstAt, k = soft() ? Math.min(1, (pulling ? s.tension : 0) + 0.17 * s.hung) : e < 0.98 ? 0.85 : 0; // the song holds its breath while the glass hangs
+    if (show.springs.hooks.length && show.time >= CUE.surge && popping < 0) { popping = 0.1; show.vines.loosen(); }
+    if (popping >= 0 && (popping -= dt) < 0) { const s = show.springs, n = s.hooks.length; if (s.drop()) { letGo.stopAll(); letGo.trigger({ velocity: n === 1 ? 1 : 0.6, pitch: n === 1 ? -8 : n - 5 }); if (n === 1) any(hand.knock, 0.8, -14); show.shove(0, 0, n === 1 ? -26 : -9); popping = n > 1 ? 0.09 : -1; } else popping = -1; } // prettier-ignore
+    { const s = show.springs, e = show.shell.burstAt < 0 ? 9 : show.time - show.shell.burstAt, k = soft() ? Math.min(1, (pulling ? s.tension : 0) + 0.38 * s.hung) : e < 0.98 ? 0.85 : 0.8 * show.sunk; // the song holds its breath while the glass hangs
        closed += (k - closed) * (1 - Math.exp(-dt * (k > closed ? 9 : 30))); skin.frequency.setTargetAtTime(22000 * 0.016 ** closed, engine.core.context.currentTime, 0.012); skin.Q.setTargetAtTime(9 * closed, engine.core.context.currentTime, 0.012); } // prettier-ignore
     // the light hangs between the visitor and her
     plane.setFromNormalAndCoplanarPoint(show.camera.getWorldDirection(new THREE.Vector3()).negate(), show.camera.position.clone().setLength(30));
@@ -180,6 +184,7 @@ export function listen(show: Show, canvas: HTMLCanvasElement): (dt: number) => v
     else if (brittle()) { if (wasMoved) canvas.style.cursor = over ? "pointer" : ""; } // prettier-ignore
     else if (!soft() && !inside() && !pressed) canvas.style.cursor = "";
     const moving = wasMoved; wasMoved = false; // prettier-ignore
+    { const V = show.chamber.verse; afterwards(show.time > CUE.turn, show.time < CUE.chamber ? 0 : Math.max(V.face, 1 - V.free.length / V.lines.length), V.voice); }
     if (inside()) {
       const face = !pressed && ray.intersectObject(show.chamber.portrait, false).length > 0;
       show.chamber.near = face; if (moving && !face && !pressed) feel();

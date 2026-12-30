@@ -25,8 +25,8 @@ export const CUE = {
   shakeAgain: 120,
   rise: 124,
   turn: 127,
-  /** The stone chamber. */
-  chamber: 129,
+  /** The stone chamber: long after the last note, when her face of letters is whole. The song is over by then. */
+  chamber: 136.6,
 } as const;
 
 /** The magnet lets go of the iron and draws it back, without a click: five times, as in the first release, evenly over its age and on the beat. */
@@ -35,6 +35,11 @@ export const RELEASE = [3.849, 9.519, 15.188, 20.857, 26.526] as const;
 /** For a tenth of a second the light behind her goes out. */
 export const BLINK = [98.4, 100.25, 102.1, 103.95, 120, 120.8, 121.6, 122.4, 124] as const;
 export const BLINK_LENGTH = 0.1;
+
+/** Where the arrangement turns inside an age: the magnet tightens twice; the voice says its last "light"; the groove comes in under the glass, and draws back. */
+export const TURN = { tight: 15.1, tighter: 22.7, melt: 25.4, strain: 52.9, last: 59.7, groove: 83.2, withdraw: 97.0 } as const;
+/** How near the lens stands, as a part of its distance: it only ever goes straight in, and starts afresh where the picture is white, black or changes. */
+export const NEAR: readonly (readonly [number, number])[] = [[11.7, 1], [16.9, 0.87], [22.7, 0.87], [28.5, 0.79], [29.49, 0.79], [29.52, 1], [52.9, 1], [58.7, 0.92], [63.8, 0.84], [65.4, 0.84], [65.6, 1], [83.18, 1], [83.75, 0.86], [97, 0.80], [98.39, 0.80], [98.5, 0.88], [111.5, 0.78], [113.45, 0.78], [113.5, 1]];
 
 export const SONG_LENGTH = 128.52;
 
