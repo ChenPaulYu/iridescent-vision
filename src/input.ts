@@ -12,7 +12,7 @@ export function listen(show: Show, canvas: HTMLCanvasElement): (dt: number) => v
   let pressed = false, pulling = false, moved = 0, wasMoved = false, over = false, song = 0, pinch = 0, lastTap = 0; // prettier-ignore
   const aim = (e: PointerEvent): void => { at.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(at, show.camera); }; // prettier-ignore
   const iron = (): boolean => show.time < CUE.soften, soft = (): boolean => show.time >= CUE.soften && show.time < CUE.glass, inside = (): boolean => show.time >= CUE.chamber; // prettier-ignore
-  const { pull, letGo, fly, hum, hits, roll, glass, hand, field } = engine;
+  const { pull, letGo, fly, hum, hits, roll, glass, hand, field, rustle } = engine;
 
   const drag = (): void => {
     // she follows the hand on a plane ten units in front of her
@@ -42,27 +42,25 @@ export function listen(show: Show, canvas: HTMLCanvasElement): (dt: number) => v
     inv.copy(show.mask.matrixWorld).invert(); if (show.shell.strike(hit.applyMatrix4(inv), ray.ray.direction.clone().transformDirection(inv))) any(glass.crack, 0.7 + 0.3 * Math.random()); // prettier-ignore
   };
   // ---- what the hand stirs in passing
-  const last = new THREE.Vector2(), way = new THREE.Vector2(), spot = new THREE.Vector3(), sea = new THREE.Plane(new THREE.Vector3(0, 1, 0), -LEVEL), room = new THREE.Box3(new THREE.Vector3(-200, -140, -200), new THREE.Vector3(200, 140, 200)); // prettier-ignore
-  let now = 0, stirred = -9, since = 0, heard = 0, groaned = 0, held = 0, sighed = 0; // prettier-ignore
+  const last = new THREE.Vector2(), seen = new THREE.Vector2(), way = new THREE.Vector2(), spot = new THREE.Vector3(), sea = new THREE.Plane(new THREE.Vector3(0, 1, 0), -LEVEL), room = new THREE.Box3(new THREE.Vector3(-200, -140, -200), new THREE.Vector3(200, 140, 200)); // prettier-ignore
+  let now = 0, stirred = -9, since = 0, heard = 0, groaned = 0, knocked = 0, shed = 0, speed = 0, held = 0, sighed = 0; // prettier-ignore
   /** Not more often than every `gap` seconds. */
   const ready = (then: number, gap: number): boolean => now - then > gap;
   const wet = (): boolean => show.time >= CUE.glass + 1 && show.time < CUE.chamber;
-  /** Notes that belong to the song whatever it plays: A, B, D and E, low on the left and high on the right. */
-  const NOTES = [-5, 0, 2, 5, 7, 12, 14, 17, 19];
   /** How far the hand has gone across the picture since the last stroke, and how fast; null while that is too little. */
   const stroke = (least: number): number | null => {
     way.set((at.x - last.x) * show.camera.aspect, at.y - last.y); const l = way.length(); if (l < least) return null; // prettier-ignore
     const v = l / Math.max(0.016, now - since); last.copy(at); since = now; return v; // prettier-ignore
   };
-  /** Roots: each part of the picture has its own, so the same place always answers with the same voice. */
-  const strum = (): void => {
-    const v = stroke(0.07); if (v === null || v < 0.25 || show.meets(ray)) return; // prettier-ignore
-    const f = Math.min(1, v / 3.2), cell = Math.floor((at.x + 1) * 9), kind = Math.abs(Math.sin(cell * 127.1 + 3.7) * 43758.5) % 1; // prettier-ignore
-    show.forest.brush(ray.ray.direction, way.normalize().multiplyScalar(2.5 + 6.5 * f), show.time);
-    if (!ready(heard, 0.085)) return; heard = now; // prettier-ignore
-    if (kind < 0.2 && ready(groaned, 1.4)) { groaned = now; any(hand.creak, 0.45 + 0.55 * f, -2 + 4 * Math.random()); } // prettier-ignore
-    else if (kind < 0.62) any(hand.pluck, 0.35 + 0.6 * f, NOTES[Math.min(8, Math.floor((at.x + 1) * 4.5))]);
-    else any(hand.brush, 0.35 + 0.65 * f, -3 + 6 * Math.random());
+  /** Roots: they are pushed aside, swing back in their own time, knock against one another and shed bits of bark. */
+  const push = (): void => {
+    if (!ready(heard, 0.2)) return;
+    const v = stroke(0.05); if (v === null || v < 0.2) return; // prettier-ignore
+    const f = Math.min(1, v / 3); heard = now; // prettier-ignore
+    show.forest.brush(ray.ray.direction, way.normalize().multiplyScalar(2.5 + 9 * f), show.time);
+    if (f > 0.3 && ready(knocked, 0.45 + 0.5 * Math.random())) { knocked = now; any(hand.knock, 0.3 + 0.7 * f, -3 + 5 * Math.random()); } // prettier-ignore
+    if (f > 0.45 && ready(groaned, 2.6)) { groaned = now; any(hand.creak, 0.3 + 0.5 * f, -3 + 4 * Math.random()); } // prettier-ignore
+    if (f > 0.5 && ready(shed, 1.8)) { shed = now; any(hand.litter, 0.4 + 0.6 * f, -2 + 4 * Math.random()); } // prettier-ignore
   };
   /** Water: rings where it is touched, a swish where the hand is quick. */
   const wade = (force: number, v = 0): void => {
@@ -132,7 +130,14 @@ export function listen(show: Show, canvas: HTMLCanvasElement): (dt: number) => v
     held = pressed && iron() ? held + dt : 0; const m = show.swarm.magnet.hand, was = m.on; m.on = held > 0.28; // prettier-ignore
     if (m.on) { inv.copy(show.mask.matrixWorld).invert(); spot.copy(show.hand).applyMatrix4(inv); m.x = spot.x; m.y = spot.y; m.z = spot.z; if (!was) field.trigger({ loop: true, loopStart: 0.5, loopEnd: 4.5 }); } // prettier-ignore
     else if (field.cells.activeVoices.value > 0) field.stopAll();
-    if (wasMoved && show.time < CUE.surge && !(pressed && soft())) strum();
+    // the rustle is as loud as the hand is quick, and lasts as long as it moves among them
+    speed += (Math.hypot((at.x - seen.x) * show.camera.aspect, at.y - seen.y) / Math.max(dt, 0.004) - speed) * (1 - Math.exp(-dt * 10)); seen.copy(at);
+    if (wasMoved || show.time >= CUE.surge) show.among = show.time > 1 && show.time < CUE.surge && !pulling && !m.on && show.meets(ray) === null; // prettier-ignore
+    else if (now - stirred > 2.5) show.among = false;
+    const loud = show.among ? Math.min(1, speed / 2.4) ** 0.8 : 0, r = rustle.params.volume; r.value += (0.62 * loud - r.value) * (1 - Math.exp(-dt * (loud > r.value ? 14 : 3.5))); // prettier-ignore
+    if (loud > 0.03 && rustle.cells.activeVoices.value === 0) rustle.trigger({ loop: true, loopStart: 0.5, loopEnd: 5.1, offset: 0.5 + 4 * Math.random() });
+    else if (r.value < 0.002 && rustle.cells.activeVoices.value > 0) rustle.stopAll();
+    if (wasMoved && show.among) push();
     else if (wasMoved && wet() && !(brittle() && over)) { const v = stroke(0.06); if (v !== null && v > 0.2) wade(Math.min(0.3, 0.07 + 0.05 * v), v); } // prettier-ignore
     // the bare head breathes when a hand comes close
     if (show.time > CUE.flake + 2.6 && show.time < CUE.turn && show.company && ready(sighed, 3.6)) { spot.copy(show.face.position).project(show.camera); if (Math.hypot((spot.x - at.x) * show.camera.aspect, spot.y - at.y) < 0.55) { sighed = now; any(hand.breath, 0.9); } } // prettier-ignore

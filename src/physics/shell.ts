@@ -100,8 +100,9 @@ export class Shell {
 
   to(t: number): void {
     if (t < this.clock - 1e-4) this.reset();
-    // as long as nothing has touched it, the glass only goes along
-    if (!this.struck.length && !this.knocks.some((k) => k.at > this.begin && k.at <= t)) { this.frame(t); this.clock = t; const a = new THREE.Vector3(); for (let i = 0; i < this.count; i++) { a.set(this.c[i * 3], this.c[i * 3 + 1], this.c[i * 3 + 2]).applyMatrix4(this.head).toArray(this.p, i * 3); this.turn.toArray(this.q, i * 4); } return; } // prettier-ignore
+    // until the first blow the glass only goes along
+    const first = Math.min(...[...this.knocks, ...this.struck].map((k) => (k.at > this.begin ? k.at : Infinity))) - 1 / 60;
+    if (this.clock < first) { this.clock = Math.min(t, first); this.frame(this.clock); const a = new THREE.Vector3(); for (let i = 0; i < this.count; i++) { a.set(this.c[i * 3], this.c[i * 3 + 1], this.c[i * 3 + 2]).applyMatrix4(this.head).toArray(this.p, i * 3); this.turn.toArray(this.q, i * 4); } } // prettier-ignore
     while (this.clock + 1 / 60 <= t + 1e-6) this.step(this.clock + 1 / 60);
   }
   private step(t: number): void {

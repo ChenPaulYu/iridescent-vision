@@ -3,6 +3,7 @@
  * and later be pulled up through the crowns. Light was traced in Blender; here it only gets its colour, its wet shine and the fog.
  */
 import * as THREE from "three";
+import { random } from "../physics/ball";
 import { readTile, type Tile } from "./tubes";
 
 /** Stage units in one metre of forest. */
@@ -10,7 +11,7 @@ export const METRE = 26;
 
 const vertex = /* glsl */ `
 attribute vec4 aOut; attribute vec2 aStand; attribute float aSize; attribute vec4 aLight;
-uniform float uTime, uPixel, uTension, uFrame, uClick; uniform vec3 uHer, uHand; uniform vec2 uHandPull; uniform vec4 uStroke[4]; uniform vec2 uPush[4]; uniform int uStrokes; uniform float uNow;
+uniform float uTime, uPixel, uTension, uFrame, uClick; uniform vec3 uHer, uHand; uniform vec2 uHandPull; uniform vec4 uStroke[8]; uniform vec2 uPush[8]; uniform vec3 uReachWay; uniform float uReach, uBreath; uniform int uStrokes; uniform float uNow;
 centroid varying vec3 vN, vP; centroid varying vec2 vUv; centroid varying vec4 vL; centroid varying float vThin, vDepth;
 #include <common>
 void main() {
@@ -24,13 +25,21 @@ void main() {
   c.z += loose * .22 * sin(uTime * .47 + c.y * .04 + ph * 2.);
   // she parts the roots, and what bends under her pull goes taut
   vec3 q = (c - uHer) / vec3(15., 31., 17.); float r = length(q);
-  if (r < 1.6) { float k = 1. - smoothstep(.55, 1.6, r); vec2 st = (im * vec4(aStand.x, 0., aStand.y, 1.)).xz, d = normalize(q.xz * vec2(1., .8) + vec2(st.x < uHer.x ? -.22 : .22, 0.)); c.xz += d * k * 9. * (1. + .25 * uTension); }
+  if (r < 1.6) { float k = 1. - smoothstep(.55, 1.6, r); vec2 st = (im * vec4(aStand.x, 0., aStand.y, 1.)).xz, d = normalize(q.xz * vec2(1., .8) + vec2(st.x < uHer.x ? -.22 : .22, 0.)); c.xz += d * k * 9. * (1. + .25 * uTension + uBreath * (.5 * sin(uTime * .84) + .5 * sin(uTime * .84 + c.z * .045 - c.y * .03))); } // the way she is in is alive: it widens and closes, and the squeeze runs along it
   // nothing may stand between the lens and her: roots that cross the line of sight are bent aside
   vec3 eye = cameraPosition, ax = uHer - eye; float len = length(ax), al = dot(c - eye, ax) / (len * len); float d = max(al, 0.) * len, wide = d * uFrame, door = smoothstep(7., 46., len - d), gap = max(wide * (.80 + .14 * sin(aLight.w * 40.)), 20.) * door;
   vec2 dir = normalize(ax.xz + vec2(1e-4, 0.)), perp = vec2(-dir.y, dir.x), stand = (im * vec4(aStand.x, 0., aStand.y, 1.)).xz; float rx = dot(c.xz - eye.xz, perp), mid_ = dot(stand - eye.xz, perp), sd = mid_ < 0. ? -1. : 1.; float slip = mix(1., smoothstep(.4, 7., abs(mid_)), clamp(gap / 6., 0., 1.)); /* a strand on the line itself thins to nothing, so that it can change sides unseen */ c.xz += perp * (sd * sqrt(rx * rx + gap * gap) - rx); // the curtain opens like a door, whichever side the lens comes from
   vec3 h = c - uHand; float hk = exp(-dot(h, h) / 620.) * uTension; c.xy += uHandPull * hk * (.35 + .65 * loose);
-  // a hand that brushes past: what it touches is carried along, springs back and swings, thin roots quicker and longer; it runs on to their neighbours
-  for (int i = 0; i < uStrokes; i++) { vec3 o = c - eye; float al = dot(o, uStroke[i].xyz); if (al < 0.) continue; vec3 off = o - uStroke[i].xyz * al; float d2 = off.x * off.x + off.z * off.z + off.y * off.y * .22, R = 9. + al * .085, g = exp(-d2 / (R * R)), e = uNow - uStroke[i].w - sqrt(d2) * .010; if (g < .01 || e < 0.) continue; c.xy += uPush[i] * (.22 + .78 * loose) * g * exp(-e * mix(3.6, 2.0, loose)) * sin(e * mix(9., 17., loose)); }
+  // Wood, not rubber: a root gives way along its whole length, the thin ones far, the old ones hardly at all, and each in its own time.
+  if (uReach > .001 || uStrokes > 0) {
+    float thick = aSize * ${METRE.toFixed(1)}, give = .30 / (.24 + thick) * (kind < .5 ? .35 : 1.), own = fract(aLight.w * 7.31 + aStand.x * 3.17), tall = 17. + 16. * min(thick, 1.); vec3 e0 = c - cameraPosition; float far = -(viewMatrix * vec4(c, 1.)).z;
+    // the hand holds them aside for as long as it is there
+    { vec3 h = uReachWay * (far / max(-(mat3(viewMatrix) * uReachWay).z, .05)); vec2 o = e0.xy - h.xy; float R = 4.5 + far * .032, w = max(0., 1. - abs(o.x) / R) * exp(-o.y * o.y / (tall * tall)); c.x += o.x / (abs(o.x) + .5) * w * R * .62 * min(give, 1.1) * uReach; c.z -= w * w * 3.5 * min(give, 1.) * uReach; }
+    // what it has let go of swings to rest like something heavy that hangs, and knocks its neighbours on
+    for (int i = 0; i < uStrokes; i++) { vec3 h = uStroke[i].xyz * (far / max(-(mat3(viewMatrix) * uStroke[i].xyz).z, .05)); vec2 o = e0.xy - h.xy; float R = 6. + far * .045, g = exp(-o.x * o.x / (R * R) - o.y * o.y / (tall * tall * 1.7)); if (g < .01) continue;
+      float e = uNow - uStroke[i].w - .10 * own - abs(o.x) * .016; if (e < 0.) continue; float period = mix(1.5, 2.7, own) + min(thick, 2.) * .9, swing = (1. - exp(-7. * e)) * exp(-e * (.95 + .5 * own)) * cos(6.2832 * e / period);
+      c.xy += uPush[i] * vec2(1., .12) * give * g * swing; c.z += (own - .5) * length(uPush[i]) * give * g * swing * .7; c.x += step(1.5, kind) * .10 * sin(e * 21. + own * 40. + c.y * .5) * exp(-3.2 * e) * g * length(uPush[i]) * .4; }
+  }
   vec4 mv = viewMatrix * vec4(c, 1.);
   float px = -mv.z * uPixel, r0 = slip * aSize * ${METRE.toFixed(1)}, rr = max(r0, px * 1.05);
   vThin = clamp(r0 / rr, 0., 1.);
@@ -41,7 +50,7 @@ void main() {
 
 const fragment = /* glsl */ `
 uniform sampler2D uBark, uBarkN, uFine, uFineN;
-uniform vec3 uKey, uSky, uFog, uGlow, uMist, uMid; uniform vec2 uScale; uniform float uFogDensity, uWet, uFade, uDim; uniform vec3 uLamp, uLampColor, uMoon, uMoonColor;
+uniform vec3 uKey, uSky, uFog, uGlow, uMist, uMid; uniform vec2 uScale; uniform float uFlesh, uFront; uniform float uFogDensity, uWet, uFade, uDim; uniform vec3 uLamp, uLampColor, uMoon, uMoonColor;
 centroid varying vec3 vN, vP; centroid varying vec2 vUv; centroid varying vec4 vL; centroid varying float vThin, vDepth;
 #include <common>
 vec3 bend(vec3 n, vec3 p, vec2 uv, vec3 t) { // normal map without stored tangents
@@ -80,13 +89,32 @@ void main() {
   float fog = 1. - exp(-pow(max(vDepth - uMid.z, 0.) * uFogDensity, 1.35));
   // moonlit mist stands behind the gate and shows the gaps between the roots
   vec2 dc = vP.xy / vDepth - uMid.xy; vec3 air = uFog + uMist * exp(-dot(dc, dc) * vec2(9., 5.).x) ; col = mix(col, air, fog);
+  // the second age is warm: the colour goes out from her with the ring of light and stays
+  if (uFlesh > .001) {
+    float at = length(dc) + .05 * sin(vP.y * .11 + vL.w * 6.) - uFront, in_ = uFlesh * smoothstep(.10, -.14, at), l = dot(col, vec3(.30, .38, .32)), deep = exp(-dot(dc, dc) * 5.);
+    vec3 warm = l * mix(vec3(1.95, .50, .92), vec3(2.15, .82, .98), smoothstep(.0, .35, l)) + vec3(.060, .008, .024) * deep * (.35 + .65 * fog) + vec3(.55, .16, .24) * pow(1. - max(dot(n, v), 0.), 3.) * l; // wet and red within, rose where the light lies on it
+    col = mix(col, warm, in_) + uFlesh * vec3(.55, .20, .42) * exp(-at * at * 260.) * (.12 + l) * smoothstep(1.3, .2, uFront);
+  }
   gl_FragColor = vec4(col * uDim, vThin * uFade);
 }`;
+
+const BITS = 36;
+function litter(uniforms: Record<string, THREE.IUniform>): THREE.InstancedMesh {
+  const g = new THREE.PlaneGeometry(1, 1), n = BITS * 8, r = random(17); // prettier-ignore
+  g.setAttribute("aBit", new THREE.InstancedBufferAttribute(Float32Array.from({ length: n * 4 }, r), 4)); g.setAttribute("aWhich", new THREE.InstancedBufferAttribute(Float32Array.from({ length: n }, (_, i) => i % 8), 1)); // prettier-ignore
+  const m = new THREE.ShaderMaterial({ uniforms, side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `attribute vec4 aBit; attribute float aWhich; uniform vec4 uStroke[8]; uniform vec2 uPush[8]; uniform float uNow; varying float vA; varying vec3 vN; varying vec2 q;
+      void main() { int i = int(aWhich + .5); float e = uNow - uStroke[i].w - aBit.w * .5, life = 1.6 + 1.4 * aBit.y; q = position.xy; vA = 0.; gl_Position = vec4(0., 0., 3., 1.); if (e < 0. || e > life || length(uPush[i]) * .11 < aBit.w) return;
+        float far = 62. + 66. * aBit.z; vec3 way = uStroke[i].xyz, p = cameraPosition + way * (far / max(-(mat3(viewMatrix) * way).z, .05)); p += vec3((aBit.x - .5) * 15., (aBit.y - .2) * 16., 0.) + vec3(uPush[i] * .25 * (1. - exp(-3. * e)), 0.); float heavy = .4 + aBit.x; p.y -= 13. * heavy * (e - (1. - exp(-2.2 * e)) / 2.2); p.x += (1.4 - heavy) * 1.1 * sin(e * (3. + 3. * aBit.z) + aBit.x * 30.);
+        float a = e * (2. + 7. * aBit.y) + aBit.x * 6.3, b = e * (3. + 5. * aBit.x), s = .22 + .50 * aBit.z * aBit.y; vec3 u = vec3(cos(a), sin(a), 0.), w = vec3(-sin(a) * cos(b), cos(a) * cos(b), sin(b)); vN = normalize(mat3(viewMatrix) * cross(u, w)); vA = min(1., e * 8.) * min(1., (life - e) * 2.5); gl_Position = projectionMatrix * viewMatrix * vec4(p + (u * position.x * 1.8 + w * position.y) * s * vA, 1.); }`,
+    fragmentShader: /* glsl */ `varying float vA; varying vec3 vN; varying vec2 q; uniform vec3 uKey, uMoonColor; void main() { if (length(q * vec2(1., 1. + 1.2 * abs(q.x))) > .5) discard; float l = abs(dot(normalize(vN), normalize(vec3(-.5, .7, .5)))); gl_FragColor = vec4(vec3(.075, .066, .125) * (uKey * .35 + uMoonColor * l * .55), 1.); }` }); // prettier-ignore
+  const mesh = new THREE.InstancedMesh(g, m, n); mesh.frustumCulled = false; mesh.visible = false; return mesh; // prettier-ignore
+}
 
 export class Forest {
   readonly group = new THREE.Group();
   readonly uniforms = {
-    uTime: { value: 0 }, uPixel: { value: 0.001 }, uClick: { value: 0 }, uFrame: { value: 0.6 }, uTension: { value: 0 }, uStroke: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 0, -99)) }, uPush: { value: Array.from({ length: 4 }, () => new THREE.Vector2()) }, uStrokes: { value: 0 }, uNow: { value: 0 }, uHer: { value: new THREE.Vector3(0, 3, 0) }, uHand: { value: new THREE.Vector3(0, 0, -999) }, uHandPull: { value: new THREE.Vector2() },
+    uTime: { value: 0 }, uPixel: { value: 0.001 }, uClick: { value: 0 }, uFrame: { value: 0.6 }, uTension: { value: 0 }, uStroke: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, -99)) }, uPush: { value: Array.from({ length: 8 }, () => new THREE.Vector2()) }, uStrokes: { value: 0 }, uReachWay: { value: new THREE.Vector3(0, 0, -1) }, uReach: { value: 0 }, uBreath: { value: 0 }, uFlesh: { value: 0 }, uFront: { value: 0 }, uNow: { value: 0 }, uHer: { value: new THREE.Vector3(0, 3, 0) }, uHand: { value: new THREE.Vector3(0, 0, -999) }, uHandPull: { value: new THREE.Vector2() },
     uBark: { value: null as THREE.Texture | null }, uBarkN: { value: null as THREE.Texture | null }, uFine: { value: null as THREE.Texture | null }, uFineN: { value: null as THREE.Texture | null },
     uKey: { value: new THREE.Color(0.62, 0.52, 1) }, uSky: { value: new THREE.Color(0.1, 0.09, 0.2) }, uFog: { value: new THREE.Color(0.0028, 0.0024, 0.0085) }, uGlow: { value: new THREE.Color(0.3, 0.25, 0.6) }, uMist: { value: new THREE.Color(0, 0, 0) }, uMid: { value: new THREE.Vector3() },
     uScale: { value: new THREE.Vector2(1, 1) }, uFogDensity: { value: 0.0058 }, uWet: { value: 0.8 }, uFade: { value: 1 }, uDim: { value: 1 }, uLamp: { value: new THREE.Vector3() }, uLampColor: { value: new THREE.Color(0, 0, 0) }, uMoon: { value: new THREE.Vector3() }, uMoonColor: { value: new THREE.Color() },
@@ -106,15 +134,18 @@ export class Forest {
     this.uniforms.uScale.value.set(k, s);
     const material = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: vertex, fragmentShader: fragment, alphaToCoverage: true, side: THREE.FrontSide });
     for (const g of this.tile.curtains) {
-      const pair = g.map((x) => { const mesh = new THREE.InstancedMesh(x, material, 24); mesh.frustumCulled = false; this.group.add(mesh); return mesh; }); // prettier-ignore
+      this.group.add(this.litter); const pair = g.map((x) => { const mesh = new THREE.InstancedMesh(x, material, 24); mesh.frustumCulled = false; this.group.add(mesh); return mesh; }); // prettier-ignore
       this.meshes.push(pair);
     }
   }
 
+  /** Bits of bark and dry leaf that are shaken loose where a hand has passed. */
+  readonly litter = litter(this.uniforms);
   private next = 0;
   /** A hand passes through the roots along `ray`, with this push, at song time `t`. */
   brush(ray: THREE.Vector3, push: THREE.Vector2, t: number): void {
-    const u = this.uniforms, i = this.next++ % 4; u.uStroke.value[i].set(ray.x, ray.y, ray.z, t); u.uPush.value[i].copy(push); // prettier-ignore
+    const u = this.uniforms, i = this.next++ % 8; u.uStroke.value[i].set(ray.x, ray.y, ray.z, t); u.uPush.value[i].copy(push); // prettier-ignore
+    this.litter.visible = true;
   }
   /** `ahead` and `climbed` are metres travelled along the passage and up the roots. */
   place(ahead: number, climbed: number, camera: THREE.PerspectiveCamera, far = 13.5): void {

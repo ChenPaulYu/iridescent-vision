@@ -34,9 +34,9 @@ try {
   await Promise.all([loadSound((d, n) => { sound = d / n; grow(); }), show.load(base, () => { parts++; grow(); })]); // prettier-ignore
   if (!still) {
     await show.warm(frame);
-    // begin at a size this machine can hold, rather than find out in the middle of the song
-    const sharp = (i: number): number => Math.min(devicePixelRatio, steps[i]), cost = show.measure();
-    while (step < steps.length - 1 && cost * (sharp(step) / sharp(0)) ** 2 > 13) step++;
+    // a machine that is far too slow begins smaller; a small lack is made up for while the song runs
+    const sharp = (i: number): number => Math.min(devicePixelRatio, steps[i]), cost = await show.measure(frame);
+    if (cost > 30) while (step < steps.length - 1 && cost * (sharp(step) / sharp(0)) ** 2 > 20) step++;
     if (step) { if (sharp(step) < 1) show.forest.plain = show.lake.plain = true; size(); } // prettier-ignore
   }
 } catch (error) {

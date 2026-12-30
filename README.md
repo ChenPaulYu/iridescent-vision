@@ -10,7 +10,7 @@ An interactive music video that runs in the browser. A goddess is remade by ever
 |---|---|
 | Before | Touch the light to begin. Stay on it and it gathers strength first. |
 | 0:00 | Click to throw off the iron that clings to her; the magnet draws it back. A double click throws all of it. Hold on and it comes to your hand instead. |
-| 0:00 | Brush through the roots: they bend, swing and sound, low on the left and high on the right. |
+| 0:00 | Push through the roots: they give way, swing back in their own time, rustle and knock against each other. |
 | 0:29 | Take hold of her and pull. Let go and she springs back. |
 | 1:08 | Strike the glass: pieces come off where you hit it, and in the end all of it. Move over it to light it and make it sing. The left and right arrow keys turn the view. |
 | 1:08 | Touch the water, or draw your hand through it. |
