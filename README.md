@@ -29,7 +29,7 @@ src/
 ├── her/              her two bodies, and one material for all four ages
 ├── dance.ts          what her body does with single sounds, and where the blows land
 ├── physics/          iron on a magnet, a skin of rubber, a shell of glass: solved sixty times a second
-├── metal/            the lumps that the magnet draws in, and the filings that stand along its lines of force
+├── metal/            the lumps that the magnet draws in
 ├── orbit/            haze, engraved rings, the ring of sparks
 ├── lake/             the black water, its reflection and splashes, and the aisle of giant roots
 ├── ash/              the flakes she burns into

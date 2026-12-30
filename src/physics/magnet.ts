@@ -8,7 +8,7 @@ import { type Lump, random } from "./lump";
 import type { Touch } from "./touch";
 
 /** Where she is magnetic (her own space) and how strongly: crown, temples, jaw, chin, plaits. The eyes, noses and mouths are left free. */
-export const POLES: readonly (readonly [number, number, number, number])[] = [
+const POLES: readonly (readonly [number, number, number, number])[] = [
   [-0.4, 30, 2, 1.5], [-6.5, 27.5, 5, 1.1], [6, 27.5, 5, 1.1], [-0.4, 27, 9, 0.8], [-8.6, 21, 2, 1], [7.8, 21, 2, 1], [-7.2, 14.5, 7, 0.8], [6.6, 14.5, 7, 0.8], [-0.4, 9.5, 11, 0.7],
   [-10.5, 6, 2, 1], [9.7, 6, 2, 1], [-11, -1, 4, 1], [10.2, -1, 4, 1], [-0.4, 4, 12, 0.6], [-9.5, -8, 6, 1], [8.7, -8, 6, 1], [-7, -13.5, 8, 0.9], [6.2, -13.5, 8, 0.9], [-4.5, -19, 8, 1.2], [3.7, -19, 8, 1.2], [-0.4, -23, 6, 1.6], [-0.4, -17.5, 10.5, 0.7],
 ]; // prettier-ignore
@@ -33,7 +33,7 @@ export class Magnet {
   private rnd = random(7);
   /** 1 while she is a magnet, 0 when she no longer is. */
   power = 1;
-  /** The field as the filings feel it: it dies at once and takes a moment to come back. */
+  /** The field as it shows on her: it dies at once and takes a moment to come back. */
   strength = 0;
   /** How far a lump may sink into her: nothing into stone, a little into rubber. */
   give = 0;

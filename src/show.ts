@@ -9,7 +9,6 @@ import { Chamber } from "./chamber/chamber";
 import { Forest } from "./forest/forest";
 import { readShapes, Skin } from "./her/body";
 import { herMaterial, worldUniforms } from "./her/material";
-import { filings } from "./metal/filings";
 import { Swarm } from "./metal/swarm";
 import { Instrument, motes, Sky } from "./orbit/orbit";
 import { BLINK, BLINK_LENGTH, clamp, CUE, decay, keys, mix, ramp, smooth } from "./score";
@@ -56,7 +55,6 @@ export class Show {
   shell!: Shell;
   /** The coarse cage, for finding out what the hand touches. */
   touch!: THREE.Mesh;
-  private filings!: ReturnType<typeof filings>;
   private skin!: Skin;
   private ash!: Flakes;
   private faceAsh!: Flakes;
@@ -97,7 +95,6 @@ export class Show {
     cage.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 3, 0), 90);
     this.touch = new THREE.Mesh(cage);
     this.touch.matrixAutoUpdate = false;
-    this.filings = filings(this.skin.geometry, 16000); this.filings.matrixAutoUpdate = false;
     this.face = new THREE.Mesh(new Skin(faceShape).geometry, herMaterial());
     carve.anisotropy = 8; this.mask.material.uniforms.uCarve.value = this.face.material.uniforms.uCarve.value = carve; // prettier-ignore
     this.mask.material.uniforms.uBehind.value = this.behind.texture; // prettier-ignore
@@ -105,7 +102,7 @@ export class Show {
     this.ash = new Flakes(this.skin.geometry, 3800); this.faceAsh = new Flakes(this.face.geometry, 800); // prettier-ignore
     this.chamber = new Chamber(stone, slopes, portrait);
     { const u = this.forest.uniforms; this.lake = new Lake(u.uBark.value!, u.uBarkN.value!); this.scene.add(this.lake.group); }
-    this.scene.add(this.sky.mesh, this.swarm.group, this.filings, this.face, this.mask, this.instrument.group, this.ash.mesh, this.faceAsh.mesh, this.chamber.group);
+    this.scene.add(this.sky.mesh, this.swarm.group, this.face, this.mask, this.instrument.group, this.ash.mesh, this.faceAsh.mesh, this.chamber.group);
   }
   /** Where a ray meets her, if it does. */
   meets(ray: THREE.Raycaster): THREE.Vector3 | null {
@@ -172,7 +169,7 @@ export class Show {
     else moved = this.iron(t);
     if (moved) this.skin.follow(this.springs.now, this.springs.strain, this.last < 0 || dt === 0 ? undefined : this.springs.wide);
     this.seed.group.visible = false; this.forest.group.visible = !glass; this.sky.mesh.visible = !stone; this.mask.visible = !stone && t < CUE.rise; this.face.visible = !stone; // prettier-ignore
-    this.swarm.group.visible = t > 0.05 && !stone; this.filings.visible = t > 0.05 && t < 30.4; this.dust.visible = !stone; this.instrument.group.visible = glass && !stone; this.chamber.group.visible = stone; // prettier-ignore
+    this.swarm.group.visible = t > 0.05 && !stone; this.dust.visible = !stone; this.instrument.group.visible = glass && !stone; this.chamber.group.visible = stone; // prettier-ignore
     this.ash.mesh.visible = t > CUE.flake && !stone; this.faceAsh.mesh.visible = t > CUE.rise && !stone; // prettier-ignore
     P.white = P.black = P.ripple = P.iris = P.streak = P.ring = 0; P.sat = 1; P.exposure = 1; P.aperture = 0.72; P.grain = 0.05; P.bloom = 0.5; P.knee = 1; P.vignette = 0.62; // prettier-ignore
     if (stone) this.drawChamber(t);
@@ -276,7 +273,6 @@ export class Show {
     U.uClick.value = this.hits(t, 2) * keys(t, [[0, 1.2], [15, 1.2], [15.4, 2.2], [27, 3.6], [29.4, 4.2], [29.5, 1]]); // the drums shake the roots, more as they thicken
     m.uFlash.value = gather * 0.16 + flash * 0.6; m.uCrack.value = keys(t, [[45.33, 0], [45.5, 0.24], [49.2, 0.30], [53, 0.46], [56.8, 0.62], [60.6, 0.88], [61.6, 0.62], [62.6, 0.42], [63.9, 0.22], [64.3, 1.2]]); (m.uBass.value as THREE.Vector4).setScalar(this.hits(t, 0));  // prettier-ignore
     const force = this.swarm.magnet.strength; m.uField.value = hard ? 0 : force * (0.30 + 0.45 * this.hits(t, 0) + 0.8 * gather); // the lines of force glow in the cuts, with the bass
-    { const F = this.filings.material.uniforms; this.mask.updateMatrix(); this.filings.matrix.copy(this.mask.matrix); F.uTime.value = t; F.uForce.value = force * (0.86 + 0.14 * this.hits(t, 1)); F.uGrow.value = smooth((t - 2) / 9) * (1 - smooth((t - CUE.soften) / 0.7)); (F.uKey.value as THREE.Color).copy(m.uKey.value as THREE.Color); (F.uFill.value as THREE.Color).copy(m.uFill.value as THREE.Color); } // prettier-ignore
     // the light in the hand
     const hand = this.handSeen * (t < CUE.soften ? 1 : 0.55); (m.uHandLight.value as THREE.Vector3).copy(this.hand); (m.uHandColor.value as THREE.Color).setRGB(1.5, 1.15, 2.6).multiplyScalar(hand); // prettier-ignore
     U.uLamp.value.copy(this.hand).applyMatrix4(this.camera.matrixWorldInverse); U.uLampColor.value.setRGB(1.1, 0.85, 2).multiplyScalar(hand * 0.9); // prettier-ignore
