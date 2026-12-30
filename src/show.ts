@@ -111,25 +111,22 @@ export class Show {
     sink.dispose();
     this.reset();
   }
-  /** Before the song: only the seed, held by the roots, and what its light reaches. `grown` follows the loading, `near` the hand. */
+  /** Before the song: only the seed in the dark. `grown` follows the loading, `near` the hand. */
   wait(time: number, grown: number, near: number): void {
-    const U = this.forest.uniforms, P = this.post.look; this.waited = time; // prettier-ignore
-    for (const o of this.scene.children) o.visible = o === this.dust || o === this.seed.group || o === this.forest.group;
+    const P = this.post.look; this.waited = time; // prettier-ignore
+    for (const o of this.scene.children) o.visible = o === this.dust || o === this.seed.group;
     const far = this.frame(0, new THREE.Vector3(0, 3, 0), 0, true);
-    U.uMoon.value.set(-96, 118, 92).applyMatrix4(this.camera.matrixWorldInverse); U.uMoonColor.value.setRGB(0.20, 0.17, 0.34).multiplyScalar(grown); // prettier-ignore
-    U.uKey.value.setRGB(0.05, 0.04, 0.09); U.uMist.value.setRGB(0.019, 0.012, 0.050).multiplyScalar(grown); U.uSky.value.setRGB(0.012, 0.010, 0.026); U.uTime.value = time; U.uClick.value = 0; U.uTension.value = 0; U.uHer.value.set(0, 3, 0); U.uMid.value.set(0, 0, far + 26); // prettier-ignore
-    U.uLampColor.value.setRGB(0, 0, 0); this.openSeed(0, grown * (1 + 0.35 * near)); if (this.forest.group.parent) this.forest.place(this.ahead(0), this.climbed(0), this.camera); // prettier-ignore
-    this.dust.material.uniforms.uTime.value = time; this.dust.material.uniforms.uShow.value = 0.25 + 0.5 * grown; worldUniforms.uHaze.value = 0; // prettier-ignore
+    this.openSeed(0, grown * (1 + 0.35 * near), true);
+    this.dust.material.uniforms.uTime.value = time; this.dust.material.uniforms.uShow.value = 0.18 * grown; worldUniforms.uHaze.value = 0; // prettier-ignore
     Object.assign(P, { time, white: 0, black: 0, ripple: 0, iris: 0, streak: 0, sat: 1, exposure: 1.12, aperture: 0.72, grain: 0.05, bloom: 0.62 + 0.25 * near, knee: 1, vignette: 0.62, focus: far - 8, range: 22 });
     this.last = -1;
     this.post.render(this.scene, this.camera);
   }
-  /** The seed lights the roots that hold it. Touched, it bursts: the picture stands behind its light at once. */
-  private openSeed(t: number, glow: number): void {
+  /** The seed waits in the dark. Touched, it bursts: the picture stands behind its light at once. */
+  private openSeed(t: number, glow: number, waiting = false): void {
     const U = this.forest.uniforms, at = new THREE.Vector3(0, 3, 15), open = clamp(t / BURST), pulse = 0.88 + 0.12 * Math.sin((t + this.waited) * 1.35), live = t + this.waited; let size = 1; // prettier-ignore
-    if (t > 0) { const near = 90; this.camera.getWorldDirection(at).multiplyScalar(near).add(this.camera.position); size = (near / 248) * (Math.tan((this.camera.fov * Math.PI) / 360) / Math.tan((15 * Math.PI) / 360)); } // the cut must not change how large it looks // prettier-ignore
-    this.seed.place(at, live, glow, open, size);
-    U.uShut.value = t > 0 ? 0 : 1;
+    if (!waiting) { const near = 90; this.camera.getWorldDirection(at).multiplyScalar(near).add(this.camera.position); size = (near / 248) * (Math.tan((this.camera.fov * Math.PI) / 360) / Math.tan((15 * Math.PI) / 360)); } // the cut must not change how large it looks // prettier-ignore
+    this.seed.place(at, live, glow, open, size, waiting);
     if (open < 1) { const f = glow * pulse * (1 + 7 * smooth(t / 0.25)) * (1 - open) ** 2; U.uLamp.value.set(0, 3, 22).applyMatrix4(this.camera.matrixWorldInverse); U.uLampColor.value.add(new THREE.Color(2.7, 2.0, 8.6).multiplyScalar(f)); } // prettier-ignore
   }
   reset(): void {

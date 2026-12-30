@@ -4,19 +4,11 @@
 html, body { margin: 0; height: 100%; background: #050208; overflow: hidden; overscroll-behavior: none; }
 canvas { position: fixed; inset: 0; display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
 #opening { position: fixed; inset: 0; z-index: 2; color: #cfc2e6; font-family: "Gelasio", Georgia, serif; text-align: center; animation: dawn 2.4s ease-out both; }
-#opening header, #opening footer { position: absolute; left: 6vw; right: 6vw; pointer-events: none; }
-#opening header { top: 11vh; } #opening footer { bottom: max(26px, calc(env(safe-area-inset-bottom) + 14px)); }
-#opening footer::before { content: ""; position: absolute; inset: -30% 0; z-index: -1; background: radial-gradient(ellipse 42% 50%, rgba(5, 2, 10, 0.62), transparent 72%); }
-/* the letters are lit from below, by the seed */
-#opening h1 { margin: 0; font: 400 clamp(23px, 5.6vmin, 68px)/1.2 "Gelasio", Georgia, serif; letter-spacing: 0.34em; text-indent: 0.34em; text-transform: uppercase; color: #d9cbf3; background: linear-gradient(#6f5d93 12%, #cbb8ee 58%, #fbf6ff 88%) 0 0 / 100% 1.2em; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
-#opening p { margin: 0; font-size: clamp(14px, 1.9vmin, 20px); line-height: 1.6; text-shadow: 0 0 14px #05020a, 0 0 4px #05020a; }
-#opening .ask { text-wrap: balance; margin-top: 0.5em; font-style: italic; color: #ab9ac9; }
+#opening h1 { position: absolute; left: 0; right: 0; bottom: max(9vh, calc(env(safe-area-inset-bottom) + 28px)); margin: 0; font: 400 clamp(15px, 2.3vmin, 28px)/1.2 "Gelasio", Georgia, serif; letter-spacing: 0.46em; text-indent: 0.46em; text-transform: uppercase; color: #cbbce6; pointer-events: none; }
 #opening .seed { position: absolute; left: 50%; top: 50%; width: 34vmin; height: 34vmin; margin: -17vmin; padding: 0; border: 0; border-radius: 50%; background: none; cursor: default; -webkit-tap-highlight-color: transparent; }
-#opening .hint { position: absolute; left: 0; right: 0; top: calc(50% + max(17vmin, 12vh)); letter-spacing: 0.26em; text-indent: 0.26em; color: #efe6ff; opacity: 0; transition: opacity 1.4s; pointer-events: none; }
-#opening .foot { margin-top: 1.5em; font-size: 13px; letter-spacing: 0.18em; color: #9d8cbc; }
+#opening .hint { position: absolute; left: 0; right: 0; margin: 0; top: calc(50% + max(17vmin, 12vh)); font-size: clamp(14px, 1.8vmin, 20px); letter-spacing: 0.14em; text-indent: 0.14em; color: #a596c4; opacity: 0; transition: opacity 1.4s; pointer-events: none; }
 #opening.ready .seed { cursor: pointer; } #opening.ready .hint, #opening.failed .hint { opacity: 1; }
 #opening .seed:focus { outline: none; } #opening .seed:focus-visible { outline: 1px solid #cdb6ff; outline-offset: -2vmin; }
 #opening.lit { pointer-events: none; opacity: 0; transition: opacity 1.2s ease; animation: none; }
 @keyframes dawn { from { opacity: 0; } }
-@media (max-height: 560px) { #opening header { top: 5vh; } #opening footer p:not(.foot) br { display: none; } }
 @media (prefers-reduced-motion: reduce) { #opening { animation: none; } }

@@ -39,10 +39,10 @@ export class Seed {
     this.group.add(this.rock, this.air);
   }
   /** `glow` 0 to 1 while loading, a little more under the hand; `open` runs from 0 to 1 once it is touched: it swells, and bursts into light. */
-  place(at: THREE.Vector3, time: number, glow: number, open: number, scale: number): void {
+  place(at: THREE.Vector3, time: number, glow: number, open: number, scale: number, waiting: boolean): void {
     this.uniforms.uAir.value = (1 - open) ** 1.5; const e = 1 - (1 - open) ** 2, swell = e < 0.4 ? 1 + 3.5 * e : 2.4 + 5 * (e - 0.4); this.uniforms.uTime.value = time; this.uniforms.uGlow.value = glow; this.uniforms.uOpen.value = 0.55 * Math.min(1, e * 1.6); this.uniforms.uFade.value = Math.max(0, 1 - Math.max(0, (e - 0.35) / 0.3)) ** 1.5; // prettier-ignore
     const size = (2.6 + 3.6 * Math.min(1, glow)) * swell * scale * (1 + 0.012 * Math.sin(time * 1.35));
     this.rock.scale.setScalar(Math.max(0.001, size)); this.rock.rotation.set(0.25 + 0.12 * Math.sin(time * 0.11), time * 0.07, 0.1);  // prettier-ignore
-    (this.rock.material as THREE.ShaderMaterial).depthTest = open === 0; this.rock.renderOrder = open === 0 ? 1 : 7; this.air.scale.setScalar(74 * scale * (1 + 0.35 * (swell - 1))); this.group.position.copy(at); this.group.visible = open < 1; // prettier-ignore
+    (this.rock.material as THREE.ShaderMaterial).depthTest = waiting; this.rock.renderOrder = waiting ? 1 : 7; this.air.scale.setScalar(74 * scale * (1 + 0.35 * (swell - 1))); this.group.position.copy(at); this.group.visible = open < 1; // prettier-ignore
   }
 }
