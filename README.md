@@ -1,6 +1,6 @@
 # Iridescent Vision
 
-An interactive music video that runs in the browser. A goddess is remade by every age that believed in her: she waits as magnetic stone in a forest of roots and draws iron out of the dark, turns to black rubber when the magnet dies, then to glass over dark water that is flung about until it cracks and leaves her, and flies away. What is left is a stone room with words in the air.
+An interactive music video that runs in the browser. A goddess is remade by every age that believed in her: she waits as magnetic stone in a forest of roots and draws iron out of the dark, turns to garnet rubber when the magnet dies, then to glass over dark water that is flung about until it cracks and leaves her, and flies away. What is left is a stone room with words in the air.
 
 **Live: <https://chenpaulyu.github.io/iridescent-vision/>** (sound on)
 
@@ -37,13 +37,13 @@ src/
 ├── orbit/            haze, engraved rings, the ring of sparks
 ├── lake/             the black water, its reflection and splashes, and the aisle of giant roots
 ├── chamber/          the carved room
-└── stage/post.ts     depth of field, glow, film grain
+└── stage/           depth of field, glow and film grain, and how finely the scene is drawn
 ```
 
 - **The picture is a function of song time.** Any second can be opened directly (`?t=85`), looks the same on every screen, and can be rendered frame by frame. Only what a visitor did is remembered.
 - **The light in the forest was traced in Blender** and is stored per vertex, so the browser draws thousands of roots without computing shadows.
 - **The glass really bends what stands behind it:** the scene is drawn once without the mask, and the mask reads that picture through its own thickness.
-- **Slow machines** lose sharpness first and then the finest roots, never smoothness.
+- **Slow machines** give up the finest roots and reflections before the mask loses sharpness, and get back what they gave up when there is time for it.
 
 ## Work on it
 
