@@ -100,7 +100,7 @@ void main() {
   // and where they were touched something warm runs along them, up and down
   if (uFlesh > .5) for (int i = 0; i < uStrokes; i++) {
     float e = uNow - uStroke[i].w; if (e < 0. || e > 3.2) continue;
-    vec3 h = mat3(viewMatrix) * uStroke[i].xyz; vec2 q = vP.xy / vDepth - h.xy / max(-h.z, .05); float own = fract(vL.w * 7.31), run = abs(q.y) - e * (.09 + .10 * own), tail = run > 0. ? exp(-run * run * 9000.) : .35 * exp(run * 9.) + .65 * exp(run * 34.);
+    vec3 h = mat3(viewMatrix) * uStroke[i].xyz; vec2 q = vP.xy / vDepth - h.xy / max(-h.z, .05); float own = fract(vL.w * 7.31), run = abs(q.y + (fract(vL.w * 23.7) - .5) * .22 + .02 * sin(vUv.x * 6.2831 + vL.w * 50.)) - .02 - e * (.09 + .10 * own), tail = run > 0. ? exp(-run * run * 900.) : .35 * exp(run * 9.) + .65 * exp(run * 34.);
     col += vec3(3.5, .85, 1.25) * exp(-q.x * q.x * 420.) * tail * exp(-1.15 * e) * smoothstep(0., .15, e) * (.08 + 1.1 * own * own) * (.05 + .5 * dot(albedo, vec3(1.)) + .25 * lit.y) * min(length(uPush[i]) * .35, 1.) * (1. - fog);
   }
   gl_FragColor = vec4(col * uDim, vThin * uFade);
