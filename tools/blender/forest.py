@@ -8,14 +8,14 @@ import bpy, os, sys, json, struct, numpy as np
 OUT = sys.argv[1]; FAST = len(sys.argv) > 2
 rng = np.random.default_rng(29)
 DEPTH, HEIGHT, CURT = 9.0, 4.8, 3
-TAU = 2 * np.pi; H0, H1 = .55, 4.15                     # foot and crown of each opening
-GATE = np.array([[1.5, .80], [4.5, .70], [7.5, .75]])     # depth and half width of the three curtains
+TAU = 2 * np.pi; H0, H1 = .78, 3.86                     # foot and crown of each opening
+GATE = np.array([[1.5, .74], [4.5, .66], [7.5, .70]])     # depth and half width of the three curtains
 
 def width(h, y):
     u = np.clip((np.mod(h, HEIGHT) - H0) / (H1 - H0), 0, 1)
-    shape = np.sin(np.pi * u ** .80) ** 1.45
+    shape = np.sin(np.pi * u ** .82) ** 1.25
     d = np.abs(np.mod(y[..., None] - GATE[:, 0] + DEPTH / 2, DEPTH) - DEPTH / 2); g = np.exp(-(d / .62) ** 2)
-    w = (g * GATE[:, 1]).sum(-1) + (1 - np.clip(g.sum(-1), 0, 1)) * .95      # roomier between the curtains
+    w = (g * GATE[:, 1]).sum(-1) + (1 - np.clip(g.sum(-1), 0, 1)) * .78      # a little roomier between the curtains
     return w * shape
 def waves(h, k, amp):                                     # sway that repeats with the tile
     out = np.zeros((k, h.shape[-1]))
@@ -25,8 +25,8 @@ def waves(h, k, amp):                                     # sway that repeats wi
 def flow(x0, y0, h, ax, ay):
     """lines pushed apart by the opening and drawn together where it closes"""
     a = np.abs(x0)[:, None]; hm = np.mod(h, HEIGHT); w = width(h, np.broadcast_to(y0[:, None], h.shape))
-    foot = np.exp(-(np.minimum(hm, HEIGHT - hm) / .62) ** 2)          # 1 where the curtain is closed
-    gather = 1 - .50 * foot * np.exp(-(a / .55) ** 1.5)
+    foot = np.exp(-(np.minimum(hm, HEIGHT - hm) / .80) ** 2)          # 1 where the curtain is closed
+    gather = 1 - .62 * foot * np.exp(-(a / .55) ** 1.5)
     x = np.sign(x0)[:, None] * np.sqrt((a * gather) ** 2 + w ** 2 * np.exp(-a * 1.9)) + ax
     y = y0[:, None] + ay + .16 * np.sin(TAU * h / HEIGHT + x0[:, None] * 3) * np.exp(-a)
     return np.stack([x, y, h], -1)
@@ -40,19 +40,26 @@ n = 97; h = np.linspace(0, HEIGHT, n)[None]
 y = np.concatenate([GATE[np.repeat(np.arange(3), 13), 0] + rng.normal(0, .20, 39), rng.uniform(0, DEPTH, 18)])
 x = np.concatenate([np.tile([.10, -.14, .34, -.30, .62, -.70, 1.0, -1.1, 1.45, -1.6, 2.1, -2.2, 2.9], 3) + rng.normal(0, .07, 39), side(18, 1.6, 4.8, .8)])
 k = len(y); r = np.where(np.abs(x) < .8, rng.uniform(.045, .105, k), rng.uniform(.08, .23, k)); r[rng.random(k) < .25] *= .55
-add(flow(x, y, h.repeat(k, 0), waves(h, k, rng.uniform(.03, .08, k)), waves(h, k, rng.uniform(.03, .08, k))), r[:, None] * (1 + .16 * waves(h, k, np.ones(k))), 18, 0, True)
+add(flow(x, y, h.repeat(k, 0), waves(h, k, rng.uniform(.015, .04, k)), waves(h, k, rng.uniform(.02, .05, k))), r[:, None] * (1 + .16 * waves(h, k, np.ones(k))), 18, 0, True)
 # 1 ropes: several roots that twist round one another, as in old banyans
 n = 65; h = np.linspace(0, HEIGHT, n)[None]
-for _ in range(66):
+for _ in range(38):
     m = rng.integers(3, 7); c = side(1, .12, 3.4, 1.4) * rng.choice([-1, 1]); yy = np.array([GATE[rng.integers(3), 0] + rng.normal(0, .35) if rng.random() < .6 else rng.uniform(0, DEPTH)])
-    base = flow(c, yy, h, waves(h, 1, np.array([.045])), waves(h, 1, np.array([.05])))[0]; tw = rng.choice([-1, 1]) * rng.integers(1, 3); ph = rng.uniform(0, TAU)
+    base = flow(c, yy, h, waves(h, 1, np.array([.020])), waves(h, 1, np.array([.03])))[0]; tw = rng.choice([-1, 1]) * rng.integers(1, 3); ph = rng.uniform(0, TAU)
     for j in range(m):
         rr = rng.uniform(.011, .034); a = TAU * (j / m + tw * h[0] / HEIGHT) + ph + .5 * np.sin(TAU * h[0] / HEIGHT * 2 + j); d = .026 + rr * .9 + .012 * np.sin(TAU * 3 * h[0] / HEIGHT + j * 2)
         add((base + np.stack([np.cos(a) * d, np.sin(a) * d, 0 * a], -1))[None], [rr], 8, 1, True)
 # 1 single roots
 k = 190; y = np.where(rng.random(k) < .55, GATE[rng.integers(0, 3, k), 0] + rng.normal(0, .4, k), rng.uniform(0, DEPTH, k)); x = side(k, .03, 3.8, 1.5)
-P1 = flow(x, y, h.repeat(k, 0), waves(h, k, rng.uniform(.012, .06, k)), waves(h, k, rng.uniform(.012, .06, k))); R1 = .007 + .030 * rng.random(k) ** 2
+P1 = flow(x, y, h.repeat(k, 0), waves(h, k, rng.uniform(.006, .026, k)), waves(h, k, rng.uniform(.010, .04, k))); R1 = .007 + .030 * rng.random(k) ** 2
 add(P1, R1[:, None], 7, 1, True)
+# 1 the ribs of the opening: fine roots side by side, layer behind layer, that bow round it like brackets and meet in a point below
+nb = 41; hb = np.linspace(0, HEIGHT, nb)[None]
+for _ in range(150):
+    m = rng.integers(4, 9); s0 = rng.choice([-1, 1]); a0 = .015 + 1.9 * rng.random() ** 1.7; yy = rng.uniform(0, DEPTH); lean = waves(hb, 1, np.array([.012])); deep = waves(hb, 1, np.array([.020]))
+    for j in range(m):
+        a = a0 + j * rng.uniform(.020, .038)
+        add(flow(np.array([s0 * a]), np.array([yy + rng.normal(0, .10)]), hb, lean + waves(hb, 1, np.array([.004])), deep + waves(hb, 1, np.array([.006]))), [.0045 + .012 * rng.random() ** 2], 5, 1, True)
 # 1 roots growing across and fusing with a neighbour
 u = np.linspace(0, 1, 22); made = 0
 for _ in range(600):
@@ -64,10 +71,10 @@ for _ in range(600):
     if not .10 < dx < .85: continue
     e = u * u * (3 - 2 * u); q = A * (1 - e)[:, None] + B * e[:, None]; q[:, 2] = A[2] + (B[2] - A[2]) * u; q[:, 1] -= .05 * np.sin(np.pi * u)
     add(q[None], [rng.uniform(.006, .024) * (1 + .5 * (np.abs(u - .5) * 2) ** 3)], 7, 1, False); made += 1
-    if made == 74: break
+    if made == 26: break
 # 2 hanging bundles whose ends fray into a beard
 n2 = 30; tips = []
-for _ in range(112):
+for _ in range(44):
     top = rng.uniform(.4, HEIGHT); ln = rng.uniform(.8, 2.6); hh = np.linspace(top + .5, top - ln, n2)[None]; c = side(1, .05, 3.2, 1.3) * rng.choice([-1, 1]); yy = rng.uniform(0, DEPTH, 1)
     for j in range(rng.integers(3, 8)):
         lc = c + rng.normal(0, .035); ly = yy + rng.normal(0, .035); t = np.linspace(0, 1, n2)
@@ -79,8 +86,8 @@ for _ in range(112):
             tips.append(q0 + v * s + wob - np.array([0, 0, 1]) * s ** 2 * 1.2)
 for q in tips: add(q[None], [np.linspace(.0022, .0007, 9)], 3, 3, False)
 # 3 threads that cross the opening itself: the woven veil of the film
-n3 = 41; h3 = np.linspace(0, HEIGHT, n3)[None]; k = 260; y = rng.uniform(0, DEPTH, k); x = side(k, .0, 2.6, 1.3)
-add(flow(x, y, h3.repeat(k, 0), waves(h3, k, rng.uniform(.01, .07, k)), waves(h3, k, rng.uniform(.01, .07, k))), (.0016 + .0052 * rng.random(k) ** 2.4)[:, None], 3, 3, True)
+n3 = 41; h3 = np.linspace(0, HEIGHT, n3)[None]; k = 300; y = rng.uniform(0, DEPTH, k); x = side(k, .0, 2.6, 1.3)
+add(flow(x, y, h3.repeat(k, 0), waves(h3, k, rng.uniform(.004, .022, k)), waves(h3, k, rng.uniform(.01, .05, k))), (.0016 + .0052 * rng.random(k) ** 2.4)[:, None], 3, 3, True)
 
 # ---- rings: the same basis as src/forest/tubes.ts
 def rings(s):
