@@ -15,7 +15,7 @@ try {
   for (let i = 0; i < 80 && js("String(document.querySelector('#opening.ready')!==null)") !== true; i++) await wait(300);
   ab("screenshot", `${out}/0-opening.png`);
   const sweep = async (x0, y0, x1, y1, k = 9) => { for (let i = 0; i <= k; i++) { mouse("move", Math.round(x0 + ((x1 - x0) * i) / k), Math.round(y0 + ((y1 - y0) * i) / k)); await wait(15); } }; // prettier-ignore
-  js(SPY); mouse("move", cx, cy); mouse("down"); await wait(1400); const gathered = js("__show.show.seed.charge"); say("a hand that stays on the seed gathers light, with a sound", gathered > 0.25 && state().n.charge === 1 && js("String(document.querySelector('#opening.lit')===null)") === true, gathered); mouse("up"); await wait(1800); // prettier-ignore
+  js(SPY); mouse("move", cx, cy); mouse("down"); await wait(1400); const gathered = js("__show.show.seed.charge"); say("a hand that stays on the seed gathers light, with a sound", gathered > 0.25 && state().n.charge === 1 && js("String(document.querySelector('#opening.lit')===null)") === true, gathered); mouse("up"); await wait(3100); // prettier-ignore
   let a = state(); say("the seed starts the song", a.t > 0.5 && a.t < 20, a); // prettier-ignore
   await go(45.9); mouse("move", cx, cy + 40); await wait(120); say("the hand says that she can be held", js("document.querySelector('canvas').style.cursor") === "grab"); mouse("down"); mouse("move", cx + 60, cy + 10); await wait(250); mouse("move", cx + 150, cy - 40); await wait(500); // prettier-ignore
   a = state(); ab("screenshot", `${out}/1-pull.png`); say("pulling her stretches and sounds", a.ten > 0.2 && a.n.pull === 1, a); // prettier-ignore

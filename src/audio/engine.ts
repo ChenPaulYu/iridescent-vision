@@ -57,11 +57,13 @@ export async function loadSound(progress: (done: number, all: number) => void): 
   );
 }
 
-/** Starts the song at `offset` seconds. Call it from the visitor's first touch. */
-export async function startSong(offset = 0): Promise<void> {
+/** Starts the song at `offset` seconds, out of silence within `rise` seconds. Call it from the visitor's first touch. */
+export async function startSong(offset = 0, rise = 0): Promise<void> {
   await engine.core.resume();
   engine.song.stop();
   const when = engine.core.context.currentTime + 0.03;
+  const v = engine.song.params.volume; v.cancelScheduledValues(0);
+  if (rise) v.setValueAtTime(0.03, when).linearRampToValueAtTime(0.3, when + rise * 0.5).linearRampToValueAtTime(1, when + rise); else v.setValueAtTime(1, when); // the ear hears that as an even rise // prettier-ignore
   if (offset < SONG_LENGTH) engine.song.start(when, offset);
   startedAt = when;
   from = offset;

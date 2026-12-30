@@ -24,7 +24,7 @@ let last = performance.now(), waited = 0, grown = 0, near = 0; // prettier-ignor
 const wait = (now: number): void => {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now; waited += dt; grown += (0.12 + 0.88 * opening.grown - grown) * (1 - Math.exp(-dt * 1.8)); near += ((opening.near ? 1 : 0) - near) * (1 - Math.exp(-dt * 5)); // prettier-ignore
-  show.seed.charge = Math.min(1, Math.max(0, show.seed.charge + (opening.holding ? dt / 2.8 : -dt * 1.6))); show.seed.hand.set(opening.hand.x, opening.hand.y); show.wait(waited, grown, near); // prettier-ignore
+  show.seed.charge = Math.min(1, Math.max(0, show.seed.charge + (opening.leaving ? dt / 3.4 : opening.holding ? dt / 2.8 : -dt * 1.6))); show.seed.hand.set(opening.hand.x, opening.hand.y); show.wait(waited, grown, near); // prettier-ignore
 };
 if (!still) void show.first().then(() => { last = performance.now(); renderer.setAnimationLoop(wait); }); // prettier-ignore
 
@@ -47,7 +47,11 @@ Object.assign(window, { __show: { at: (t: number) => show.draw(t), show, engine,
 if (!still) {
   opening.onHold = (on) => { if (on) void engine.core.resume().then(() => { if (opening.holding) engine.charge.trigger(); }); else engine.charge.stopAll(); }; // prettier-ignore
   await opening.ready();
-  await startSong(Number(query.get("t") ?? 0));
+  // from the touch to the song there is a breath: the light is drawn in, with a sound that swells
+  const from = Number(query.get("t") ?? 0);
+  await engine.core.resume();
+  if (!from) { if (engine.charge.cells.activeVoices.value === 0) engine.charge.trigger(); await new Promise((r) => setTimeout(r, 1300)); } // prettier-ignore
+  await startSong(from, from ? 0.4 : 2.6); engine.charge.stopAll(); // prettier-ignore
   last = performance.now(); let heavy = false; // prettier-ignore
   renderer.setAnimationLoop((now) => {
     const dt = Math.min(0.1, (now - last) / 1000);
