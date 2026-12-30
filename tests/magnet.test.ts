@@ -33,4 +33,11 @@ describe("the magnet", () => {
     expect(far).toBeLessThan(n * 0.1);
   });
   it("sounds when it lands", () => { expect(hits).toBeGreaterThan(60); expect(first).toBeGreaterThan(30); expect(first).toBeLessThan(31.5); }); // prettier-ignore
+  it("gives up iron to a hand near her, not all of it, and it slams back and makes her stronger", () => {
+    let home = 0; m.onHome = () => home++; const step = (n: number): void => { for (let i = 0; i < n; i++) m.step((now += 1 / 60), false); }; // prettier-ignore
+    Object.assign(m.hand, { on: true, x: 0, y: 20, z: 22 }); step(3); expect(m.load).toBe(0); step(70); const near = m.load; expect(near).toBeGreaterThan(5); expect(near).toBeLessThan(80); // it clings first // prettier-ignore
+    m.hand.x = 30; step(30); expect(m.load).toBeGreaterThan(3); expect(m.charge).toBeLessThan(0.1); // prettier-ignore
+    m.hand.on = false; step(60); expect(m.load).toBe(0); expect(home).toBeGreaterThan(3); expect(m.charge).toBeGreaterThan(0.02); // prettier-ignore
+    m.reset(); expect(m.charge).toBe(0);
+  });
 });

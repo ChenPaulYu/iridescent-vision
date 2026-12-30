@@ -1,6 +1,5 @@
-/** What her body does: how she is flung about, where the blows land on her, and how she leaves. */
+/** What her body does: where the blows land on her, and how she shakes. */
 import * as THREE from "three";
-import { random } from "./physics/ball";
 import type { Frame, Knock } from "./physics/shell";
 import { clamp, CUE } from "./score";
 
@@ -9,7 +8,7 @@ export const PRESS: readonly (readonly [number, number])[] = [[68.1, 0.8], [71.8
 /** The last seconds before she is still: the cracks open with every cut of the voice. */
 const CHOP: readonly number[] = [111.57, 111.78, 111.9, 112.25, 112.6, 112.97, 113.33];
 
-/** What the glass and the water feel while she is flung about: when, how hard and to which side, and where on her it lands. */
+/** What the glass and the water feel once it begins to break: when, how hard and to which side, and where on her it lands. */
 export interface Blow { at: number; force: number; x: number; y: number } // prettier-ignore
 const HITS: readonly (readonly [number, number, readonly [number, number, number], readonly [number, number, number], number])[] = [
   [98.4, 0.5, [-10, 14, 5], [58, 0, -10], 4.5], [100.25, -0.62, [9.5, -6, 7], [-64, -6, -10], 4.5], [102.13, 0.78, [-9, -10, 7], [66, 5, -12], 5], [104.02, -1.0, [2, 28, 6], [-8, -72, -12], 5.5],
@@ -17,25 +16,13 @@ const HITS: readonly (readonly [number, number, readonly [number, number, number
 ]; // prettier-ignore
 export const KNOCKS: readonly Knock[] = HITS.map(([at, , on, push, reach]) => ({ at, on, push, reach }));
 
-/** The way she is flung: from place to place, always facing where she goes. */
-const PATH = ((): THREE.CatmullRomCurve3 => { const r = random(3), p = Array.from({ length: 300 }, () => new THREE.Vector3(r() * 30 - 15, r() * 27 - 7, r() * 30 - 15)); return new THREE.CatmullRomCurve3(p); })(); // prettier-ignore
-/** How many places she has passed. She starts slowly and is flung faster and faster. The figures are those of the first release. */
-const passed = (t: number): number => {
-  const go = (e: number, v: number, a: number): number => { const n = 60 * Math.max(0, e); return (v * n + (a * n * n) / 2) / 10; }; // prettier-ignore
-  return go(Math.min(t, CUE.flake) - CUE.shake, 1, 0.003);
-};
 /** The mask on its way to the lens: it drifts, and then it comes. */
 const leaves = (e: number): number => (e < 1.43 ? 1.8 * e * e : 3.7 + 5.1 * (e - 1.43) + 38 * (e - 1.43) ** 2);
 const still = (): Frame => ({ x: 0, y: 0, z: 0, q: new THREE.Quaternion() });
-function flung(t: number): Frame {
-  const n = PATH.points.length - 1, u = passed(t) / n, p = PATH.getPoint(u), q = PATH.getPoint(Math.min(1, u + 0.1 / n)); // prettier-ignore
-  return { x: p.x, y: p.y, z: p.z, q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(q, p, UP)) };
-}
-const UP = new THREE.Vector3(0, 1, 0);
-/** Where the mask is, and how it is turned. */
+/** Where the mask is, and how it is turned: she floats in her place until the glass has gone. */
 export function pose(t: number): Frame {
-  if (t < CUE.shake) return { x: 0, y: 0.9 * Math.sin(t * 0.61 + 1), z: 0, q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.05 * Math.sin(t * 0.29), 0)) }; // she floats // prettier-ignore
-  return t < CUE.flake ? flung(t) : { ...still(), x: 0.24 * leaves(t - CUE.flake), z: leaves(t - CUE.flake) };
+  if (t < CUE.flake) return { x: 0, y: 0.9 * Math.sin(t * 0.61 + 1), z: 0, q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.05 * Math.sin(t * 0.29), 0)) }; // she floats // prettier-ignore
+  return { ...still(), y: 0.9 * Math.sin(t * 0.61 + 1) * (1 - clamp((t - CUE.flake) / 2)), x: 0.24 * leaves(t - CUE.flake), z: leaves(t - CUE.flake) };
 }
 /** The drums between two minutes and four seconds past: with each of them she wears the face of an age for a moment. 0 stone, 1 rubber, 2 glass. */
 export const FACES: readonly (readonly [at: number, age: 0 | 1 | 2, length: number])[] = [[118.5, 0, 0.07], [118.87, 1, 0.07], [119.45, 2, 0.09], [120.17, 0, 0.24], [120.52, 1, 0.26], [121.35, 2, 0.26], [121.7, 0, 0.26], [122.4, 1, 0.24], [122.76, 2, 0.2], [123.23, 0, 0.2], [123.43, 1, 0.15], [123.58, 2, 0.15], [123.73, 0, 0.09], [123.82, 1, 0.09], [123.91, 2, 0.09]]; // prettier-ignore

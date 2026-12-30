@@ -17,7 +17,7 @@ import { BLINK, BLINK_LENGTH, clamp, CUE, decay, keys, mix, ramp, smooth } from 
 import { shotAt } from "./shots";
 import { Seed } from "./opening/seed";
 import { Rubber } from "./physics/rubber";
-import { cut, Shell } from "./physics/shell";
+import { cut, HANG, Shell } from "./physics/shell";
 import { Touch } from "./physics/touch";
 import { Air } from "./stage/air";
 import { Post } from "./stage/post";
@@ -92,6 +92,11 @@ export class Show {
   handSeen = 0;
   /** The visitor's hand has moved within the last few seconds. */
   company = false;
+  /** Drawn just before her while she is stretched: it clears the depth of the roots behind her outline, so that none of them runs through the rubber. */
+  private veil!: THREE.Mesh;
+  /** One push from a blow that lands on her. */
+  private readonly shoved = new THREE.Vector3(); private readonly shoving = new THREE.Vector3(); // prettier-ignore
+  shove(x: number, y: number, z: number): void { this.shoving.add(V3.set(x, y, z)).clampLength(0, 60); } // prettier-ignore
   private orbit = 0;
   private spun = 0;
   private last = -1;
@@ -117,8 +122,10 @@ export class Show {
     this.swarm = new Swarm(new Touch(shape));
     this.springs = new Rubber(maskShape.cage, maskShape.faces);
     this.mask = new THREE.Mesh(this.skin.geometry, (this.ages = herMaterials(ORE, RUBBER, GLASS))[0]);
+    this.veil = new THREE.Mesh(this.skin.geometry, new THREE.ShaderMaterial({ transparent: true, colorWrite: false, depthFunc: THREE.AlwaysDepth, side: THREE.DoubleSide, vertexShader: `void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.z = gl_Position.w * .999999; }`, fragmentShader: `void main() { gl_FragColor = vec4(0.); }` })); // prettier-ignore
+    this.veil.frustumCulled = false; this.veil.renderOrder = 0.99; this.scene.add(this.veil); // prettier-ignore
     const glass = { position: this.skin.position, normal: this.skin.normal, info: this.skin.geometry.attributes.aInfo.array as Uint8Array, index: this.skin.geometry.index!.array as Uint32Array };
-    this.shell = new Shell(await unfold(cut(glass, KNOCKS)), CUE.glass, KNOCKS, pose, LEVEL - 3); await nextFrame();
+    this.shell = new Shell(await unfold(cut(glass, KNOCKS)), CUE.glass, KNOCKS, pose, LEVEL - 3); this.shell.ends = CUE.flake; await nextFrame();
     this.mask.material.uniforms.uPieces.value = this.shell.pieces; this.mask.material.uniforms.uMap.value = this.shell.map; // prettier-ignore
     const cage = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(this.springs.now, 3)).setIndex(new THREE.BufferAttribute(maskShape.faces, 1)); // prettier-ignore
     cage.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 3, 0), 90);
@@ -168,13 +175,17 @@ export class Show {
     this.post.blind = false; this.reset(); // prettier-ignore
   }
   /** Before the song: only the seed in the dark. `grown` follows the loading, `near` the hand. */
+  /** The finger comes down: the stone flares, and a ring of light leaves it. */
+  touched(): void { this.flare = 1; this.flaredAt = this.waited; } // prettier-ignore
+  private flare = 0; private flaredAt = -9; // prettier-ignore
   wait(time: number, grown: number, near: number): void {
-    const P = this.post.look; this.waited = time; // prettier-ignore
+    const P = this.post.look; this.flare *= Math.exp(-3.2 * Math.max(0, time - this.waited)); this.waited = time; // prettier-ignore
     for (const o of this.scene.children) o.visible = o === this.dust || o === this.seed.group;
     const far = this.frame(0, true);
-    this.glow = grown * (1 + 0.35 * near); this.openSeed(0, this.glow, true); // prettier-ignore
+    this.glow = grown * (1 + 0.35 * near); this.openSeed(0, Math.max(0.35 * this.flare, this.glow) * (1 + 1.6 * this.flare), true); this.seed.group.scale.setScalar(1 + 0.07 * this.flare); // prettier-ignore
     this.dust.material.uniforms.uTime.value = time; this.dust.material.uniforms.uShow.value = 0.18 * grown; worldUniforms.uHaze.value = 0; // prettier-ignore
     Object.assign(P, { time, white: 0, black: 0, iris: 0, streak: 0, sat: 1, exposure: 1.12, aperture: 0.72, grain: 0.05, bloom: 0.62 + 0.25 * near, knee: 1, vignette: 0.62, focus: far - 8, range: 22 });
+    { const e = (time - this.flaredAt) / 0.9; P.ring = e < 1 ? 1.1 * (1 - e) ** 1.5 : 0; P.ringAt = mix(0.05, 0.75, 1 - (1 - clamp(e)) ** 3); P.ringX = P.ringY = 0; P.bloom += 0.7 * this.flare; P.exposure += 0.35 * this.flare; }
     this.last = -1;
     this.post.render(this.scene, this.camera);
   }
@@ -212,16 +223,17 @@ export class Show {
 
   draw(t: number): void {
     const dt = this.last < 0 || t < this.last || t - this.last > 1 ? 0 : t - this.last;
-    if (dt === 0 && t !== this.last) this.jump();
+    const jumped = dt === 0 && t !== this.last; if (jumped) this.jump(); // prettier-ignore
     this.last = this.time = t; this.forest.uniforms.uNow.value = t; this.forest.uniforms.uStrokes.value = this.forest.uniforms.uStroke.value.some((v) => t - v.w < 5 && t >= v.w) ? 8 : 0; // prettier-ignore
     const glass = t >= CUE.glass, stone = t >= CUE.chamber, P = this.post.look; // prettier-ignore
     P.time = t; worldUniforms.uWorldTime.value = t; // prettier-ignore
     // ---- iron and rubber run at their own sixtieth of a second
-    if (this.feel(t, dt)) this.skin.follow(this.springs.now);
-    this.seed.group.visible = false; this.forest.group.visible = !glass; this.sky.mesh.visible = !stone; this.mask.visible = !stone && t < CUE.rise; this.face.visible = !stone; // prettier-ignore
+    if (this.feel(t, dt, jumped)) this.skin.follow(this.springs.now);
+    this.seed.group.scale.setScalar(1); this.seed.group.visible = false; this.forest.group.visible = !glass; this.sky.mesh.visible = !stone; this.mask.visible = !stone && t < CUE.rise; this.face.visible = !stone; // prettier-ignore
     this.letters.points.visible = this.trail.mesh.visible = false; this.swarm.group.visible = t < CUE.soften; this.dust.visible = !stone; this.instrument.group.visible = glass && !stone; this.chamber.group.visible = stone; // prettier-ignore
     this.post.shadow.setRGB(0.012, 0.009, 0.026); P.white = P.black = P.iris = P.streak = P.ring = 0; P.sat = 1; P.exposure = 1; P.aperture = 0.72; P.grain = 0.05; P.bloom = 0.5; P.knee = 1; P.vignette = 0.62; // prettier-ignore
     this.watch(dt); { const u = this.forest.uniforms; u.uReach.value += ((this.among && t < CUE.surge ? 1 : 0) - u.uReach.value) * (1 - Math.exp(-(t < CUE.soften ? 3.2 : 1.5) * dt)); u.uReachWay.value.copy(this.hand).sub(this.camera.position).normalize(); } // prettier-ignore
+    this.veil.visible = false;
     if (stone) this.drawChamber(t);
     else if (glass) this.drawOrbit(t, dt);
     else this.drawForest(t);
@@ -251,18 +263,23 @@ export class Show {
     g.lerp(GAZE.set(0.02 + k * 0.36 * clamp((this.hand.x - p.x) / 34, -1, 1), 0.04 + k * 0.20 * clamp((this.hand.y - p.y - 3) / 26, -1, 1)), 1 - Math.exp(-7 * dt));
   }
   /** Iron on stone, and then rubber, in steps of a sixtieth of a second. Says whether her shape has changed. */
-  private feel(t: number, dt: number): boolean {
+  private feel(t: number, dt: number, jumped: boolean): boolean {
     const w = this.swarm, r = this.springs; let moved = false; // prettier-ignore
     if (t < CUE.soften) {
       if (t < w.clock - 0.5) w.reset();
       while (w.clock + 1 / 60 <= t + 1e-6) w.step(t - w.clock > 0.25);
     }
-    if (t < CUE.soften || t >= CUE.glass || dt === 0) { if (r.tension > 0) { r.reset(); moved = true; } this.owed = 0; return moved; } // prettier-ignore
+    { const s = this.shoving, p = this.shoved; s.addScaledVector(p, -260 * dt).multiplyScalar(Math.exp(-32 * dt)); p.addScaledVector(s, dt); this.struck *= Math.exp(-3.2 * dt); } // no swinging: there and back once // prettier-ignore
+    if (dt === 0 && !jumped) return moved;
+    if (t < CUE.soften || t >= CUE.glass || dt === 0) { if (r.tension > 0 || r.hooks.length) { r.reset(); moved = true; } this.owed = 0; return moved; } // prettier-ignore
     this.owed = Math.min(this.owed + dt, 3 / 60); // a slow machine gets fewer steps, never a jam
     while (this.owed >= 1 / 60) { this.owed -= 1 / 60; moved = r.step() || moved; } // prettier-ignore
     return moved;
   }
   private owed = 0;
+  private pulled = 0;
+  /** Lights her cuts for a moment when iron comes home. */
+  struck = 0;
   private jump(): void {
     this.orbit = 0;
   }
@@ -322,7 +339,10 @@ export class Show {
     this.mask.rotation.set(0.030 * Math.sin(t * 0.37 + 2), 0.055 * Math.sin(t * 0.29), 0.014 * Math.sin(t * 0.33));
     const far = this.frame(t); // prettier-ignore
     // the head is behind the mask all along: one sees it past the edge, and when the rubber is pulled aside
+    this.mask.position.add(this.shoved); this.mask.rotation.x -= this.shoved.y * 0.004;
+    { const g = this.swarm.magnet; if (!hard) { const k = g.load / 60; this.pulled += (k - this.pulled) * 0.08; this.mask.rotation.y += 0.16 * this.pulled * clamp(g.hand.x / 40, -1, 1); this.mask.rotation.x -= 0.10 * this.pulled * clamp((g.hand.y - 3) / 40, -1, 1); } } // she is drawn after her iron
     this.face.position.set(this.mask.position.x + 0.6, this.mask.position.y - 2.2, -19); this.face.rotation.copy(this.mask.rotation); this.face.scale.setScalar(0.98); this.face.visible = true; // prettier-ignore
+    this.veil.visible = hard === 1 && this.springs.stirs; this.veil.position.copy(this.mask.position); this.veil.quaternion.copy(this.mask.quaternion); // prettier-ignore
     this.mask.scale.set(1, 1, 1);
     this.mask.geometry = this.skin.geometry; this.mask.material = this.ages[hard ? RUBBER : ORE];
     m.uTime.value = t; f.uWhole.value = 1; f.uInner.value = f.uMetal.value = 0; f.uTime.value = t; // prettier-ignore
@@ -335,7 +355,7 @@ export class Show {
     const G = m.uGaze.value as THREE.Vector2; G.x += keys(t, [[15.9, -0.30], [16.7, -0.28], [16.84, 0.02], [19, 0.02], [19.12, 0.36], [21.2, 0.34], [21.34, -0.1], [22.7, -0.42], [24.5, -0.40], [24.66, 0.0], [26.4, 0.02], [26.52, 0.26], [27.15, 0.26], [27.3, 0.0]]); G.y += keys(t, [[27.5, 0], [29.3, 0.12]]); // prettier-ignore
     U.uClick.value = this.hits(t, 2) * keys(t, [[0, 0.5], [15, 0.5], [27, 1.1], [29.4, 1.2], [29.5, 0.4]]); // the drums stir the roots, a little more as they thicken
     m.uFlash.value = gather * 0.16 + flash * 0.6; m.uCrack.value = 0; (m.uBass.value as THREE.Vector4).setScalar(this.hits(t, 0));  // prettier-ignore
-    const force = this.swarm.magnet.strength; m.uField.value = hard ? 0 : force * (0.30 + 0.45 * this.hits(t, 0) + 0.8 * gather); // the lines of force glow in the cuts, with the bass
+    const force = this.swarm.magnet.strength; m.uField.value = hard ? 0 : force * (0.30 + 0.45 * this.hits(t, 0) + 0.8 * gather) * (1 + 1.5 * this.swarm.magnet.charge) + 9 * this.swarm.magnet.charge + 16 * this.struck; // the lines of force glow in the cuts, with the bass
     // the light in the hand
     const hand = this.handSeen * (t < CUE.soften ? 1 : 0.55); (m.uHandLight.value as THREE.Vector3).copy(this.hand); (m.uHandColor.value as THREE.Color).setRGB(1.5, 1.15, 2.6).multiplyScalar(hand); // prettier-ignore
     U.uLamp.value.copy(this.hand).applyMatrix4(this.camera.matrixWorldInverse); U.uLampColor.value.setRGB(hard ? 2.6 : 1.1, hard ? 0.95 : 0.85, hard ? 1.2 : 2).multiplyScalar(hand * 0.9); // prettier-ignore
@@ -382,7 +402,7 @@ export class Show {
     this.face.scale.setScalar(0.62 + 0.20 * free); // hidden in the mask until it has gone
     this.write(t);
     this.mask.geometry = this.shell.geometry; this.mask.material = this.ages[GLASS]; this.mask.scale.set(1, 1, 1); // prettier-ignore
-    { const p = pose(t); this.mask.position.set(p.x, p.y, p.z); this.mask.quaternion.copy(p.q); this.mask.visible = p.z < 150; if (this.mask.visible) { this.shell.to(t); this.shell.show(); m.uSplit.value = this.shell.sound ? 0 : 1; } } // prettier-ignore
+    { this.shell.to(t); const p = pose(this.shell.burstAt < 0 ? t : this.shell.clock); this.mask.position.set(p.x, p.y, p.z); this.mask.quaternion.copy(p.q); this.mask.visible = p.z < 150 || this.shell.burstAt >= 0; if (this.mask.visible) { this.shell.show(); m.uSplit.value = this.shell.sound ? 0 : 1; } } // prettier-ignore
     f.uWhole.value = 1; f.uWarm.value = f.uDusk.value = 0; m.uAlpha.value = f.uAlpha.value = 1; // prettier-ignore
     for (const u of [m, f]) { u.uTime.value = flow; u.uFlash.value = 0; (u.uKey.value as THREE.Color).setRGB(4.4, 3.9, 5.6); } // prettier-ignore
     m.uMetal.value = keys(t, [[67.5, 0.16], [76, 0.44], [98.4, 0.60], [113.5, 0.7]]) + 0.14 * Math.abs(struck(0.12)); m.uCrack.value = broken ? BLOWS.reduce((v, b) => v + 0.085 * (0.5 + Math.abs(b.force)) * ramp(t, b.at, 0.10), 0) + 0.55 * chop(t) : 1; for (const u of [m, f]) (u.uBass.value as THREE.Vector4).setScalar(beat); // prettier-ignore
@@ -396,6 +416,11 @@ export class Show {
     this.dust.material.uniforms.uTime.value = t; this.dust.material.uniforms.uShow.value = 0.35; // prettier-ignore
     P.focus = far - 5; P.range = far > 122 ? 90 : far > 90 ? 26 : 13; P.aperture = 0.75 * (1 - smooth((t - CUE.turn + 0.7) / 0.7)); /* the writing must be sharp */ P.bloom = dark ? 0.16 : 0.24; P.knee = 1.7; P.vignette = 0.5;
     const warm = smooth((t - 119) / 4); this.post.tint.setRGB(mix(0.93, 1.07, warm), mix(1.0, 0.99, warm), mix(1.07, 0.93, warm)); // prettier-ignore
+    if (this.shell.burstAt >= 0) { // it bursts: a flash, a ring, all light drawn in while the pieces hang; then it lets go
+      const e = t - this.shell.burstAt, hang = smooth((e - 0.08) / 0.25) * (1 - smooth((e - HANG) / 0.18)), at = this.shell.burstAt; // prettier-ignore
+      P.white = Math.max(P.white, 0.62 * decay(t, at, 0.28)); this.wave(t, at, 0.95, 0.02, 0.9); this.wave(t, at + HANG, 1.3, 0.05, 0.6);
+      P.sat = 1 - 0.55 * hang; P.exposure = 1 - 0.30 * hang + 0.5 * decay(t, at + HANG, 0.5); P.vignette = 0.5 + 0.35 * hang; P.bloom += 0.5 * hang + 0.6 * decay(t, at, 0.5); P.streak = 0.22 * decay(t, at, 0.35); // prettier-ignore
+    }
     P.black = 1 - (1 - (1 - clamp((t - CUE.black - 2.52) / 0.7)) ** 2); // the dark lasts over the change and then lifts
   }
 

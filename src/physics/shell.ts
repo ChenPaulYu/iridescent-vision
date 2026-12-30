@@ -6,6 +6,8 @@
 import * as THREE from "three";
 import { random } from "./ball";
 
+/** Seconds from the burst until the pieces fall. */
+export const HANG = 1;
 const SUB = 8, H = 1 / 60 / SUB, NEAR = 12; // prettier-ignore
 export interface Knock { at: number; /** Where it lands (her own space). */ on: readonly [number, number, number]; /** The way it pushes, as speed. */ push: readonly [number, number, number]; reach: number; /** Nothing holds on after this one. */ all?: boolean } // prettier-ignore
 export interface Frame { x: number; y: number; z: number; q: THREE.Quaternion } // prettier-ignore
@@ -53,11 +55,28 @@ export class Shell {
   private readonly struck: Knock[] = [];
   /** Which pieces the visitor has knocked loose: they do not hover, they fall. */
   private readonly free: Uint8Array;
-  /** After a blow of the visitor: how many pieces have come off, and whether that was the last of her glass. */
-  onBreak: (pieces: number, last: boolean) => void = () => {};
+  /** After a blow of the visitor: how many pieces have come off. */
+  onBreak: (pieces: number) => void = () => {};
   /** A piece that the visitor knocked off reaches the water. */
   onSplash: (size: number) => void = () => {};
   private listen = -1;
+  /** A blow of the visitor first only cracks her. The cracks run out from where it landed, further with every blow, and what has been struck often enough falls. */
+  /** What every bond has had to bear, the cracks that are still running (which bond, and when), and all blows so far. */
+  private worn!: Float64Array; private readonly running: [number, number][] = []; private readonly blows: THREE.Vector3[] = []; // prettier-ignore
+  /** When all of it burst at once, in seconds of the song; -1 before. Then it flies apart, hangs in the air, and falls. */
+  burstAt = -1;
+  onBurst: () => void = () => {};
+  /** What nobody has broken by then breaks by itself. */
+  ends = Infinity;
+  /** All that is left goes at once. */
+  burst(on = new THREE.Vector3(0, 3, 9)): void {
+    if (this.burstAt >= 0 || this.left === 0) return;
+    this.struck.push({ at: this.clock + 1e-3, on: [on.x, on.y, on.z], push: [0, 14, 92], reach: 60, all: true }); this.burstAt = this.clock; if (this.now - this.clock < 0.3) this.onBurst(); // opened at a later second it has been heard already // prettier-ignore
+  }
+  /** The time in which the pieces live: for a second after the burst it all but stands still. */
+  private slowed(t: number): number { const e = t - this.burstAt; return this.burstAt < 0 || e < 0.13 ? t : this.burstAt + (e < HANG ? 0.13 + (e - 0.13) * 0.09 : 0.13 + (HANG - 0.13) * 0.09 + e - HANG); } // prettier-ignore
+  /** How near the place of the last blow is to falling, 0 to 1. */
+  strained = 0;
   private readonly head = new THREE.Matrix4(); private readonly turn = new THREE.Quaternion(); // prettier-ignore
 
   constructor({ R, S, pos, nor, inf, own, idx, area, sum, touch, n }: Cut, private readonly begin: number, private readonly knocks: readonly Knock[], private readonly pose: (t: number) => Frame, private readonly water: number) {
@@ -83,6 +102,8 @@ export class Shell {
   }
   reset(): void {
     const R = random(5); this.clock = this.begin; this.frame(this.begin); this.splashes.length = 0; this.was = 1; this.listen = -1; // prettier-ignore
+    this.worn = new Float64Array(this.whole.length); this.running.length = this.blows.length = 0; this.strained = 0; // prettier-ignore
+    this.burstAt = -1; this.now = -1;
     this.struck.length = 0; const a = new THREE.Vector3();
     for (let k = 0; k < this.count; k++) { a.set(this.c[k * 3], this.c[k * 3 + 1], this.c[k * 3 + 2]).applyMatrix4(this.head); this.p.set([a.x, a.y, a.z], k * 3); this.q.set([this.turn.x, this.turn.y, this.turn.z, this.turn.w], k * 4); this.held[k] = 1; this.lost[k] = this.free[k] = 0; this.grip[k] = 1.1 + 1.6 * R(); } // prettier-ignore
     this.v.fill(0); this.w.fill(0); this.whole.fill(1); const m = this.map.image.data as unknown as Float32Array; for (const s of this.slot) if (s >= 0) m[s] = 0; this.map.needsUpdate = true; // prettier-ignore
@@ -93,24 +114,43 @@ export class Shell {
 
   /** How much of it still sits on her, 0 to 1. */
   /** Nothing has struck it yet: it is one piece. */
-  get sound(): boolean { return !this.struck.length && !this.knocks.some((k) => k.at > this.begin && k.at - 1 / 30 <= this.clock); } // prettier-ignore
+  get sound(): boolean { return !this.struck.length && !this.blows.length && !this.knocks.some((k) => k.at > this.begin && k.at - 1 / 30 <= this.clock); } // prettier-ignore
   get left(): number { let k = 0; for (const h of this.held) k += h; return k / this.count; } // prettier-ignore
   /** The piece that still holds nearest to a point, within a hand's breadth; -1 if there is none. */
   private nearest(x: number, y: number, z: number): number {
     let best = 8, at = -1; for (let i = 0; i < this.count; i++) if (this.held[i]) { const d = Math.hypot(this.c[i * 3] - x, this.c[i * 3 + 1] - y, this.c[i * 3 + 2] - z); if (d < best) { best = d; at = i; } } // prettier-ignore
     return at;
   }
-  /** The visitor strikes her at a point of her own space, along `way`. Every blow near the last one goes deeper; when little is left, the rest comes down. Says whether there was glass. */
+  /** The visitor strikes her at a point of her own space, along `way`. It cracks; where it has been struck often enough a piece comes out, and once her face is free the rest bursts. Says whether there was glass. */
   strike(on: THREE.Vector3, way: THREE.Vector3): boolean {
     if (this.nearest(on.x, on.y, on.z) < 0) return false;
+    if (this.crack(on) < 1) return true;
     // what is struck out springs towards the visitor and to the side
-    const again = Math.min(3, this.struck.filter((k) => Math.hypot(k.on[0] - on.x, k.on[1] - on.y, k.on[2] - on.z) < 9).length), last = this.left < 0.66, out = new THREE.Vector3(on.x * 0.07, 0.25 + on.y * 0.012, 0.8).normalize().addScaledVector(way, -0.3).multiplyScalar(last ? 82 : 62 + 10 * again); // prettier-ignore
-    this.struck.push({ at: this.clock + 1e-3, on: [on.x, on.y, on.z], push: [out.x, out.y, out.z], reach: last ? 60 : 5.8 + 1.2 * again, all: last });
+    if (this.left < 0.74) { this.burst(on); return true; } // prettier-ignore
+    const again = Math.min(3, this.struck.filter((k) => Math.hypot(k.on[0] - on.x, k.on[1] - on.y, k.on[2] - on.z) < 9).length), out = new THREE.Vector3(on.x * 0.07, 0.25 + on.y * 0.012, 0.8).normalize().addScaledVector(way, -0.3).multiplyScalar(62 + 10 * again); // prettier-ignore
+    this.struck.push({ at: this.clock + 1e-3, on: [on.x, on.y, on.z], push: [out.x, out.y, out.z], reach: 5.8 + 1.2 * again });
     return true;
   }
 
-  to(t: number): void {
-    if (t < this.clock - 1e-4) this.reset();
+  /** One blow more: the cracks go on from there. Says how near that place is to falling; 1 is there. */
+  private crack(on: THREE.Vector3): number {
+    const { mid, worn, whole, force, running } = this, near = this.blows.reduce((s, b) => s + Math.exp(-b.distanceToSquared(on) / 60), 0), far = 6.5 + 1.6 * Math.min(5, near); // prettier-ignore
+    this.blows.push(on.clone());
+    for (let e = 0; e < worn.length; e++) {
+      const d = Math.hypot(mid[e * 3] - on.x, mid[e * 3 + 1] - on.y, mid[e * 3 + 2] - on.z), was = worn[e], bear = 0.5 + 0.8 * ((force[e] * 7.31) % 1); worn[e] += Math.exp(-((d / far) ** 2)); // prettier-ignore
+      if (whole[e] && was < bear && worn[e] >= bear) running.push([e, this.clock + d * 0.045]); // they run, they are not just there
+    }
+    const gone = 0.35 * (1 - this.left) * this.count * 0.1; return (this.strained = Math.min(1, (1 + near + Math.min(1.5, gone) + 0.05 * this.blows.length) / 4.6)); // prettier-ignore
+  }
+
+  private now = -1;
+  to(real: number): void {
+    if (real < this.now - 1e-4) this.reset();
+    this.now = real; if (this.burstAt < 0 && real >= this.ends && this.left > 0) { this.run(this.ends); this.burst(); }
+    const t = this.slowed(real); if (t < this.clock - 1e-4) this.reset(); this.run(t); // prettier-ignore
+  }
+  private run(t: number): void {
+    if (this.running.length) for (let i = this.running.length - 1; i >= 0; i--) if (this.running[i][1] <= t) { this.part(this.running[i][0]); this.running.splice(i, 1); } // prettier-ignore
     // until the first blow the glass only goes along
     const first = Math.min(...[...this.knocks, ...this.struck].map((k) => (k.at > this.begin ? k.at : Infinity))) - 1 / 60;
     if (this.clock < first) { this.clock = Math.min(t, first); this.frame(this.clock); const a = new THREE.Vector3(); for (let i = 0; i < this.count; i++) { a.set(this.c[i * 3], this.c[i * 3 + 1], this.c[i * 3 + 2]).applyMatrix4(this.head).toArray(this.p, i * 3); this.turn.toArray(this.q, i * 4); } } // prettier-ignore
@@ -129,9 +169,9 @@ export class Shell {
     }
     this.frame(this.clock);
     for (let s = 0; s < SUB; s++) this.sub(this.clock + (s + 1) * H);
-    for (let i = 0; i < count; i++) if (lost[i] === 1 && p[i * 3 + 1] < this.water) { lost[i] = 2; this.splashes.push([t, p[i * 3], p[i * 3 + 2], r[i]]); if (this.free[i]) this.onSplash(r[i]); v[i * 3] *= 0.2; v[i * 3 + 1] *= 0.15; v[i * 3 + 2] *= 0.2; } // prettier-ignore
+    for (let i = 0; i < count; i++) if (lost[i] === 1 && p[i * 3 + 1] < this.water) { lost[i] = 2; this.splashes.push([this.burstAt < 0 ? t : this.now, p[i * 3], p[i * 3 + 2], r[i]]); if (this.free[i]) this.onSplash(r[i]); v[i * 3] *= 0.2; v[i * 3 + 1] *= 0.15; v[i * 3 + 2] *= 0.2; } // prettier-ignore
     this.clock = t; // prettier-ignore
-    if (this.listen > 0 && t >= this.listen) { this.listen = -1; this.onBreak(Math.round((this.was - this.left) * this.count), this.left < 0.04); } // prettier-ignore
+    if (this.listen > 0 && t >= this.listen) { this.listen = -1; if (this.burstAt < 0) this.onBreak(Math.round((this.was - this.left) * this.count)); } // prettier-ignore
   }
   private was = 1;
   private sub(t: number): void {

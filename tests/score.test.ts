@@ -25,3 +25,8 @@ it("shakes only between stillness and stillness, and wears another face only whi
   const turn = (calm: number): number => Math.max(...Array.from({ length: 60 }, (_, i) => Math.abs(head(122 + i / 60, calm).q.y)));
   expect(turn(1)).toBeLessThan(turn(0) * 0.2);
 });
+
+it("stays in her place while the glass breaks", async () => {
+  const { pose } = await import("../src/dance"), { CUE } = await import("../src/score");
+  for (let t = CUE.glass; t < CUE.flake; t += 0.1) { const p = pose(t); expect(Math.hypot(p.x, p.y, p.z)).toBeLessThan(1); expect(Math.abs(p.q.y)).toBeLessThan(0.05); } // prettier-ignore
+});

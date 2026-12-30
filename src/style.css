@@ -5,6 +5,7 @@ html, body { margin: 0; height: 100%; background: #050208; overflow: hidden; ove
 canvas { position: fixed; inset: 0; display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
 #opening { position: fixed; inset: 0; z-index: 2; color: #cfc2e6; font-family: "Gelasio", Georgia, serif; text-align: center; animation: dawn 0.7s ease-out both; }
 #opening h1 { position: absolute; left: 0; right: 0; bottom: max(9vh, calc(env(safe-area-inset-bottom) + 28px)); margin: 0; font: 400 clamp(15px, 2.3vmin, 28px)/1.2 "Gelasio", Georgia, serif; letter-spacing: 0.46em; text-indent: 0.46em; text-transform: uppercase; color: #cbbce6; pointer-events: none; }
+#opening { cursor: default; touch-action: none; } #opening.ready { cursor: pointer; }
 #opening .seed { position: absolute; left: 50%; top: 50%; width: 34vmin; height: 34vmin; margin: -17vmin; padding: 0; border: 0; border-radius: 50%; background: none; cursor: default; -webkit-tap-highlight-color: transparent; }
 #opening .ring { position: absolute; left: 50%; top: 50%; width: 34vmin; height: 34vmin; margin: -17vmin; pointer-events: none; transform: rotate(-90deg); transition: opacity 1.4s 0.5s; overflow: visible; }
 #opening .ring circle { fill: none; stroke-width: 0.55; stroke: #cdb6ff; }
@@ -18,7 +19,9 @@ canvas { position: fixed; inset: 0; display: block; touch-action: none; user-sel
 #opening.ready .glint { animation-play-state: paused; }
 #opening.ready .seed { cursor: pointer; } #opening.ready .hint, #opening.failed .hint { opacity: 1; }
 #opening .seed:focus { outline: none; } #opening .seed:focus-visible { outline: 1px solid #cdb6ff; outline-offset: -2vmin; }
-#opening.lit { pointer-events: none; opacity: 0; transition: opacity 1.2s ease; animation: none; }
+#opening.lit { pointer-events: none; opacity: 0; transition: opacity 0.35s ease-out; animation: none; }
+#opening.early:not(.ready) .ring .way { opacity: 0.5; } #opening.early:not(.ready) .ring circle { stroke-width: 0.9; } #opening.early:not(.ready) .wait { color: #e9ddff; }
+#opening.early .hint { display: none; }
 @keyframes round { to { transform: rotate(360deg); } }
 @keyframes dawn { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #opening, #opening .ring .glint { animation: none; } #opening .ring .glint { display: none; } }

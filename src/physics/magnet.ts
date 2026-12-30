@@ -35,12 +35,19 @@ export class Magnet {
   strength = 0;
   /** A stronger magnet in the visitor's hand, in her own space. */
   readonly hand = { on: false, x: 0, y: 0, z: 0 };
+  /** The hand and she contend for the iron: it is taken from her piece by piece, and slams back when it is let go. What the hand carries, how near each is to letting go of her, and what is on its way back. */
+  readonly carried: Uint8Array; private readonly strain: Float64Array; private readonly back: Uint8Array; // prettier-ignore
+  get load(): number { let k = 0; for (const c of this.carried) k += c; return k; } // prettier-ignore
+  /** 0 to 1: every blow that comes home makes her stronger, and that stays. Full, she never lets go by herself again. */
+  charge = 0;
+  onPluck: (load: number) => void = () => {};
+  onHome: (strength: number, x: number, y: number) => void = () => {};
   onHit: (strength: number) => void = () => {};
   onRoll: () => void = () => {};
 
   constructor(readonly count: number, private readonly touch: Touch) {
     const a = (k: number): Float64Array => new Float64Array(count * k);
-    this.p = a(3); this.v = a(3); this.w = a(3); this.p0 = a(3); this.q = a(4); this.q0 = a(4); this.size = a(1); this.touched = a(1); this.sat = a(1); this.depth = a(1); this.eager = a(1); this.was = a(1); this.calm = a(1); this.lay = a(3); // prettier-ignore
+    this.p = a(3); this.v = a(3); this.w = a(3); this.p0 = a(3); this.q = a(4); this.q0 = a(4); this.size = a(1); this.touched = a(1); this.sat = a(1); this.depth = a(1); this.eager = a(1); this.was = a(1); this.calm = a(1); this.lay = a(3); this.strain = a(1); this.carried = new Uint8Array(count); this.back = new Uint8Array(count); // prettier-ignore
     this.reset();
   }
   reset(): void {
@@ -53,18 +60,34 @@ export class Magnet {
       const x = r() - 0.5, y = r() - 0.5, z = r() - 0.5, w = r() - 0.5, l = Math.hypot(x, y, z, w); this.q.set([x / l, y / l, z / l, w / l], i * 4); // prettier-ignore
       this.touched[i] = -9; this.sat[i] = this.calm[i] = 0; // prettier-ignore
     }
-    this.off = this.fling = this.strength = 0; this.hand.on = false;
+    this.off = this.fling = this.strength = this.charge = 0; this.hand.on = false; this.carried.fill(0); this.back.fill(0); this.strain.fill(0); // prettier-ignore
   }
   /** The magnet lets go for a moment, and the iron is thrown off. */
   scatter(all: boolean): void { this.fling = all ? 2 : 1; } // prettier-ignore
 
+  /** The hand takes what lies under it: the iron clings, and then comes away all at once. Far out she draws some of it back; let go, all of it goes home. */
+  private contend(): void {
+    const { p, v, size, hand: h, carried, strain, back } = this, reach = Math.hypot(h.x + 0.4, (h.y - 3) * 0.75); let load = this.load; // prettier-ignore
+    for (let i = 0; i < this.count; i++) {
+      const k = i * 3, near = (112 - p[k + 2]) / (112 - h.z), d = Math.hypot(p[k] - h.x * near, p[k + 1] - h.y * near); // prettier-ignore
+      if (carried[i]) {
+        if (h.on && !(reach > 34 && this.rnd() < ((reach - 34) / 40) * (0.2 + 0.012 * load) * (1.5 - size[i]) / 60)) continue;
+        // home: straight at the place she shows to it, the harder the further it has been taken
+        const ax = Math.max(-9.5, Math.min(8.8, p[k])), ay = Math.max(-19, Math.min(29, p[k + 1])), X = ax * 0.85 - p[k], Y = ay * 0.9 - p[k + 1], Z = 2 - p[k + 2], D = Math.hypot(X, Y, Z) || 1, f = Math.min(165, 55 + 2.6 * D) / D; // prettier-ignore
+        v[k] = X * f; v[k + 1] = Y * f; v[k + 2] = Z * f; carried[i] = 0; back[i] = 1; load--; // prettier-ignore
+      } else if (h.on && !back[i] && load < 80 && d < (this.sat[i] > 0 ? 14 : 24) && (this.sat[i] <= 0 || p[k + 2] > -3)) {
+        strain[i] += (this.sat[i] > 0 ? (1 - d / 14) * 9 : 30) / (0.5 + size[i]) / 60;
+        if (strain[i] > 1) { strain[i] = 0; carried[i] = 1; load++; this.touched[i] = -9; v[k + 2] += 46; this.onPluck(load); } // prettier-ignore
+      } else strain[i] *= 0.9;
+    }
+  }
   /** One sixtieth of a second, which ends at song time `t`. */
   step(t: number, quiet: boolean): void {
     const { p, v, w, size, count, pole } = this, r = this.rnd; // prettier-ignore
     if (this.fling) {
       const f0 = this.fling; this.fling = 0; this.off = 0.22; // prettier-ignore
       for (let i = 0; i < count; i++) {
-        const k = i * 3, some = f0 === 2 || r() > 0.25, a = r(), b = r(), c = r(), d = r(); // prettier-ignore
+        const k = i * 3, some = !this.carried[i] && (f0 === 2 || r() > 0.25), a = r(), b = r(), c = r(), d = r(); // prettier-ignore
         if (!some) continue;
         const x = p[k] + 0.4, y = (p[k + 1] - 3.2) * 0.45, z = p[k + 2] - 1.5, l = Math.hypot(x, y, z) || 1, f = (f0 === 2 ? 120 : 74) * (0.55 + a * 0.75); // prettier-ignore
         v[k] = (x / l + (b - 0.5) * 0.7) * f; v[k + 1] = (y / l + (c - 0.35) * 0.8) * f; v[k + 2] = (z / l + (d - 0.5) * 0.7) * f; // prettier-ignore
@@ -72,6 +95,7 @@ export class Magnet {
         this.sat[i] = 0;
       }
     }
+    this.contend();
     this.off = Math.max(0, this.off - 1 / 60);
     { const f = this.off > 0 ? 0 : 1; this.strength += (f - this.strength) * (f < this.strength ? 0.3 : 0.07); } // prettier-ignore
     // iron on a pole leads its field away
@@ -81,7 +105,8 @@ export class Magnet {
     for (let s = 0; s < SUB; s++) this.sub(t, hit);
     for (let i = 0; i < count; i++) {
       { const k = i * 3, l = this.lay; if (this.sat[i] < 0.6 || Math.abs(p[k] - l[k]) + Math.abs(p[k + 1] - l[k + 1]) + Math.abs(p[k + 2] - l[k + 2]) > 0.09) { this.calm[i] = 0; l[k] = p[k]; l[k + 1] = p[k + 1]; l[k + 2] = p[k + 2]; } else this.calm[i]++; } // prettier-ignore
-      const on = this.depth[i] > -0.06; // it lies on her // prettier-ignore
+      const on = this.depth[i] > -0.06 && !this.carried[i]; // it lies on her // prettier-ignore
+      if (this.back[i] && on) { const f = Math.min(1, hit[i] / 110); this.back[i] = 0; this.charge = Math.min(1, this.charge + 0.009 * f); this.onHome(f, p[i * 3], p[i * 3 + 1]); } // prettier-ignore
       if (hit[i] > 9 && !quiet) { if (t - this.touched[i] > 0.2) this.onHit(Math.min(1, hit[i] / 80)); else this.onRoll(); } // prettier-ignore
       if (on) { this.touched[i] = t; this.sat[i] += 1 / 60; } else if (t - this.touched[i] > 0.1) this.sat[i] = 0; // prettier-ignore
     }
@@ -92,8 +117,8 @@ export class Magnet {
     for (let i = 0; i < count; i++) {
       if (this.asleep(i)) { const k = i * 3, m = i * 4; for (let c = 0; c < 3; c++) p0[k + c] = p[k + c]; for (let c = 0; c < 4; c++) q0[m + c] = q[m + c]; continue; } // prettier-ignore
       const k = i * 3, x = p[k], y = p[k + 1], z = p[k + 2]; let gx = 0, gy = 0, gz = 0; // prettier-ignore
-      if (this.hand.on && this.off <= 0) { // drawn to the hand, and round it
-        const X = this.hand.x - x, Y = this.hand.y - y, Z = this.hand.z - z, D = Math.hypot(X, Y, Z) || 1, a = Math.min(520, 34 * D) / D, s = 70 / (6 + D); this.sat[i] = 0; // prettier-ignore
+      if (this.carried[i]) { // drawn to the hand, and round it
+        const X = this.hand.x - x, Y = this.hand.y - y, Z = this.hand.z - z, D = Math.hypot(X, Y, Z) || 1, a = Math.min(900, 60 * D) / D, s = 70 / (6 + D); this.sat[i] = 0; // prettier-ignore
         v[k] += (X * a - Y * s) * H; v[k + 1] += (Y * a + X * s) * H; v[k + 2] += Z * a * H; const e = Math.exp(-3.4 * H); v[k] *= e; v[k + 1] *= e; v[k + 2] *= e; // prettier-ignore
       } else {
       // which way the field grows, and how fast

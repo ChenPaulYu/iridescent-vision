@@ -13,8 +13,9 @@ export const engine = createEngine((context, { defineGraph }: any) => {
   const lift = new GainNode(context, { gain: dB(15) }); // the recording of the rolling is very quiet
   const hits = Array.from({ length: 10 }, () => make(dB(-5), 0.02, 3));
   const hum = Array.from({ length: 3 }, () => make(dB(-10), 1.5));
-  // her glass: a crack, pieces that come off, a shard in the water, and all of it at once
-  const glass = { crack: Array.from({ length: 8 }, () => make(dB(-7), 0.02, 2)), break: Array.from({ length: 6 }, () => make(dB(-5), 0.05, 2)), water: Array.from({ length: 8 }, () => make(dB(-9), 0.05, 2)), shatter: Array.from({ length: 3 }, () => make(dB(-1), 0.1, 1)) }; // prettier-ignore
+  // her glass: pieces that come off, and a shard in the water
+  const finale = make(dB(-2.5)), takes_ = (n: number, level: number): Sampler[] => Array.from({ length: n }, () => make(dB(level), 0.05, 3)), blow = { knock: takes_(4, 0), run: takes_(6, -1) }; // a blow that only cracks her: the hammer, and the crack that tears on from it; and the last one // prettier-ignore
+  const glass = { break: Array.from({ length: 6 }, () => make(dB(-5), 0.05, 2)), water: Array.from({ length: 8 }, () => make(dB(-9), 0.05, 2)) }; // prettier-ignore
   // what the hand stirs: roots, water, stone, a sleeper's breath; and two sounds that last as long as it holds on
   const takes = (n: number, level: number, release = 0.05): Sampler[] => Array.from({ length: n }, () => make(dB(level), release, 3));
   const hand = { knock: takes(8, -9), litter: takes(5, -11), creak: takes(6, -7), ripple: takes(8, -9), swirl: takes(5, -9), breath: takes(5, -8), stone: takes(8, -7) }; // prettier-ignore
@@ -23,9 +24,11 @@ export const engine = createEngine((context, { defineGraph }: any) => {
   // the poem of the last room, one reading for every line; the analyser says how loud she is
   const voice = Array.from({ length: 6 }, () => make(1, 0.35)), ear = new AnalyserNode(context, { fftSize: 1024 }); // prettier-ignore
   for (const v of voice) v.output.connect(ear); ear.connect(context.destination); // prettier-ignore
-  for (const p of [song, pull, letGo, fly, ...hits, ...hum, ...Object.values(glass).flat(), ...Object.values(hand).flat(), charge, field, rustle]) p.output.connect(context.destination);
+  // the song goes through her: what stretches her closes and tightens it
+  const skin = new BiquadFilterNode(context, { type: "lowpass", frequency: 22000, Q: 0 }); song.output.connect(skin).connect(context.destination); // prettier-ignore
+  for (const p of [finale, ...Object.values(blow).flat(), pull, letGo, fly, ...hits, ...hum, ...Object.values(glass).flat(), ...Object.values(hand).flat(), charge, field, rustle]) p.output.connect(context.destination);
   roll.output.connect(lift).connect(context.destination);
-  return { song, pull, letGo, fly, roll, hits, hum, glass, hand, charge, field, rustle, voice, ear };
+  return { song, pull, letGo, fly, roll, hits, hum, glass, hand, charge, field, rustle, voice, ear, skin, finale, blow };
 });
 
 let startedAt: number | null = null;
@@ -44,6 +47,7 @@ export async function loadSound(progress: (done: number, all: number) => void): 
     ...hum.map((s, i): [string, (b: AudioBuffer) => void] => [`light${i + 1}`, (b) => (s.sound = b)]),
     ...Object.entries(glass).flatMap(([kind, all]) => all.map((s: Sampler, i: number): [string, (b: AudioBuffer) => void] => [`glass/${kind}${i + 1}`, (b) => (s.sound = b)])),
     ...Object.entries(hand).flatMap(([kind, all]) => all.map((s: Sampler, i: number): [string, (b: AudioBuffer) => void] => [`hand/${kind}${i + 1}`, (b) => (s.sound = b)])),
+    ["glass/finale", (b) => (engine.finale.sound = b)], ...Object.entries(engine.blow).flatMap(([kind, all]) => all.map((s: Sampler, i: number): [string, (b: AudioBuffer) => void] => [`glass/${kind}${i + 1}`, (b) => (s.sound = b)])),
     ["hand/charge", (b) => (charge.sound = b)], ["hand/field", (b) => (field.sound = b)], ["hand/rustle", (b) => (rustle.sound = b)],
   ];
   let done = 0;

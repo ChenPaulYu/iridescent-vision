@@ -1,6 +1,6 @@
 # Iridescent Vision
 
-An interactive music video that runs in the browser. A goddess is remade by every age that believed in her: she waits as magnetic stone in a forest of roots and draws iron out of the dark, turns to garnet rubber when the magnet dies, then to glass over dark water that is flung about until it cracks and leaves her, and flies away. What is left is a stone room with words in the air.
+An interactive music video that runs in the browser. A goddess is remade by every age that believed in her: she waits as magnetic stone in a forest of roots and draws iron out of the dark, turns to garnet rubber when the magnet dies, then to glass over dark water that cracks, bursts and leaves her bare. She shakes through every age and goes over into writing. What is left is a stone room with words in the air.
 
 **Live: <https://chenpaulyu.github.io/iridescent-vision/>** (sound on)
 
@@ -8,12 +8,13 @@ An interactive music video that runs in the browser. A goddess is remade by ever
 
 | When | Gesture |
 |---|---|
-| Before | Touch the light to begin. Stay on it and it gathers strength first. |
-| 0:00 | Click to throw off the iron that clings to her; the magnet draws it back. A double click throws all of it. Hold on and it comes to your hand instead. |
+| Before | Touch anywhere to begin, also while it is still loading. Stay on it and the light gathers strength first. |
+| 0:00 | Click to throw off the iron that clings to her; the magnet draws it back. A double click throws all of it. |
+| 0:00 | Hold on to her and draw the iron away: it clings, comes off piece by piece and follows your hand. Let go and it slams back, the harder the further it was. Every blow makes her carving glow brighter, and that stays. |
 | 0:00 | Push through the roots: they give way, swing back in their own time, rustle and knock against each other. |
-| 0:29 | Take hold of her and pull. Let go and she springs back. |
+| 0:29 | Take hold of her and pull. Let go over her face and she springs back; let go among the roots and she stays hanging there, up to six times over. A touch lets all of it snap back. The tighter she is, the duller the song. |
 | 0:29 | The roots are alive now: they lean towards your hand, and something warm runs along them where you touched. |
-| 1:08 | Strike the glass: pieces come off where you hit it, and in the end all of it. Move over it to light it and make it sing. The left and right arrow keys turn the view. |
+| 1:08 | Strike the glass: cracks run from every blow, a piece falls out where you strike often, and in the end all of it bursts. Move over it to light it and make it sing. The left and right arrow keys turn the view. |
 | 1:08 | Touch the water, or draw your hand through it. |
 | 1:56 | Her eyes follow your hand. When she begins to shake, lay your hand on her face: she grows calm under it, and you hear her breathe. |
 | 2:09 | Drag to look round. Glide over the walls and the carving glows. The poem turns round the portrait in rings: touch a ring and it opens into its line and is spoken. Open them all, or stay on the portrait until the room whirls, and the letters become her face and say the whole poem. Touch the portrait to meet the artist. |
@@ -32,7 +33,7 @@ src/
 ├── audio/engine.ts   the song and the noises, on @audiorective/core
 ├── forest/           the root forest: one lit tile that repeats along the passage and upward
 ├── her/              her two bodies, and one material for all four ages
-├── dance.ts          what her body does with single sounds, how she is flung about, and where the blows land
+├── dance.ts          what her body does with single sounds, where the blows land, and how she shakes
 ├── physics/          iron on a magnet, a body of rubber, a shell of glass: solved sixty times a second
 ├── metal/            the steel balls that the magnet draws in
 ├── orbit/            haze, engraved rings, the ring of sparks

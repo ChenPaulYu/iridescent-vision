@@ -7,7 +7,25 @@ import * as THREE from "three";
 /** How strongly she returns; how much speed is kept on the way out and on the way back; how far a hand reaches, and how fast its hold fades with distance. */
 const BACK = 1.36, OUT = 0.97, HOME = 0.5, REACH = 25, FADE = 0.04; // prettier-ignore
 
+/** A place where she has been hung up: which point, how much of its way every other point goes, and where it hangs (her own space). */
+interface Hook { point: number; hold: Float32Array; at: THREE.Vector3 } // prettier-ignore
+
 export class Rubber {
+  readonly hooks: Hook[] = [];
+  /** How far the hooks stretch her, each 0 to 1, together. */
+  get hung(): number { let s = 0; for (const k of this.hooks) s += Math.min(1, Math.hypot(k.at.x - this.rest[k.point], k.at.y - this.rest[k.point + 1], k.at.z - this.rest[k.point + 2]) / 30); return s; } // prettier-ignore
+  /** Leaves what the hand holds hanging where it is. */
+  hang(): void {
+    if (this.held < 0) return;
+    this.hooks.push({ point: this.held, hold: this.hold.map((w) => Math.max(0, (w - 0.42) / 0.58)), at: this.goal.clone() }); this.held = -1; // prettier-ignore
+  }
+  /** Takes the hook nearest to `at` back into the hand, if there is one within `reach` across the picture. */
+  unhook(at: THREE.Vector3, reach: number): boolean {
+    let best = reach, i = -1; this.hooks.forEach((k, j) => { const d = Math.hypot(k.at.x - at.x, k.at.y - at.y); if (d < best) { best = d; i = j; } }); if (i < 0) return false; // prettier-ignore
+    const [k] = this.hooks.splice(i, 1), r = this.rest, h = k.point; this.held = h; for (let i = 0; i < this.n; i++) { const d = Math.hypot(r[i * 3] - r[h], r[i * 3 + 1] - r[h + 1], r[i * 3 + 2] - r[h + 2]); this.hold[i] = d < REACH ? Math.max(0, 1 - FADE * d) : 0; } this.goal.copy(k.at); this.grip.set(r[h], r[h + 1], r[h + 2]); return true; // prettier-ignore
+  }
+  /** Lets the oldest hook go. */
+  drop(): boolean { return this.hooks.shift() !== undefined; } // prettier-ignore
   readonly now: Float32Array;
   private readonly last: Float32Array;
   private readonly n: number;
@@ -31,6 +49,8 @@ export class Rubber {
     this.thread = Uint16Array.from(a);
     this.length = Float32Array.from({ length: a.length / 2 }, (_, i) => Math.hypot(...[0, 1, 2].map((c) => rest[a[i * 2] * 3 + c] - rest[a[i * 2 + 1] * 3 + c])));
   }
+  /** She is held, hangs somewhere or still swings. */
+  get stirs(): boolean { return this.awake > 0; } // prettier-ignore
   get holding(): boolean { return this.held >= 0; } // prettier-ignore
   /** Takes hold of the point nearest to `at` (her own space). */
   grab(at: THREE.Vector3): void {
@@ -43,12 +63,21 @@ export class Rubber {
   drag(to: THREE.Vector3): void { this.goal.copy(to); } // prettier-ignore
   release(): void { this.held = -1; } // prettier-ignore
   reset(): void {
+    this.hooks.length = 0;
     this.held = -1; this.awake = 0; this.now.set(this.rest); this.last.set(this.rest); this.tension = 0; this.lean.set(0, 0, 0); // prettier-ignore
+  }
+  /** The hand and all hooks at once: where two of them want the same point, it goes between them. */
+  private stretch(): void {
+    const { now: p, n } = this, all = this.held >= 0 ? [...this.hooks, { point: this.held, hold: this.hold, at: this.goal }] : this.hooks, d = all.map((k) => [k.at.x - p[k.point], k.at.y - p[k.point + 1], k.at.z - p[k.point + 2]]); // prettier-ignore
+    for (let i = 0, k = 0; i < n; i++, k += 3) {
+      let x = 0, y = 0, z = 0, s = 0, sq = 0; for (let j = 0; j < all.length; j++) { const w = all[j].hold[i]; if (w > 0) { const q = w * w * w; x += d[j][0] * w * q; y += d[j][1] * w * q; z += d[j][2] * w * q; s += q; sq++; } } // prettier-ignore
+      if (sq && s > 1e-6) { p[k] += x / s; p[k + 1] += y / s; p[k + 2] += z / s; } // prettier-ignore
+    }
   }
   /** One sixtieth of a second. Says whether anything moved. */
   step(): boolean {
     const { now: p, last: q, rest: o, n, thread, length, hold, held: h } = this; // prettier-ignore
-    if (h >= 0) this.awake = 150; else if (this.awake > 0) this.awake--; // prettier-ignore
+    if (h >= 0 || this.hooks.length) this.awake = 150; else if (this.awake > 0) this.awake--; // prettier-ignore
     if (this.awake <= 0) { if (this.tension > 0) { this.reset(); return true; } return false; } // prettier-ignore
     for (let k = 0; k < n * 3; k += 3) {
       const x = p[k], y = p[k + 1], z = p[k + 2], dx = o[k] - x, dy = o[k + 1] - y, dz = o[k + 2] - z; // prettier-ignore
@@ -57,7 +86,8 @@ export class Rubber {
       q[k] = x; q[k + 1] = y; q[k + 2] = z; // prettier-ignore
     }
     for (let pass = 0; pass < 2; pass++) {
-      if (h >= 0) { const x = this.goal.x - p[h], y = this.goal.y - p[h + 1], z = this.goal.z - p[h + 2]; for (let i = 0, k = 0; i < n; i++, k += 3) { const w = hold[i]; if (w > 0) { p[k] += x * w; p[k + 1] += y * w; p[k + 2] += z * w; } } } // prettier-ignore
+      if (this.hooks.length) this.stretch();
+      else if (h >= 0) { const x = this.goal.x - p[h], y = this.goal.y - p[h + 1], z = this.goal.z - p[h + 2]; for (let i = 0, k = 0; i < n; i++, k += 3) { const w = hold[i]; if (w > 0) { p[k] += x * w; p[k + 1] += y * w; p[k + 2] += z * w; } } } // prettier-ignore
       for (let j = 0, m = length.length; j < m; j++) {
         const e = pass ? m - 1 - j : j, a = thread[e * 2] * 3, b = thread[e * 2 + 1] * 3, x = p[b] - p[a], y = p[b + 1] - p[a + 1], z = p[b + 2] - p[a + 2], l = Math.sqrt(x * x + y * y + z * z); // prettier-ignore
         if (l === 0) continue;

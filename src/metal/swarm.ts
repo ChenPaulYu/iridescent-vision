@@ -49,7 +49,7 @@ export class Swarm {
   /** Goes on to the next sixtieth of a second. */
   step(quiet: boolean): void {
     const t = this.clock + 1 / 60;
-    if (RELEASE.some((x) => x > this.clock && x <= t)) this.scatter(false);
+    if (this.magnet.charge < 1 && RELEASE.some((x) => x > this.clock && x <= t)) this.scatter(false);
     this.magnet.step(t, quiet); this.clock = t; // prettier-ignore
   }
   /** Puts the balls on the stage. They live in her own space, so they go where she goes. */

@@ -51,7 +51,7 @@ The hardest discipline. This is not a film, not a music video, not a game — it
 - **Slow drift is the default.** 90% of the runtime is slow breathing, gentle motion, palette pulsing. The viewer is being immersed, not entertained.
 - **Punctuation is rare and designed.** A single track may have only 4–5 climactic punctuations (flash, palette shift, mode change). Each needs three things: anticipatory **buildup**, the **climax** moment, and time to **settle**. Never punctuate without all three.
 - **Music cues drive everything.** All timing flows from `SoundHandler.schedule` against `Tone.Transport`. Never schedule against wall-clock for anything narrative.
-- **Interactivity tapers off intentionally.** The viewer can pull the mask in Awakening (`SoftVolume`) and steer the spotlight (`MouseLight`). After Ascension, the viewer becomes a witness — the goddess is no longer touchable. This mirrors her arc out of embodiment.
+- **Interactivity tapers off intentionally.** The viewer takes iron from the stone, stretches the rubber and breaks the glass; each act leaves something behind. Once her face is bare it can only be calmed, and in the chamber it speaks. This mirrors her arc out of embodiment.
 - **Recurring ritual gestures.** `bumpFlash`, `shakeHead`, `flake`, `headUp`, `rotateHead` are choreographic motifs — like dance phrases. Reuse them rather than inventing new gestures for each beat.
 
 ## 4. Checklist for Any Change
