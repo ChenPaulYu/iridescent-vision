@@ -25,7 +25,7 @@ const STIRS: readonly (readonly number[])[] = [...PRESS.map(([t, a]) => [t, a * 
 /** Seconds in which the seed bursts and the picture comes up behind its light. */
 const BURST = 1.2;
 
-const UP = new THREE.Vector3(0, 1, 0), GAZE = new THREE.Vector2(), WARM = new THREE.Color(1.25, 0.72, 0.52);
+const UP = new THREE.Vector3(0, 1, 0), GAZE = new THREE.Vector2();
 
 /** Smooth noise of time, -1 to 1: `f` swings a second. */
 function wander(t: number, f: number, seed: number): number {
@@ -277,7 +277,7 @@ export class Show {
     m.uOre.value = 1 - hard; m.uRubber.value = hard; m.uGlass.value = 0; m.uTime.value = t; f.uOre.value = f.uRubber.value = 0; f.uGlass.value = f.uWhole.value = 1; f.uInner.value = f.uMetal.value = 0; f.uTime.value = t; // prettier-ignore
     const dim = (0.02 + 0.98 * smooth(t / BURST)) * (1 + gather * 0.5 + (t < 27.5 ? 0.42 * this.hits(t, 2) : 0)); // prettier-ignore
     (m.uKey.value as THREE.Color).setRGB(5.0, 4.5, 5.9).multiplyScalar(dim * (1 + flash * 3 + seen * 5)); (m.uFill.value as THREE.Color).setRGB(1.15, 1.2, 3.1).multiplyScalar(dim * (1 + seen * 2)); // prettier-ignore
-    (f.uKey.value as THREE.Color).copy(m.uKey.value as THREE.Color).multiplyScalar(0.55); if (hard) (f.uKey.value as THREE.Color).multiply(WARM); (f.uHandLight.value as THREE.Vector3).copy(this.hand); (f.uHandColor.value as THREE.Color).setRGB(0.7, 0.5, 0.8).multiplyScalar(this.handSeen);
+    (f.uKey.value as THREE.Color).copy(m.uKey.value as THREE.Color).multiplyScalar(0.55); f.uWarm.value = hard; (f.uHandLight.value as THREE.Vector3).copy(this.hand); (f.uHandColor.value as THREE.Color).setRGB(0.7, 0.5, 0.8).multiplyScalar(this.handSeen);
     (m.uGaze.value as THREE.Vector2).set(clamp((this.hand.x - 0) / 70, -1, 1) * 0.34 * this.handSeen + 0.05 * wander(t, 0.7, 40), clamp((this.hand.y - 18) / 60, -1, 1) * 0.16 * this.handSeen + 0.03 * wander(t, 0.6, 41)); // prettier-ignore
     // stone, and yet the eyes are alive: they look away, find the lens, and blink
     const blinkAt = [18.5, 21.3, 24.13, 27.32]; m.uLid.value = clamp(keys(t, [[15.62, 1], [16.02, 0.05], [17.2, 0.12]]) + (t > 17 ? 0.04 * Math.sin(t * 0.7) - 0.10 * gather : 0) + blinkAt.reduce((s, b) => s + (t < b ? smooth(1 - (b - t) / 0.11) : smooth(1 - (t - b - 0.04) / 0.32)), 0)); // shut fast, open slowly // prettier-ignore
@@ -329,7 +329,7 @@ export class Show {
     this.face.scale.setScalar(0.62 + 0.20 * free); // hidden in the mask until it has gone
     m.uShell.value = 1; this.mask.geometry = this.shell.geometry; this.mask.scale.set(1, 1, 1); // prettier-ignore
     { const p = pose(t); this.mask.position.set(p.x, p.y, p.z); this.mask.quaternion.copy(p.q); this.mask.visible = p.z < 150; if (this.mask.visible) { this.shell.to(t); this.shell.show(); } } // prettier-ignore
-    f.uWhole.value = 1;
+    f.uWhole.value = 1; f.uWarm.value = 0;
     for (const u of [m, f]) { u.uOre.value = u.uRubber.value = 0; u.uGlass.value = 1; u.uTime.value = flow; u.uFlash.value = 0; (u.uKey.value as THREE.Color).setRGB(4.4, 3.9, 5.6); } // prettier-ignore
     m.uMetal.value = keys(t, [[67.5, 0.16], [76, 0.44], [98.4, 0.60], [113.5, 0.7]]) + 0.14 * Math.abs(struck(0.12)); m.uCrack.value = broken ? BLOWS.reduce((v, b) => v + 0.085 * (0.5 + Math.abs(b.force)) * ramp(t, b.at, 0.10), 0) + 0.55 * chop(t) : 1; for (const u of [m, f]) (u.uBass.value as THREE.Vector4).setScalar(beat); // prettier-ignore
     f.uInner.value = keys(t, [[98.4, 0], [120, 0.25], [127, 0.8]]); f.uMetal.value = keys(t, [[98.4, 0], [120, 0.42], [122.9, 0.50], [125.4, 0.10]]); // prettier-ignore
