@@ -7,8 +7,8 @@ export const CUE = {
   begin: 0,
   /** Two seconds of gathering light before the first change. */
   gather: 27.5,
-  /** Flash. The soft body hardens into a magnet, the metal wakes. */
-  magnet: 29.5,
+  /** Flash. The magnet dies and the stone goes soft: rubber. */
+  soften: 29.5,
   /** "Can you see the light": the eye closes and snaps open. */
   light: 45,
   /** She is pulled upward. */
@@ -29,10 +29,10 @@ export const CUE = {
   chamber: 129,
 } as const;
 
-/** The magnet lets go of the metal and draws it back, without a click. */
-export const SCATTER = [29.5, 37.5, 45.5, 53.5, 61.5] as const;
+/** The magnet lets go of the iron and draws it back, without a click: on heavy beats of the first age. */
+export const RELEASE = [18.97, 26.53] as const;
 
-/** Beats of darkness behind the head while it shakes. */
+/** For a tenth of a second the light behind her goes out; where the room is dark, it comes on. */
 export const BLINK = [98.4, 100.25, 102.1, 103.95, 120, 120.8, 121.6, 122.4, 124] as const;
 export const BLINK_LENGTH = 0.1;
 

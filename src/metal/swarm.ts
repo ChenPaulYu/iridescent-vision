@@ -6,7 +6,7 @@ import { Lump } from "../physics/lump";
 import { Magnet } from "../physics/magnet";
 import type { Body } from "../physics/rubber";
 import type { Touch } from "../physics/touch";
-import { CUE, SCATTER } from "../score";
+import { CUE, RELEASE } from "../score";
 import { NOISE, WORLD } from "../util/glsl";
 
 const N = 72, G = VISITS.length; // prettier-ignore
@@ -20,7 +20,7 @@ export class Swarm {
   private readonly shapes: Lump[];
   private readonly meshes: THREE.InstancedMesh[] = [];
   private readonly guests: THREE.InstancedMesh[] = [];
-  clock: number = CUE.magnet;
+  clock: number = CUE.begin;
 
   constructor(touch: Touch) {
     this.material = new THREE.ShaderMaterial({
@@ -34,8 +34,6 @@ export class Swarm {
     });
     this.shapes = [5, 36, 67, 98].map((s) => new Lump(s));
     this.magnet = new Magnet(N, touch, this.shapes);
-    // from the second flash until the fourth release only the lower half of her is awake: the upper face is left to one lump
-    this.magnet.awake = (y, t) => (t > CUE.light && t < SCATTER[3] ? (y < 9 ? 1 : 0) : 1);
     const mesh = (g: THREE.BufferGeometry, n: number): THREE.InstancedMesh => { const m = new THREE.InstancedMesh(g, this.material, n); m.frustumCulled = false; this.group.add(m); return m; }; // prettier-ignore
     for (const s of this.shapes) this.meshes.push(mesh(s.geometry, N / 4));
     const own = VISITS.map((_, i) => new Lump(71 + i * 17)); for (const s of own) this.guests.push(mesh(s.geometry, 1)); // prettier-ignore
@@ -43,23 +41,26 @@ export class Swarm {
   }
   set onHit(f: (strength: number) => void) { this.magnet.onHit = f; } // prettier-ignore
   set onRoll(f: () => void) { this.magnet.onRoll = f; } // prettier-ignore
-  reset(): void { this.magnet.reset(); this.clock = CUE.magnet; } // prettier-ignore
+  reset(): void { this.magnet.reset(); this.clock = CUE.begin; } // prettier-ignore
   /** Lets go. `all` throws every lump, and harder. */
   scatter(all: boolean): void { this.magnet.scatter(all); } // prettier-ignore
 
   /** Goes on to the next sixtieth of a second. */
   step(quiet: boolean): void {
-    const m = this.magnet, t = this.clock + 1 / 60, s = t - CUE.surge; // prettier-ignore
-    if (SCATTER.some((x) => x > CUE.magnet && x > this.clock && x <= t)) this.scatter(false);
-    // before the climb the iron grows light; when she is torn upward it cannot follow
-    m.wind[1] = t > 61.7 ? (s > 0 ? -543 * s ** 1.6 : 0) + 34 * Math.min(1, (t - 61.7) / 2) : 0;
+    const m = this.magnet, t = this.clock + 1 / 60, s = t - CUE.soften; // prettier-ignore
+    if (RELEASE.some((x) => x > this.clock && x <= t)) this.scatter(false);
+    // the magnet dies: what lay on stone sinks into rubber, clings to it for a while, and drops off, one after another
+    m.power = s < 0 ? 1 : Math.exp(-s / 0.12); m.give = s < 0 ? 0 : 0.2 * Math.min(1, s * 1.5);
+    if (s >= 0 && s < 1 / 60) for (let i = 0; i < N; i++) m.leave[i] = CUE.soften + 0.5 + 5.2 * ((i * 0.618) % 1) ** 1.2;
     this.lead(t); m.step(t, quiet); this.clock = t; // prettier-ignore
     for (let i = 0; i < N; i++) {
       const b = this.bodies[i], k = i * 3, q = i * 4, gone = t - m.touched[i]; // prettier-ignore
-      b.on = gone < 0.3; b.sticky = m.sat[i] > 0.12 || (b.on && m.sat[i] === 0 && gone > 0); // prettier-ignore
+      b.on = gone < 0.3; b.sticky = s > 0 && (m.sat[i] > 0.12 || (b.on && m.sat[i] === 0 && gone > 0)); // prettier-ignore
       b.x = m.p[k]; b.y = m.p[k + 1]; b.z = m.p[k + 2]; b.qx = m.q[q]; b.qy = m.q[q + 1]; b.qz = m.q[q + 2]; b.qw = m.q[q + 3]; // prettier-ignore
     }
   }
+  /** Long after the magnet has died there is nothing left of the iron: a film opened there need not go through it all. */
+  skip(t: number): void { const g = this.magnet; g.reset(); g.power = 0; for (let i = 0; i < N; i++) { g.p[i * 3 + 1] = -900; g.leave[i] = 0; } this.clock = t; } // prettier-ignore
   /** The lumps that are shown from arrival to parting go where the film wants them; the rubber finds out by itself what that does to it. */
   private lead(t: number): void {
     const h = hold(t), m = this.magnet, n = new THREE.Vector3(), at = new THREE.Vector3(), way = new THREE.Vector3(), q = new THREE.Quaternion(), ax = new THREE.Vector3(0.4, 0.8, 0.3).normalize(); // prettier-ignore
@@ -79,7 +80,7 @@ export class Swarm {
   draw(her: THREE.Object3D): void {
     const m = new THREE.Matrix4(), at = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(); her.updateMatrixWorld(); // prettier-ignore
     this.bodies.forEach((b, i) => {
-      const seen = i < N || b.on, g = this.magnet; if (i < N) { b.x = g.p[i * 3]; b.y = g.p[i * 3 + 1]; b.z = g.p[i * 3 + 2]; } // prettier-ignore
+      const g = this.magnet, seen = i < N ? g.p[i * 3 + 1] > -160 : b.on; if (i < N) { b.x = g.p[i * 3]; b.y = g.p[i * 3 + 1]; b.z = g.p[i * 3 + 2]; } // prettier-ignore
       m.compose(at.set(b.x, b.y, b.z), q.set(b.qx, b.qy, b.qz, b.qw), s.setScalar(seen ? b.size : 0)).premultiply(her.matrixWorld);
       if (i < N) this.meshes[i % 4].setMatrixAt(i >> 2, m); else { this.guests[i - N].visible = seen; this.guests[i - N].setMatrixAt(0, m); } // prettier-ignore
     });

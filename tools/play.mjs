@@ -16,12 +16,12 @@ try {
   ab("screenshot", `${out}/0-opening.png`);
   ab("click", "#opening .seed"); js(SPY); await wait(1800); // prettier-ignore
   let a = state(); say("the seed starts the song", a.t > 0.5 && a.t < 20, a); // prettier-ignore
-  await go(16); mouse("move", cx, cy + 40); await wait(120); say("the hand says that she can be held", js("document.querySelector('canvas').style.cursor") === "grab"); mouse("down"); mouse("move", cx + 60, cy + 10); await wait(250); mouse("move", cx + 150, cy - 40); await wait(500); // prettier-ignore
+  await go(45.9); mouse("move", cx, cy + 40); await wait(120); say("the hand says that she can be held", js("document.querySelector('canvas').style.cursor") === "grab"); mouse("down"); mouse("move", cx + 60, cy + 10); await wait(250); mouse("move", cx + 150, cy - 40); await wait(500); // prettier-ignore
   a = state(); ab("screenshot", `${out}/1-pull.png`); say("pulling her stretches and sounds", a.ten > 0.2 && a.n.pull === 1, a); // prettier-ignore
   mouse("up"); await wait(900); a = state(); say("letting go sounds and she springs back", a.n.letGo === 1 && a.ten < 0.15, a); // prettier-ignore
   mouse("move", 40, 40); mouse("down"); mouse("move", 90, 90); await wait(200); mouse("up"); a = state(); say("pulling at nothing does nothing", a.n.pull === 1, a.n); // prettier-ignore
   ab("mouse", "wheel", "-600"); await wait(600); const near = state(); say("the wheel leans in", near.lean > 0.05, near.lean); ab("mouse", "wheel", "3000"); await wait(500); say("and back, not further", state().lean === 0, state().lean); // prettier-ignore
-  await go(33); a = state(); say("the metal lands by itself", a.n.hit > 0, a.n); mouse("move", cx, cy); const f0 = a.n.fly; mouse("down"); mouse("up"); await wait(350); ab("screenshot", `${out}/2-scatter.png`); a = state(); say("a click throws the metal", a.n.fly === f0 + 1, a.n); // prettier-ignore
+  await go(8); a = state(); say("the metal lands by itself", a.n.hit > 0, a.n); mouse("move", cx, cy); const f0 = a.n.fly; mouse("down"); mouse("up"); await wait(350); ab("screenshot", `${out}/2-scatter.png`); a = state(); say("a click throws the metal", a.n.fly === f0 + 1, a.n); // prettier-ignore
   await wait(900); mouse("down"); mouse("up"); mouse("down"); mouse("up"); await wait(400); ab("screenshot", `${out}/3-all.png`); say("a double click throws all of it", state().n.fly === f0 + 3, state().n); // prettier-ignore
   await go(72); const h0 = state().n.hum; for (let i = 0; i < 8; i++) { mouse("move", cx - 40 + i * 12, cy - 30 + i * 6); await wait(60); } ab("screenshot", `${out}/4-light.png`); say("light moving on the glass hums", state().n.hum > h0, state().n); // prettier-ignore
   const x0 = state().x; ab("press", "ArrowLeft"); await wait(2500); const x1 = state(); ab("press", "ArrowRight"); say("the left arrow turns the sky the other way", x1.turn === -1 && x1.orbit < -0.2, x1.orbit); // prettier-ignore

@@ -1,4 +1,4 @@
-/** What the visitor's hand does. The gestures are those of the first release: pull her, throw the metal, turn the sky, light the glass, catch the words. */
+/** What the visitor's hand does. The gestures are those of the first release, each where its stuff is: throw the iron, pull the rubber, turn the sky, light the glass, catch the words. */
 import * as THREE from "three";
 import { engine, once } from "./audio/engine";
 import { PORTRAIT_LINK } from "./chamber/chamber";
@@ -10,7 +10,7 @@ export function listen(show: Show, canvas: HTMLCanvasElement): (dt: number) => v
   const down = new Map<number, { x: number; y: number }>();
   let pressed = false, pulling = false, moved = 0, wasMoved = false, over = false, song = 0, pinch = 0, lastTap = 0; // prettier-ignore
   const aim = (e: PointerEvent): void => { at.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(at, show.camera); }; // prettier-ignore
-  const soft = (): boolean => show.time < CUE.magnet, iron = (): boolean => show.time >= CUE.magnet && show.time < CUE.glass, inside = (): boolean => show.time >= CUE.chamber; // prettier-ignore
+  const iron = (): boolean => show.time < CUE.soften, soft = (): boolean => show.time >= CUE.soften && show.time < CUE.glass, inside = (): boolean => show.time >= CUE.chamber; // prettier-ignore
   const { pull, letGo, fly, hum, hits, roll } = engine;
 
   const drag = (): void => {

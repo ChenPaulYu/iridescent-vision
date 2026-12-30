@@ -57,10 +57,14 @@ type V3 = readonly [number, number, number];
 export interface Visit { touch: number; part: number; at: V3; size: number; from: V3; to: V3; draw: number; slow?: readonly (readonly [number, number])[]; reach?: number } // prettier-ignore
 export const VISITS: readonly Visit[] = [
   { touch: 30.28, part: 37.5, at: [-6.6, 16.6, 8.9], size: 3.6, from: [-46, 26, 60], to: [-60, 10, 40], draw: 5 },
+  { touch: 38.3, part: 41.13, at: [-7.2, -7.2, 8.4], size: 3.4, from: [-60, -20, 60], to: [-64, -14, 16], draw: 8 },
   { touch: 42.08, part: 44.3, at: [6.0, -12.2, 7.2], size: 3.9, from: [60, -30, 50], to: [66, 8, -26], draw: 10 },
   { touch: 49.55, part: 52.15, at: [6.9, 15.6, 7.6], size: 2.7, from: [70, 30, 60], to: [52, -4, 34], draw: 6.5, reach: 2.9, slow: [[50.4, 0.0], [50.55, 0.22], [50.9, 0.26], [51.1, 0.52], [51.4, 0.56], [51.6, 0.82], [52.15, 1]] }, // torn off slowly, a pull for every bass note,
   { touch: 53.32, part: 55.45, at: [-6.6, 15.4, 8.2], size: 3.2, from: [-50, 10, 60], to: [-56, -6, 30], draw: 6, reach: 3.2 },
+  { touch: 57.05, part: 58.65, at: [-4.6, -16.5, 8.2], size: 3.6, from: [-40, -60, 50], to: [-40, -50, 36], draw: 9 },
 ];
+/** From 60.5 on something above draws her by the crown, a little further with every sound, until she is torn away. */
+export const LIFT = [[60.5, 0], [60.75, 3], [61.4, 3.6], [61.8, 7], [62.5, 7.6], [62.9, 11], [63.6, 11.8], [64.2, 17], [65.3, 24]] as const;
 /** The long falling note of 32.6 to 34.0 drags the first lump, and her cheek with it, down; when the voice returns it snaps back. */
 const SLIDE = { from: 32.6, to: 34.5, by: [-1.4, -10.5, 2.2] as V3 };
 /** Where the rubber is taken hold of, how far around, and how far it is pulled out. */

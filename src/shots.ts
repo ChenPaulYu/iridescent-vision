@@ -39,7 +39,7 @@ export const SHOTS: readonly Shot[] = [
   { at: beat(6), from: [-28, 13, 50], to: [-19, 16, 48], aim: [-1.5, 14.5, 4], fov: 30 },
   { at: beat(7), from: [12, 18, 38], to: [6, 18, 31], aim: [2.4, 16, 6], aimTo: [1, 16.8, 6], fov: 27 },
   // II: rubber
-  { at: CUE.magnet, from: [-32, 20, 34], to: [-27, 11, 41], aim: [-4.6, 14.5, 7], aimTo: [-3.4, 11, 6], fov: 34 }, // the first lump strikes her cheek, and drags it down with the falling note
+  { at: CUE.soften, from: [-32, 20, 34], to: [-27, 11, 41], aim: [-4.6, 14.5, 7], aimTo: [-3.4, 11, 6], fov: 34 }, // the first lump strikes her cheek, and drags it down with the falling note
   { at: beat(9), from: [58, 16, 74], to: [-50, 10, 78], aim: [0, 2, 0], fov: 38 }, // past her, from side to side
   { at: beat(10), from: [-34, -30, 24], to: [-30, -2, 28], aim: [-1, -14, 7], aimTo: [-1, -4, 7], fov: 33, roll: -0.08 },
   { at: beat(11), from: [36, -22, 30], to: [33, -21, 32], aim: [4, -12, 7], fov: 32, roll: 0.06 }, // one lump, from arrival to parting
@@ -47,7 +47,7 @@ export const SHOTS: readonly Shot[] = [
   { at: beat(13), from: [2, 13, 42], to: [5, 13, 40], aim: [5.2, 13.6, 5], fov: 28 },
   { at: beat(14), from: [-8, 13, 42], to: [-5, 14, 43], aim: [-3.6, 14.2, 7], fov: 31, roll: 0.06 },
   { at: beat(15), from: [34, -58, 76], to: [12, -62, 80], aim: [0, 4, 0], roll: -0.06 },
-  { at: beat(16), from: [-12, -58, 44], to: [-6, -66, 34], aim: [0, 4, 0], aimTo: [0, 14, 0], fov: 46 },
+  { at: beat(16), from: [-62, -16, 66], to: [-50, -26, 76], aim: [0, 9, 0], aimTo: [0, 17, 0], fov: 42, roll: 0.05 }, // from the side, so that one sees how far she is drawn
   { at: CUE.surge, from: [8, -46, 96], to: [4, -52, 92], aim: [0, 6, 0], fov: 46 },
   // III: glass
   { at: CUE.glass, from: [0, 10, 176], to: [0, 8, 150], aim: [0, -9, 0] },

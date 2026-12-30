@@ -42,8 +42,8 @@ export class Rubber {
   tension = 0;
   readonly lean = new THREE.Vector3();
   readonly grip = new THREE.Vector3(0, 0, -999);
-  /** Living skin is held closer to the bone than rubber. */
-  skin = 1;
+  /** Where the film itself draws her, and how far. */
+  readonly lead = { at: new THREE.Vector3(), pull: new THREE.Vector3(), reach: 11 };
 
   constructor(private readonly rest: Float32Array, faces: Uint16Array, info: Uint8Array) {
     const n = (this.n = rest.length / 3), f = (k: number): Float32Array => new Float32Array(n * k); // prettier-ignore
@@ -88,12 +88,12 @@ export class Rubber {
   }
   release(): void { this.held = -1; } // prettier-ignore
   reset(): void {
-    this.held = -1; this.awake = 0; this.now.set(this.rest); this.last.set(this.rest); this.v.fill(0); this.stuck.fill(-1); this.strain.fill(0); this.seat.length = 0; this.tension = 0; // prettier-ignore
+    this.held = -1; this.awake = 0; this.now.set(this.rest); this.last.set(this.rest); this.v.fill(0); this.stuck.fill(-1); this.strain.fill(0); this.seat.length = 0; this.lead.pull.set(0, 0, 0); this.tension = 0; // prettier-ignore
   }
 
   /** One sixtieth of a second. `bodies` touch her; `shake` is how hard she is jolted, back and forth. Says whether anything moved. */
   step(bodies: readonly Body[] = [], shake = 0): boolean {
-    if (this.held >= 0 || bodies.length || shake > 0.01) this.awake = 240;
+    const led = this.lead.pull.lengthSq() > 0.01; if (this.held >= 0 || led || bodies.some((b) => b.on) || shake > 0.01) this.awake = 240; // prettier-ignore
     else if (this.awake > 0) this.awake--;
     const { now: p, last: q, v, rest: o, n, out, firm, soft, swell, strain, stuck, place } = this; // prettier-ignore
     if (this.awake <= 0) { this.tension *= 0.9; return false; } // prettier-ignore
@@ -123,6 +123,7 @@ export class Rubber {
     for (let i = 0; i < n; i++) { const k = i * 3; live[i] = shake > 4 || (!asleep[i] && Math.abs(v[k]) + Math.abs(v[k + 1]) + Math.abs(v[k + 2]) > 0.55) ? 1 : 0; } // prettier-ignore
     for (const l of near) for (const i of l) live[i] = 1;
     if (this.held >= 0) for (let i = 0; i < n; i++) if (this.far[i] < 9) live[i] = 1; // prettier-ignore
+    if (led) { const g = this.lead; for (let i = 0; i < n; i++) if (Math.hypot(o[i * 3] - g.at.x, o[i * 3 + 1] - g.at.y, o[i * 3 + 2] - g.at.z) < g.reach) live[i] = 1; } // prettier-ignore
     wide.set(live); const T = this.thread, F = this.fold; // prettier-ignore
     for (let e = 0; e < T.length; e += 2) if (live[T[e]] | live[T[e + 1]]) wide[T[e]] = wide[T[e + 1]] = 1;
     const list = this.list; for (let i = 0; i < n; i++) if (wide[i]) list[m++] = i; // prettier-ignore
@@ -130,7 +131,7 @@ export class Rubber {
     for (let e = 0; e < this.length.length; e++) if (wide[T[e * 2]] & wide[T[e * 2 + 1]]) lt[nt++] = e;
     for (let e = 0; e < this.width.length; e++) if (wide[F[e * 2]] & wide[F[e * 2 + 1]]) lf[nf++] = e;
     this.busy = m; for (let i = 0; i < n; i++) if (!wide[i]) v[i * 3] = v[i * 3 + 1] = v[i * 3 + 2] = 0; // prettier-ignore
-    const calm = this.held < 0 && !bodies.length ? Math.max(0, 200 - this.awake) / 10 : 0, loose = (this.skin ? 330 : 120) * (1 + calm), damp = this.skin ? 9 : 6.5, grain = (this.skin ? 2e-5 : 9e-5) / (H * H), crease = (this.skin ? 6e-4 : 1.4e-3) / (H * H), W = this.W, C = this.C, A = this.A; // prettier-ignore
+    const calm = this.held < 0 && !led && !bodies.some((b) => b.on) ? Math.max(0, 200 - this.awake) / 10 : 0, loose = 120 * (1 + calm), damp = 6.5, grain = 9e-5 / (H * H), crease = 1.4e-3 / (H * H), W = this.W, C = this.C, A = this.A; // prettier-ignore
     for (let u = 0; u < m; u++) { const i = list[u]; W[i] = loose + firm[i] * 5200; C[i] = Math.exp(-(damp + firm[i] * 60 + 34 * Math.min(1, strain[i * 2 + 1])) * H); A[i] = shake > 0 ? shake * soft[i] * (0.65 + 0.35 * Math.sin(o[i * 3 + 1] * 0.4)) : 0; strain[i * 2] *= 0.82; } // prettier-ignore
     for (let s = 0; s < SUB; s++) {
       for (let u = 0; u < m; u++) {
@@ -138,6 +139,7 @@ export class Rubber {
         p[k] = x + (v[k] * c + H * w * (o[k] + out[k] * b - x)) * f * H; p[k + 1] = y + (v[k + 1] * c + H * (w * (o[k + 1] + out[k + 1] * b - y) + a * 0.35)) * f * H; p[k + 2] = z + (v[k + 2] * c + H * (w * (o[k + 2] + out[k + 2] * b - z) + a)) * f * H; // prettier-ignore
       }
       this.tie(T, this.length, lt, nt, grain, 1); if (s === 1) this.tie(F, this.width, lf, nf, crease * 0.6, 0); // prettier-ignore
+      if (led) { const g = this.lead, R = g.reach * g.reach; for (let u = 0; u < m; u++) { const i = list[u], k = i * 3, x = o[k] - g.at.x, y = o[k + 1] - g.at.y, z = o[k + 2] - g.at.z, e = 1 - (x * x + y * y + z * z) / R; if (e <= 0) continue; const f = e * e * 0.35; p[k] += (o[k] + g.pull.x * e - p[k]) * f; p[k + 1] += (o[k + 1] + g.pull.y * e - p[k + 1]) * f; p[k + 2] += (o[k + 2] + g.pull.z * e - p[k + 2]) * f; } } // prettier-ignore
       if (this.held >= 0) {
         const h = this.held, dx = this.goal.x - p[h], dy = this.goal.y - p[h + 1], dz = this.goal.z - p[h + 2]; // prettier-ignore
         for (let i = 0; i < n; i++) if (this.far[i] < 7) { const w = 1 - this.far[i] / 7, e = w * w * (3 - 2 * w) * 0.5; p[i * 3] += dx * e; p[i * 3 + 1] += dy * e; p[i * 3 + 2] += dz * e; } // prettier-ignore
