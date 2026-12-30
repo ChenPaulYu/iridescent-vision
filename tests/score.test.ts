@@ -17,3 +17,11 @@ describe("the score", () => {
     expect([...BLINK]).toEqual([98.4, 100.25, 102.1, 103.95, 120, 120.8, 121.6, 122.4, 124]);
   });
 });
+
+it("shakes only between stillness and stillness, and wears another face only while she shakes", async () => {
+  const { FACES, head, shiver } = await import("../src/dance");
+  expect(shiver(115)).toBe(0); expect(shiver(125)).toBe(0); expect(shiver(123.24)).toBeGreaterThan(0.6); // prettier-ignore
+  for (const [at, , l] of FACES) { expect(shiver(at)).toBeGreaterThan(0.2); expect(at + l).toBeLessThanOrEqual(124.001); } // prettier-ignore
+  const turn = (calm: number): number => Math.max(...Array.from({ length: 60 }, (_, i) => Math.abs(head(122 + i / 60, calm).q.y)));
+  expect(turn(1)).toBeLessThan(turn(0) * 0.2);
+});

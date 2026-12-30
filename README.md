@@ -15,7 +15,7 @@ An interactive music video that runs in the browser. A goddess is remade by ever
 | 0:29 | The roots are alive now: they lean towards your hand, and something warm runs along them where you touched. |
 | 1:08 | Strike the glass: pieces come off where you hit it, and in the end all of it. Move over it to light it and make it sing. The left and right arrow keys turn the view. |
 | 1:08 | Touch the water, or draw your hand through it. |
-| 1:56 | Her eyes follow your hand; come close and you hear her breathe. |
+| 1:56 | Her eyes follow your hand. When she begins to shake, lay your hand on her face: she grows calm under it, and you hear her breathe. |
 | 2:09 | Drag to look round. Glide over the walls and the carving glows. Touch a flying line to pin it to the ceiling; pin them all and the poem shows whole. Touch the portrait to meet the artist. |
 
 The wheel or a pinch leans in at any time. If you touch nothing, everything still happens on time.
