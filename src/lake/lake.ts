@@ -41,11 +41,11 @@ function roots(): THREE.BufferGeometry {
         const y = LEVEL - 14 + H * k ** 2.1, h = Math.max(0, y - LEVEL), flare = 1 + (0.9 + 1.3 * R0) * sp * Math.exp(-h / 19) + 0.5 * Math.exp(-h / 90), up = Math.max(0, h - 110) / 200, a = a0 + tw * k + 0.4 * Math.sin(k * 7 + w1); // prettier-ignore
         const rad = size * 0.62 * inner * flare * (1 + 0.9 * up * up); // prettier-ignore
         return [X + Math.cos(a) * rad + 5 * Math.sin(h * 0.02 + w2) - side * up * up * (30 + 60 * arch), y, Z + Math.sin(a) * rad + 5 * Math.sin(h * 0.017 + w1), r0 * (1 - 0.45 * k) * (1 + 0.25 * Math.exp(-h / 30))];
-      }, 90, 12, 0.13, s * 1.7 + X); // prettier-ignore
+      }, 46, 8, 0.13, s * 1.7 + X); // prettier-ignore
     }
     for (let s = 0; s < 9; s++) { // aerial roots that hang to the water
       const x = X - side * size * (0.4 + 2.2 * R()), z = Z + (R() - 0.5) * size * 5, r = 0.5 + 1.3 * R() * R(), w = R() * 6, end = R() < 0.6 ? LEVEL - 4 : LEVEL + 20 + 90 * R(); b.at = [x, z, 24]; // prettier-ignore
-      b.tube((k) => { const y = end + (300 - end) * k; return [x + 3 * Math.sin(y * 0.03 + w), y, z + 3 * Math.cos(y * 0.024 + w), r * (0.7 + 0.8 * k)]; }, 40, 5, 0.1, s);
+      b.tube((k) => { const y = end + (300 - end) * k; return [x + 3 * Math.sin(y * 0.03 + w), y, z + 3 * Math.cos(y * 0.024 + w), r * (0.7 + 0.8 * k)]; }, 26, 5, 0.1, s);
     }
   };
   for (let i = 0; i < 9; i++) for (const side of [-1, 1]) { const Z = 300 - i * 122 + (R() - 0.5) * 46; pillar(side * (128 + R() * 26 + Math.max(0, i - 5) * -7), Z, 25 + 12 * R()); if (i > 1) pillar(side * (250 + R() * 90), Z - 60, 32 + 14 * R()); } // prettier-ignore

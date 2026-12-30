@@ -107,7 +107,7 @@ export class Show {
     this.face.material.uniforms.uShut.value = 0.16; (this.face.material.uniforms.uGaze.value as THREE.Vector2).set(0.02, 0.04); // her eyes are open all along, and look at us
     carve.anisotropy = 8; this.mask.material.uniforms.uCarve.value = this.face.material.uniforms.uCarve.value = carve; // prettier-ignore
     this.mask.material.uniforms.uBehind.value = this.behind.texture; // prettier-ignore
-    this.mask.renderOrder = 2; this.face.renderOrder = 1; this.mask.frustumCulled = this.face.frustumCulled = false; // prettier-ignore
+    this.mask.renderOrder = 1; this.face.renderOrder = 2; /* what the mask hides of the head is never painted */ this.mask.frustumCulled = this.face.frustumCulled = false; // prettier-ignore
     this.chamber = new Chamber(stone, slopes, portrait);
     { const u = this.forest.uniforms; this.lake = new Lake(u.uBark.value!, u.uBarkN.value!); this.scene.add(this.lake.group); }
     this.scene.add(this.sky.mesh, this.swarm.group, this.face, this.mask, this.instrument.group, this.chamber.group);
@@ -121,7 +121,7 @@ export class Show {
   /** Compiles every material while the seed still glows, so that no cue has to wait for it. */
   async warm(between: () => Promise<void>): Promise<void> {
     const sink = new THREE.WebGLRenderTarget(4, 4);
-    for (const t of [3, 40, 80, 117, 126, 131]) { this.post.sink = sink; this.draw(t); this.post.sink = null; await between(); } // prettier-ignore
+    for (const t of [3, 40, 80, 100, 117, 126, 131]) { this.post.sink = sink; this.draw(t); this.post.sink = null; await between(); } // prettier-ignore
     sink.dispose();
     this.reset();
   }
@@ -185,7 +185,7 @@ export class Show {
     }
     if (glass && this.mask.visible) {
       this.mask.visible = false;
-      this.renderer.setRenderTarget(this.behind); this.renderer.clear(); this.renderer.render(this.scene, this.camera); // prettier-ignore
+      this.window(t >= CUE.shake); this.renderer.setRenderTarget(this.behind); this.renderer.clear(); this.renderer.render(this.scene, this.camera); // prettier-ignore
       this.mask.visible = true;
     }
     this.post.render(this.scene, this.camera);
@@ -232,6 +232,20 @@ export class Show {
   private hits(t: number, band: 0 | 1 | 2): number {
     const x = Math.max(0, t * 60), i = Math.floor(x), a = this.pulse[i * 3 + band] ?? 0, b = this.pulse[i * 3 + 3 + band] ?? 0; // prettier-ignore
     return mix(a, b, x - i) / 255;
+  }
+  /** While the glass is whole, only what lies behind it need be drawn for it to bend. */
+  private window(all: boolean): void {
+    const b = this.behind, w = b.width, h = b.height, p = new THREE.Vector3(); b.scissorTest = !all; if (all) return; // prettier-ignore
+    let l = 1, r = -1, d = 1, u = -1; this.mask.updateMatrixWorld(); // prettier-ignore
+    for (let i = 0; i < 8; i++) { p.set(i & 1 ? 15 : -16, i & 2 ? 32 : -25, i & 4 ? 15 : -12).applyMatrix4(this.mask.matrixWorld).project(this.camera); l = Math.min(l, p.x); r = Math.max(r, p.x); d = Math.min(d, p.y); u = Math.max(u, p.y); } // prettier-ignore
+    const x = Math.max(0, Math.floor((l / 2 + 0.38) * w)), y = Math.max(0, Math.floor((d / 2 + 0.34) * h)); // an eighth more on every side: the glass looks past its own edge
+    b.scissor.set(x, y, Math.min(w, Math.ceil((r / 2 + 0.62) * w)) - x, Math.min(h, Math.ceil((u / 2 + 0.66) * h)) - y);
+  }
+  /** Milliseconds for one picture of the heaviest age, finished by the graphics card, at the size of now. */
+  measure(): number {
+    const sink = (this.post.sink = new THREE.WebGLRenderTarget(4, 4)), px = new Uint8Array(4); let best = 1e9; // prettier-ignore
+    for (let i = 0; i < 6; i++) { const a = performance.now(); this.draw(80 + i / 60); this.renderer.readRenderTargetPixels(sink, 0, 0, 1, 1, px); if (i > 1) best = Math.min(best, performance.now() - a); if (best < 1e9 && best > 40) break; } // prettier-ignore
+    this.post.sink = null; sink.dispose(); this.reset(); return best; // prettier-ignore
   }
   /** What stands behind the glass, for the glass to bend. */
   private readonly behind = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });

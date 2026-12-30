@@ -44,7 +44,7 @@ export class Magnet {
   reset(): void {
     const r = (this.rnd = random(7));
     for (let i = 0; i < this.count; i++) {
-      this.size[i] = 0.42 + 1.4 * r() ** 2;
+      this.size[i] = 0.30 + 0.92 * r() ** 2;
       const a = r() * 6.283, d = 60 + r() * 60, k = i * 3; this.eager[i] = 9 + 62 * ((i * 0.618) % 1) ** 2; // prettier-ignore
       this.p[k] = Math.cos(a) * d; this.p[k + 1] = (r() - 0.5) * 120; this.p[k + 2] = Math.sin(a) * d * 0.8 - 10; // prettier-ignore
       for (let c = 0; c < 3; c++) { this.v[k + c] = 0; this.w[k + c] = (r() - 0.5) * 6; } // prettier-ignore
@@ -73,7 +73,7 @@ export class Magnet {
     this.off = Math.max(0, this.off - 1 / 60);
     { const f = this.off > 0 ? 0 : 1; this.strength += (f - this.strength) * (f < this.strength ? 0.3 : 0.07); } // prettier-ignore
     // iron on a pole leads its field away
-    for (let j = 0; j < pole.length; j++) { let iron = 0; for (let i = 0; i < count; i++) { if (this.sat[i] <= 0) continue; const k = i * 3, d2 = (p[k] - POLES[j][0]) ** 2 + (p[k + 1] - POLES[j][1]) ** 2 + (p[k + 2] - POLES[j][2]) ** 2; if (d2 < 49) iron += size[i] ** 2; } pole[j] = POLES[j][3] / (1 + 0.34 * iron); } // prettier-ignore
+    for (let j = 0; j < pole.length; j++) { let iron = 0; for (let i = 0; i < count; i++) { if (this.sat[i] <= 0) continue; const k = i * 3, d2 = (p[k] - POLES[j][0]) ** 2 + (p[k + 1] - POLES[j][1]) ** 2 + (p[k + 2] - POLES[j][2]) ** 2; if (d2 < 49) iron += size[i] ** 2; } pole[j] = POLES[j][3] / (1 + 0.78 * iron); } // prettier-ignore
     if (this.off > 0) this.calm.fill(0);
     const hit = new Float64Array(count);
     for (let s = 0; s < SUB; s++) this.sub(t, hit);

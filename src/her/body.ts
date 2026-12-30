@@ -71,18 +71,32 @@ export class Skin {
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 80);
   }
 
-  /** Lays the skin over the cage. */
+  /** How the cage and the skin lean at rest, and how the cage leans now. */
+  private rest!: Float32Array; private lean0!: Float32Array; private lean!: Float32Array; // prettier-ignore
+  /** Lays the skin over the cage. Its light is reckoned on the cage alone: what has turned there turns the finer skin by as much. */
   follow(cage: Float32Array): void {
-    const { start, from, weight, position: p, normal: n, index, count } = this, g = this.geometry.attributes; // prettier-ignore
-    for (let v = 0; v < count; v++) {
+    const { start, from, weight, position: p, normal: n, count } = this, g = this.geometry.attributes, first = !this.lean; // prettier-ignore
+    for (let v = 0, o = 0; v < count; v++, o += 3) {
       let x = 0, y = 0, z = 0; for (let k = start[v]; k < start[v + 1]; k++) { const f = from[k] * 3, w = weight[k]; x += cage[f] * w; y += cage[f + 1] * w; z += cage[f + 2] * w; } // prettier-ignore
-      const o = v * 3; p[o] = x; p[o + 1] = y; p[o + 2] = z; n[o] = n[o + 1] = n[o + 2] = 0; // prettier-ignore
+      p[o] = x; p[o + 1] = y; p[o + 2] = z; // prettier-ignore
     }
-    for (let i = 0; i < index.length; i += 3) {
-      const a = index[i] * 3, b = index[i + 1] * 3, c = index[i + 2] * 3, ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; // prettier-ignore
-      n[a] += x; n[a + 1] += y; n[a + 2] += z; n[b] += x; n[b + 1] += y; n[b + 2] += z; n[c] += x; n[c + 1] += y; n[c + 2] += z; // prettier-ignore
+    this.lean ??= new Float32Array(cage.length); normals(cage, this.shape.faces, this.lean); // prettier-ignore
+    if (first) { this.lean0 = this.lean.slice(); normals(p, this.index, n); this.rest = n.slice(); } // prettier-ignore
+    else {
+      const a = this.lean, b = this.lean0, r = this.rest; // prettier-ignore
+      for (let v = 0, o = 0; v < count; v++, o += 3) {
+        let x = r[o], y = r[o + 1], z = r[o + 2]; for (let k = start[v]; k < start[v + 1]; k++) { const f = from[k] * 3, w = weight[k]; x += (a[f] - b[f]) * w; y += (a[f + 1] - b[f + 1]) * w; z += (a[f + 2] - b[f + 2]) * w; } // prettier-ignore
+        const l = Math.sqrt(x * x + y * y + z * z) || 1; n[o] = x / l; n[o + 1] = y / l; n[o + 2] = z / l; // prettier-ignore
+      }
     }
-    for (let i = 0; i < count * 3; i += 3) { const l = Math.sqrt(n[i] * n[i] + n[i + 1] * n[i + 1] + n[i + 2] * n[i + 2]) || 1; n[i] /= l; n[i + 1] /= l; n[i + 2] /= l; } // prettier-ignore
     if (g.position) g.position.needsUpdate = g.normal.needsUpdate = true;
   }
+}
+function normals(p: Float32Array, index: ArrayLike<number>, n: Float32Array): void {
+  n.fill(0);
+  for (let i = 0; i < index.length; i += 3) {
+    const a = index[i] * 3, b = index[i + 1] * 3, c = index[i + 2] * 3, ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; // prettier-ignore
+    n[a] += x; n[a + 1] += y; n[a + 2] += z; n[b] += x; n[b + 1] += y; n[b + 2] += z; n[c] += x; n[c + 1] += y; n[c + 2] += z; // prettier-ignore
+  }
+  for (let i = 0; i < n.length; i += 3) { const l = Math.sqrt(n[i] * n[i] + n[i + 1] * n[i + 1] + n[i + 2] * n[i + 2]) || 1; n[i] /= l; n[i + 1] /= l; n[i + 2] /= l; } // prettier-ignore
 }

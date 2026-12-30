@@ -17,7 +17,7 @@ export class Sky {
       }),
     ); // prettier-ignore
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = -5;
+    this.mesh.renderOrder = 9; // last, and only where nothing stands before it
   }
 }
 
