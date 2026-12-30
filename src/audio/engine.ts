@@ -20,9 +20,12 @@ export const engine = createEngine((context, { defineGraph }: any) => {
   const hand = { knock: takes(8, -9), litter: takes(5, -11), creak: takes(6, -7), ripple: takes(8, -9), swirl: takes(5, -9), breath: takes(5, -8), stone: takes(8, -7) }; // prettier-ignore
   const rustle = make(0, 0.3), charge = make(dB(-5), 0.5), field = make(dB(-9), 0.6); // prettier-ignore
   void defineGraph;
+  // the poem of the last room, one reading for every line; the analyser says how loud she is
+  const voice = Array.from({ length: 6 }, () => make(1, 0.35)), ear = new AnalyserNode(context, { fftSize: 1024 }); // prettier-ignore
+  for (const v of voice) v.output.connect(ear); ear.connect(context.destination); // prettier-ignore
   for (const p of [song, pull, letGo, fly, ...hits, ...hum, ...Object.values(glass).flat(), ...Object.values(hand).flat(), charge, field, rustle]) p.output.connect(context.destination);
   roll.output.connect(lift).connect(context.destination);
-  return { song, pull, letGo, fly, roll, hits, hum, glass, hand, charge, field, rustle };
+  return { song, pull, letGo, fly, roll, hits, hum, glass, hand, charge, field, rustle, voice, ear };
 });
 
 let startedAt: number | null = null;
@@ -56,6 +59,20 @@ export async function loadSound(progress: (done: number, all: number) => void): 
     }),
   );
 }
+
+/** How long the room answers after a word: this much of every reading is echo. */
+const ECHO = 2.6;
+/** Loads the readings of one poem while the song runs. Without them the poem is only written. */
+export function loadVoice(poem: number, lines: number): void {
+  for (let i = 0; i < lines; i++) loadAudioBuffer(engine.core.context, url(`voice/${poem + 1}-${i + 1}`)).then((b) => (engine.voice[i].sound = b)).catch((error: unknown) => console.warn(`no voice for line ${i + 1}`, error)); // prettier-ignore
+}
+/** Says a line. If it does not follow the one before in the poem, that one is cut short. */
+export function speak(line: number, follows = false): void { if (!follows) for (const v of engine.voice) v.stopAll(); engine.voice[line]?.trigger(); } // prettier-ignore
+/** Seconds that line takes to say. */
+export const spoken = (line: number): number => { const b = engine.voice[line]?.sound as AudioBuffer | null; return b ? b.duration - ECHO : 3.4; }; // prettier-ignore
+const heard = new Float32Array(1024);
+/** How loud she is now, 0 to 1. */
+export function voiceLevel(): number { engine.ear.getFloatTimeDomainData(heard); let s = 0; for (const x of heard) s += x * x; return Math.min(1, Math.sqrt(s / heard.length) * 7); } // prettier-ignore
 
 /** Starts the song at `offset` seconds, out of silence within `rise` seconds. Call it from the visitor's first touch. */
 export async function startSong(offset = 0, rise = 0): Promise<void> {

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { engine, loadSound, songTime, startSong } from "./audio/engine";
+import { engine, loadSound, loadVoice, songTime, startSong } from "./audio/engine";
 import { listen } from "./input";
 import { Opening } from "./opening/opening";
 import { CUE } from "./score";
@@ -46,6 +46,7 @@ Object.assign(window, { __show: { at: (t: number) => show.draw(t), show, engine,
 
 if (!still) {
   opening.onHold = (on) => { if (on) void engine.core.resume().then(() => { if (opening.holding) engine.charge.trigger(); }); else engine.charge.stopAll(); }; // prettier-ignore
+  loadVoice(show.chamber.which, show.chamber.verse.lines.length);
   await opening.ready();
   // from the touch to the song there is a breath: the light is drawn in, with a sound that swells
   const from = Number(query.get("t") ?? 0);

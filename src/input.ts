@@ -1,6 +1,6 @@
 /** What the visitor's hand does. The gestures are those of the first release, each where its stuff is: throw the iron, pull the rubber, turn the sky, light the glass, catch the words. */
 import * as THREE from "three";
-import { any, engine, once } from "./audio/engine";
+import { any, engine, once, speak, spoken, voiceLevel } from "./audio/engine";
 import { PORTRAIT_LINK } from "./chamber/chamber";
 import { LEVEL } from "./lake/lake";
 import { clamp, CUE } from "./score";
@@ -102,8 +102,8 @@ export function listen(show: Show, canvas: HTMLCanvasElement): (dt: number) => v
   const up = (e: PointerEvent): void => {
     down.delete(e.pointerId);
     if (pressed && inside() && moved < 6) {
-      const word = ray.intersectObjects(show.chamber.free, false)[0];
-      if (word) show.chamber.pin(word.object, show.time);
+      const word = ray.intersectObjects(show.chamber.verse.free, false)[0];
+      if (word) show.chamber.verse.pin(word.object, show.time);
       else if (ray.intersectObject(show.chamber.portrait, false)[0]) window.open(PORTRAIT_LINK, "_blank", "noopener");
     }
     drop();
@@ -119,6 +119,7 @@ export function listen(show: Show, canvas: HTMLCanvasElement): (dt: number) => v
   show.swarm.onHit = (k) => { const s = hits[Math.floor(Math.random() * hits.length)]; hitAt++; s.trigger({ velocity: 0.35 + 0.65 * k }); }; // prettier-ignore
   show.swarm.onRoll = () => once(roll);
   show.shell.onBreak = (pieces, last) => { if (last) any(glass.shatter); else if (pieces) any(glass.break, Math.min(1, 0.45 + pieces * 0.08)); }; // prettier-ignore
+  show.chamber.verse.say = speak; show.chamber.verse.length = spoken; // prettier-ignore
   let splashed = 0;
   show.shell.onSplash = (size) => { const now = performance.now(); if (now - splashed < 70) return; splashed = now; any(glass.water, Math.min(1, 0.35 + size * 0.12)); }; // a shower of shards is heard as a few
 
@@ -159,13 +160,15 @@ export function listen(show: Show, canvas: HTMLCanvasElement): (dt: number) => v
     if (inside()) {
       const face = !pressed && ray.intersectObject(show.chamber.portrait, false).length > 0;
       show.chamber.near = face; if (moving && !face && !pressed) feel();
-      canvas.style.cursor = face || ray.intersectObjects(show.chamber.free, false).length ? "pointer" : pressed ? "grabbing" : "grab";
+      show.chamber.verse.voice += (voiceLevel() - show.chamber.verse.voice) * (1 - Math.exp(-dt * 16));
+      show.chamber.verse.over = face || pressed ? null : (ray.intersectObjects(show.chamber.verse.free, false)[0]?.object ?? null);
+      canvas.style.cursor = face || show.chamber.verse.over ? "pointer" : pressed ? "grabbing" : "grab";
       const v = show.look, way = show.turn; // prettier-ignore
       // the portrait winds the room up; whirled fast enough, the words come home
       v.speed = face ? Math.min(46, v.speed + dt * 14) : v.speed + (0.8 - v.speed) * (1 - Math.exp(-dt * 2.2));
-      if (show.chamber.reading && !pressed) { v.tilt += (-0.98 - v.tilt) * (1 - Math.exp(-dt * 1.4)); v.speed *= Math.exp(-dt * 4); } // the head goes back to read // prettier-ignore
-      if (!pressed) v.angle -= v.speed * way * dt * (show.chamber.reading ? 0.01 : 0.105);
-      if (v.speed > 30) show.chamber.gather(show.time);
+      if (show.chamber.verse.reading) v.speed *= Math.exp(-dt * 4); // the room holds still while she speaks
+      if (!pressed) v.angle -= v.speed * way * dt * (show.chamber.verse.reading ? 0.01 : 0.105);
+      if (v.speed > 30) show.chamber.verse.gather(show.time);
     }
   };
 }

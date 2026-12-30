@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { BLOWS, chop, faceAt, head, KNOCKS, pose, PRESS, shiver } from "./dance";
 import { Chamber } from "./chamber/chamber";
+import { likeness } from "./chamber/verse";
 import { Forest } from "./forest/forest";
 import { readShapes, Skin } from "./her/body";
 import { GLASS, HEAD, herMaterials, ORE, RUBBER, worldUniforms } from "./her/material";
@@ -131,7 +132,7 @@ export class Show {
     carve.anisotropy = 8; this.mask.material.uniforms.uCarve.value = this.face.material.uniforms.uCarve.value = carve; // prettier-ignore
     this.mask.material.uniforms.uBehind.value = this.behind.texture; // prettier-ignore
     this.mask.renderOrder = 1; this.face.renderOrder = 2; /* what the mask hides of the head is never painted */ this.mask.frustumCulled = this.face.frustumCulled = false; // prettier-ignore
-    this.chamber = new Chamber(stone, slopes, portrait); await nextFrame();
+    { const g = this.face.geometry, face = likeness(g.attributes.aRest.array as Float32Array, g.attributes.normal.array as Float32Array, g.index!.array, skin.image as HTMLImageElement); await nextFrame(); this.chamber = new Chamber(stone, slopes, portrait, face); } await nextFrame();
     { const u = this.forest.uniforms; this.lake = new Lake(u.uBark.value!, u.uBarkN.value!, await unfold(roots())); this.scene.add(this.lake.group); }
     this.scene.add(this.sky.mesh, this.swarm.group, this.face, this.mask, this.instrument.group, this.chamber.group);
   }
@@ -409,7 +410,7 @@ export class Show {
     const c = this.chamber, P = this.post.look, v = this.look; // prettier-ignore
     const y = 15 + v.far * Math.sin(v.tilt), r = v.far * Math.cos(v.tilt); // prettier-ignore
     this.camera.position.set(Math.sin(v.angle) * r, y, Math.cos(v.angle) * r);
-    if (this.camera.fov !== 42) { this.camera.fov = 42; this.lens(); } this.camera.lookAt(0, 15, 0); this.camera.updateMatrixWorld(); c.update(t, this.camera); // prettier-ignore
-    P.focus = v.far + 40; P.range = 90; P.aperture = 0.35; P.bloom = 0.24; P.vignette = 0.6; P.exposure = 1.0; // prettier-ignore
+    if (this.camera.fov !== 42) { this.camera.fov = 42; this.lens(); } this.camera.lookAt(0, 15 + 25 * smooth((t - 129.4) / 4), 0); this.camera.updateMatrixWorld(); c.update(t, this.camera, this.instrument.plasma.uniforms.uPixel.value as number); // prettier-ignore
+    P.focus = v.far + 40; P.range = 220; P.aperture = 0.35; P.bloom = 0.24; P.vignette = 0.6; P.exposure = 1.0; // prettier-ignore
   }
 }

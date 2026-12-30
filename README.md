@@ -16,7 +16,7 @@ An interactive music video that runs in the browser. A goddess is remade by ever
 | 1:08 | Strike the glass: pieces come off where you hit it, and in the end all of it. Move over it to light it and make it sing. The left and right arrow keys turn the view. |
 | 1:08 | Touch the water, or draw your hand through it. |
 | 1:56 | Her eyes follow your hand. When she begins to shake, lay your hand on her face: she grows calm under it, and you hear her breathe. |
-| 2:09 | Drag to look round. Glide over the walls and the carving glows. Touch a flying line to pin it to the ceiling; pin them all and the poem shows whole. Touch the portrait to meet the artist. |
+| 2:09 | Drag to look round. Glide over the walls and the carving glows. The poem turns round the portrait in rings: touch a ring and it opens into its line and is spoken. Open them all, or stay on the portrait until the room whirls, and the letters become her face and say the whole poem. Touch the portrait to meet the artist. |
 
 The wheel or a pinch leans in at any time. If you touch nothing, everything still happens on time.
 
@@ -62,6 +62,7 @@ npm run deploy      # publishes dist/ to GitHub Pages
 | `tools/blender/her.py` | `public/data/her.bin`: her bodies, from `art/models` |
 | `tools/field.py` | `public/data/touch.bin`: the shape of her mask, for whatever touches it |
 | `tools/carving.py` | the carving on the mask |
+| `tools/voice.py` | `public/sounds/voice`: cuts the readings into lines and puts them into a stone room |
 | `tools/skin.py` | `public/tex/skin.webp`: the skin of the head from the first release, seen from the front |
 | `tools/stone.py` | the carved walls |
 | `tools/shoot.mjs`, `tools/record.mjs` | exact stills, and the whole film frame by frame |
@@ -75,4 +76,5 @@ The Blender scripts need `pip install bpy numpy` on Python 3.11 and a GPU. `docs
 - **First interactive version (2019):** Sonia Lai, [lojoyu](https://github.com/lojoyu) and [Paul Chen](https://github.com/ChenPaulYu). The mask, the head, the portrait and the sounds come from it ([original repository](https://github.com/Sonia-lai/Iridescent-Vision)).
 - **Remake (2026):** Paul Chen.
 - **Sounds of glass, roots, water, stone, field and breath** (`public/sounds/glass`, `public/sounds/hand`): generated with OpenAI's sound model.
+- **The voice in the last room** (`public/sounds/voice`): a synthetic voice made with OpenAI's sound model; no real person speaks.
 - Bark and rock scans from [Poly Haven](https://polyhaven.com) (CC0). Typeface Gelasio (OFL).
