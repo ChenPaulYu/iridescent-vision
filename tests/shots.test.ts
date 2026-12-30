@@ -14,6 +14,6 @@ describe("the cut", () => {
   it("finds the shot of a moment", () => {
     expect(shotAt(0).index).toBe(0);
     expect(SHOTS[shotAt(CUE.glass).index].at).toBe(CUE.glass);
-    expect(shotAt(beat(33.5)).passed).toBeCloseTo(0);
+    expect(shotAt(CUE.rise).passed).toBeCloseTo(0);
   });
 });

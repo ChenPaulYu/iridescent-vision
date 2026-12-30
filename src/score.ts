@@ -20,7 +20,7 @@ export const CUE = {
   /** The light in the hand returns. */
   handLight: 69.8,
   shake: 98.4,
-  /** The mask comes away and turns to ash. */
+  /** All at once she is still; the mask leaves her, towards us. */
   flake: 113.5,
   shakeAgain: 120,
   rise: 124,
@@ -29,10 +29,10 @@ export const CUE = {
   chamber: 129,
 } as const;
 
-/** The magnet lets go of the iron and draws it back, without a click: on heavy beats of the first age. */
-export const RELEASE = [18.97, 26.53] as const;
+/** The magnet lets go of the iron and draws it back, without a click: five times, as in the first release, evenly over its age and on the beat. */
+export const RELEASE = [3.849, 9.519, 15.188, 20.857, 26.526] as const;
 
-/** For a tenth of a second the light behind her goes out; where the room is dark, it comes on. */
+/** For a tenth of a second the light behind her goes out. */
 export const BLINK = [98.4, 100.25, 102.1, 103.95, 120, 120.8, 121.6, 122.4, 124] as const;
 export const BLINK_LENGTH = 0.1;
 

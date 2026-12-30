@@ -1,5 +1,5 @@
 /**
- * What she is made of. One material walks through the ages: magnetic ore, rubber, glass with metal running over it, ash.
+ * What she is made of. One material walks through the ages: magnetic ore, rubber, glass with metal running over it.
  * Each is a full answer to the same light, and the show blends from one to the next.
  */
 import * as THREE from "three";
@@ -31,7 +31,7 @@ void main() {
 const fragment = /* glsl */ `
 const vec2 EYE_L = vec2(-6.2, 9.15), EYE_R = vec2(5.85, 8.75);
 varying vec2 vPress;
-uniform vec4 uBass; uniform float uShell; uniform highp sampler2D uMap; varying vec2 vShard; uniform float uKink, uHot, uShut, uLid, uCrack, uWhole; uniform float uOre, uRubber, uGlass, uAsh, uMetal, uTime, uFlash, uAlpha, uCarved, uInner, uSeen, uField; uniform vec3 uHandLight; uniform vec2 uGaze; uniform vec3 uHandColor, uKey, uFill, uForestDim;
+uniform vec4 uBass; uniform float uShell; uniform highp sampler2D uMap; varying vec2 vShard; uniform float uKink, uShut, uLid, uCrack, uWhole; uniform float uOre, uRubber, uGlass, uMetal, uTime, uFlash, uAlpha, uCarved, uInner, uSeen, uField; uniform vec3 uHandLight; uniform vec2 uGaze; uniform vec3 uHandColor, uKey, uFill, uForestDim;
 centroid varying vec3 vN, vP, vR, vW, vWN, vO; centroid varying vec4 vI; uniform sampler2D uCarve, uBehind; uniform vec2 uScreen; uniform mat3 normalMatrix;
 ${NOISE}
 ${WORLD}
@@ -118,7 +118,7 @@ void main() {
     vec3 h1 = normalize(normalize(vec3(-.52, .74, .60)) + wv), h2 = normalize(normalize(vec3(.94, .18, -.30)) + wv); g += (vec3(1.) * min(ggx(max(dot(wg, h1), 0.), .012 + haste), 9.) * .10 + vec3(.6, .7, 1.2) * min(ggx(max(dot(wg, h2), 0.), .02 + haste), 9.) * .10) * uKey * .30 * ao;
     if (uCrack > .001 && !inner) {
       float reach = uCrack * 46., r0 = length(vR - vec3(3., -4., 12.)), grown = smoothstep(reach, reach - 12., r0 + 9. * (vnoise(vR * .2 + 5.) - .5)); vec3 cp = vR * .13 + .5 * (vec3(vnoise(vR * .3 + 60.), vnoise(vR * .3 + 71.), vnoise(vR * .3 + 82.)) - .5); vec2 ck = cells(cp); float seam = uShell > .5 ? rift * .10 : ck.y - ck.x, fw2 = fwidth(seam) + .001, line_ = smoothstep(.012 + fw2, .004, seam) * grown * max(smoothstep(.30, .5, vnoise(vR * .19 + 33.)), uShell);
-      vec3 side_ = h33(floor(cp + .5)) - .5; g *= 1. + grown * .55 * side_.x; g += (vec3(.85, .80, 1.15) * (.35 + 1.6 * uBass.x) + uKey * .10) * line_ * (1. + 2.5 * uHot); g += (vec3(3.2, 1.25, 1.7) * line_ + vec3(1.5, .42, .75) * exp(-seam * 26.) * grown) * uHot * exp(-pow(length(vR.xy - vec2(5.2, -1.4)) / 9., 2.)); mc = mix(mc, vec3(.01, .008, .02), line_ * .85); }
+      vec3 side_ = h33(floor(cp + .5)) - .5; g *= 1. + grown * .55 * side_.x; g += (vec3(.85, .80, 1.15) * (.35 + 1.6 * uBass.x) + uKey * .10) * line_; mc = mix(mc, vec3(.01, .008, .02), line_ * .85); }
     g += vec3(.80, .62, 1.0) * uKey * .035 * torn_;
     if (inner) { // the head within: a dark bronze that has never been touched
       vec3 dg = dnoise(vR * 2.6) * .022, bn = normalize(n - normalMatrix * (dg - on * dot(dg, on))); float seam_ = 0.;
@@ -139,28 +139,22 @@ void main() {
     }
     if (metal || eye) { cover = 1.; vec3 hg = dnoise(vR * .8) * .30; vec3 hm = iv * normalize(n - normalMatrix * (hg - on * dot(hg, on))), wm = world(reflect(-wv, hm), .06 + haste); mc = vec3(.80, .74, .84) * wm / (1. + wm.b * .30) * mix(.25, 1., ao * vI.y); if (eye) mc *= .5; }
     vec3 c = mix(g, mc, cover); vec3 hl = uHandLight - vW; float hd = length(hl); c += uHandColor * (ggx(max(dot(wn, normalize(hl / hd + wv)), 0.), .16) * .030 + .05) / (1. + hd * hd * .0012);
-    col = mix(col, c, uGlass); alpha = neck_;
-  }
-  // ---- ash: she burns away from the edges in curling flakes; a violet ember runs ahead of the hole
-  if (uAsh > .0001) {
-    vec2 fl = cells(vR * .34); float order = fbm(vR * .075 + 5.) * .62 + (vnoise(vR * .95 + 40.) - .5) * .09 + fl.x * .10 + (vR.y + 22.) / 51. * .30; float a = uAsh * 1.22 - .08, d = order - a;
-    if (d < 0.) discard;
-    float ember = exp(-d * 60.), char_ = smoothstep(.16, .02, d); vec3 ashc = vec3(.020, .019, .023) * (.6 + .8 * vnoise(vR * 1.7)); col = mix(col, ashc * (.5 + studio(iv * n, .8) * .8), char_ * .92); alpha = mix(alpha, 1., char_); col += vec3(2.3, 1.0, 2.2) * ember * 1.7;
+    col = mix(col, c, uGlass); if (neck_ < h31(vec3(gl_FragCoord.xy, floor(uWorldTime * 24.)))) discard; // the neck goes over into grain
   }
   col += uFlash * vec3(.9, .82, 1.2) * (.25 + pow(1. - max(dot(n, v), 0.), 2.));
-  col = mix(col, vec3(1.25, 1.2, 1.35), uDawn * uDawn * .92);
+  
   if (uAlpha < .999 && h31(vec3(gl_FragCoord.xy, 1.)) > uAlpha) discard; // she gathers out of the light grain by grain
   gl_FragColor = vec4(col * alpha, alpha);
 }`;
 
-export const worldUniforms = { uHaze: { value: 0 }, uDawn: { value: 0 }, uWorldTime: { value: 0 }, uBack: { value: new THREE.Vector3(0, 0, -1) }, uNight: { value: 0 } };
+export const worldUniforms = { uHaze: { value: 0 }, uWorldTime: { value: 0 }, uBack: { value: new THREE.Vector3(0, 0, -1) }, uNight: { value: 0 } };
 
 export function herMaterial(): THREE.ShaderMaterial {
   const n = (value: number): THREE.IUniform => ({ value });
   return new THREE.ShaderMaterial({
     vertexShader: vertex,
     fragmentShader: fragment,
-    uniforms: { ...worldUniforms, uOre: n(1), uRubber: n(0), uGlass: n(0), uAsh: n(0), uMetal: n(0), uTime: n(0), uFlash: n(0), uAlpha: n(1), uCarved: n(0.5), uGaze: { value: new THREE.Vector2() }, uCarve: { value: null }, uInner: n(0), uSeen: n(1), uField: n(0), uPixel: n(.001), uLid: n(0), uShut: n(0), uShear: n(0), uShell: n(0), uPieces: { value: null }, uMap: { value: null }, uKink: n(0), uHot: n(0), uWhole: n(1), uCrack: n(0), uBass: { value: new THREE.Vector4() }, uBehind: { value: null }, uScreen: { value: new THREE.Vector2(1, 1) },
+    uniforms: { ...worldUniforms, uOre: n(1), uRubber: n(0), uGlass: n(0), uMetal: n(0), uTime: n(0), uFlash: n(0), uAlpha: n(1), uCarved: n(0.5), uGaze: { value: new THREE.Vector2() }, uCarve: { value: null }, uInner: n(0), uSeen: n(1), uField: n(0), uPixel: n(.001), uLid: n(0), uShut: n(0), uShear: n(0), uShell: n(0), uPieces: { value: null }, uMap: { value: null }, uKink: n(0), uWhole: n(1), uCrack: n(0), uBass: { value: new THREE.Vector4() }, uBehind: { value: null }, uScreen: { value: new THREE.Vector2(1, 1) },
       uHandLight: { value: new THREE.Vector3(0, 0, 60) }, uHandColor: { value: new THREE.Color(0, 0, 0) }, uKey: { value: new THREE.Color(3.1, 2.7, 4.6) }, uFill: { value: new THREE.Color(0.9, 1.0, 2.6) }, uForestDim: { value: new THREE.Color(1, 1, 1) } }, // prettier-ignore
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, // prettier-ignore
     transparent: true,

@@ -1,13 +1,12 @@
 /**
  * Her as a skin of rubber: every point of the cage has weight, is tied to its neighbours by threads that give a little, resists being folded, and is drawn back
- * to where it belongs. What lies on her presses its own shape into it; what sticks to it pulls it along until the rubber lets go.
+ * to where it belongs. What lies on her presses itself into it; what sticks to it pulls it along until the rubber lets go.
  * Threads and contacts are solved with XPBD ("XPBD: Position-Based Simulation of Compliant Constrained Dynamics", Macklin and others, 2016), sixty times a second.
  */
 import * as THREE from "three";
-import type { Lump } from "./lump";
 
 /** Something that touches her, in her own space. */
-export interface Body { /** Near enough to matter. */ on: boolean; x: number; y: number; z: number; qx: number; qy: number; qz: number; qw: number; size: number; shape: Lump; /** Rubber sticks to it. */ sticky: boolean; /** How far the rubber may be drawn before it lets go. */ grip: number } // prettier-ignore
+export interface Body { /** Near enough to matter. */ on: boolean; x: number; y: number; z: number; qx: number; qy: number; qz: number; qw: number; size: number; /** Rubber sticks to it. */ sticky: boolean; /** How far the rubber may be drawn before it lets go. */ grip: number } // prettier-ignore
 
 const SUB = 3, H = 1 / 60 / SUB, CELL = 2, WAY = new THREE.Vector3(); // prettier-ignore
 
@@ -98,7 +97,7 @@ export class Rubber {
     const { now: p, last: q, v, rest: o, n, out, firm, soft, swell, strain, stuck, place } = this; // prettier-ignore
     if (this.awake <= 0) { this.tension *= 0.9; return false; } // prettier-ignore
     // which points each body could reach, and how much rubber it pushes aside
-    // a lump that has come to rest, and the rubber under it, sleep until it stirs
+    // a ball that has come to rest, and the rubber under it, sleep until it stirs
     const asleep = this.asleep, seat = this.seat; // prettier-ignore
     bodies.forEach((b, j) => {
       const m = (seat[j] ??= { x: 1e9, y: 0, z: 0, qw: 0, calm: 0 }), d = Math.abs(b.x - m.x) + Math.abs(b.y - m.y) + Math.abs(b.z - m.z) + 2 * Math.abs(b.qw - m.qw); // prettier-ignore
@@ -148,13 +147,12 @@ export class Rubber {
         const b = bodies[j], S = b.size, x0 = -b.qx, y0 = -b.qy, z0 = -b.qz, w0 = b.qw; // prettier-ignore
         for (const i of near[j]) {
           const k = i * 3, x = p[k] - b.x, y = p[k + 1] - b.y, z = p[k + 2] - b.z, l = Math.hypot(x, y, z); // prettier-ignore
-          if (l > S * 1.6 || l < 1e-6) continue;
-          const tx = 2 * (y0 * z - z0 * y), ty = 2 * (z0 * x - x0 * z), tz = 2 * (x0 * y - y0 * x), X = x + w0 * tx + y0 * tz - z0 * ty, Y = y + w0 * ty + z0 * tx - x0 * tz, Z = z + w0 * tz + x0 * ty - y0 * tx, r = b.shape.radius(X / l, Y / l, Z / l) * S; // prettier-ignore
-          if (l > r) continue;
+          if (l > S || l < 1e-6) continue;
+          const tx = 2 * (y0 * z - z0 * y), ty = 2 * (z0 * x - x0 * z), tz = 2 * (x0 * y - y0 * x), X = x + w0 * tx + y0 * tz - z0 * ty, Y = y + w0 * ty + z0 * tx - x0 * tz, Z = z + w0 * tz + x0 * ty - y0 * tx; // prettier-ignore
           // out of the iron, down towards the bone
-          const face = (x * out[k] + y * out[k + 1] + z * out[k + 2]) / l, e = Math.min(S, (r - l) / Math.max(0.4, -face)); if (face > 0.5) continue; // prettier-ignore
+          const face = (x * out[k] + y * out[k + 1] + z * out[k + 2]) / l, e = Math.min(S, (S - l) / Math.max(0.4, -face)); if (face > 0.5) continue; // prettier-ignore
           p[k] -= out[k] * e; p[k + 1] -= out[k + 1] * e; p[k + 2] -= out[k + 2] * e; strain[i * 2] = Math.min(1, strain[i * 2] + 0.12); // prettier-ignore
-          if (b.sticky && stuck[i] < 0 && firm[i] < 0.7) { stuck[i] = j; const g = r / l; place[k] = X * g; place[k + 1] = Y * g; place[k + 2] = Z * g; } // prettier-ignore
+          if (b.sticky && stuck[i] < 0 && firm[i] < 0.7) { stuck[i] = j; const g = S / l; place[k] = X * g; place[k + 1] = Y * g; place[k + 2] = Z * g; } // prettier-ignore
         }
       }
       for (let u = 0; u < m; u++) {

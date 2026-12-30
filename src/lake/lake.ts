@@ -9,7 +9,7 @@ export const AIR = /* glsl */ `
 uniform float uNight;
 vec3 night(vec3 d) { float k = max(dot(d, uBack), 0.), veil = .5 + .8 * fbm(d * vec3(3., 7., 3.) + vec3(0., 0., uWorldTime * .02)); float h = exp(-abs(d.y - .02) * 9.); return vec3(.0025, .002, .007) + uNight * (vec3(.030, .023, .075) + vec3(.13, .10, .27) * pow(k, 10.)) * h * veil; }
 vec3 deep(vec3 d) { float k = max(dot(d, uBack), 0.); return haze(d) * mix(vec3(.20, .17, .25), vec3(1.02, .98, 1.), smoothstep(.78, .995, k)); }
-vec3 air(vec3 d) { return mix(mix(night(d), deep(d), uHaze), vec3(1.25, 1.2, 1.35), uDawn); }`;
+vec3 air(vec3 d) { return mix(night(d), deep(d), uHaze); }`;
 const rnd = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; // prettier-ignore
 
 class Build {
@@ -59,7 +59,7 @@ function splash(her: boolean): THREE.Points<THREE.BufferGeometry, THREE.ShaderMa
   g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(DROPS * 12), 3)); g.setAttribute("aSeed", new THREE.BufferAttribute(s, 4)); g.setAttribute("aWho", new THREE.BufferAttribute(who, 1)); // prettier-ignore
   const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...worldUniforms, uTime: { value: 0 }, uPixel: { value: 800 }, uDrop: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, -99, 0)) } },
     vertexShader: `attribute vec4 aSeed; attribute float aWho; uniform float uTime, uPixel; uniform vec4 uDrop[4]; varying float vA; void main() {${her ? ` vec4 d = uDrop[int(aWho + .5)]; float e = uTime - d.z - aSeed.w * .10, f = abs(d.w), s_ = sign(d.w); vec3 v = vec3(s_ * (16. + 44. * aSeed.x * aSeed.x), 20. * (aSeed.y - .25), 30. * (aSeed.z - .4)) * (.5 + .7 * f); vec3 p = vec3(d.x + s_ * 7. + 5. * (aSeed.w - .5), d.y + (aSeed.y - .45) * 40., 2. + 10. * aSeed.z) + v * (e + .02) - vec3(0., 26. * e * e, 0.); vec4 mv = viewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv; float s = (.20 + .95 * pow(fract(aSeed.x * 17.3 + aSeed.y * 5.), 6.)) * step(fract(aSeed.z * 31.), .22 + .4 * f); gl_PointSize = clamp(s * uPixel / -mv.z, 0., 14.); vA = step(0., e) * step(LEVEL_, p.y) * step(.02, f) * step(.01, s) * smoothstep(1.7, 1.2, e) * clamp(s * uPixel / -mv.z, .25, 1.); } void unused() {`.replace("LEVEL_", LEVEL.toFixed(1)) : ""} vec4 d = uDrop[int(aWho + .5)]; float e = uTime - d.z - aSeed.w * .07, a = aSeed.x * 6.2832, pow_ = d.w * (.45 + .75 * aSeed.y * aSeed.y); vec3 v = vec3(cos(a) * (9. + 13. * aSeed.z), 52. * (.35 + .65 * aSeed.w), sin(a) * (9. + 13. * aSeed.z)) * pow_; vec3 p = vec3(d.x, ${LEVEL.toFixed(1)}, d.y) + vec3(cos(a), 0., sin(a)) * (4. + 5. * d.w) + v * e - vec3(0., 34. * e * e, 0.); vec4 mv = viewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv; float s = (.22 + 1.15 * pow(aSeed.z, 4.)); gl_PointSize = clamp(s * uPixel / -mv.z, 1., 14.); vA = step(0., e) * step(${LEVEL.toFixed(1)}, p.y) * step(.02, d.w) * clamp(s * uPixel / -mv.z, .25, 1.); }`,
-    fragmentShader: `varying float vA; ${NOISE} ${WORLD} ${AIR} void main() { vec2 q = (gl_PointCoord - .5) * 2.; float r = dot(q, q); if (r > 1. || vA < .01) discard; vec3 n = vec3(q.x, -q.y, sqrt(1. - r)); float k = pow(max(dot(n, normalize(vec3(-.5, .7, .5))), 0.), 12.); vec3 c = mix(vec3(.05, .04, .11), vec3(.55, .45, .85), pow(1. - n.z, 1.5)) * (.6 + .8 * uHaze) + vec3(2.6, 2.4, 3.2) * k; gl_FragColor = vec4(mix(c, vec3(1.25, 1.2, 1.35), uDawn), vA * smoothstep(1., .8, r)); }` }); // prettier-ignore
+    fragmentShader: `varying float vA; ${NOISE} ${WORLD} ${AIR} void main() { vec2 q = (gl_PointCoord - .5) * 2.; float r = dot(q, q); if (r > 1. || vA < .01) discard; vec3 n = vec3(q.x, -q.y, sqrt(1. - r)); float k = pow(max(dot(n, normalize(vec3(-.5, .7, .5))), 0.), 12.); vec3 c = mix(vec3(.05, .04, .11), vec3(.55, .45, .85), pow(1. - n.z, 1.5)) * (.6 + .8 * uHaze) + vec3(2.6, 2.4, 3.2) * k; gl_FragColor = vec4(c, vA * smoothstep(1., .8, r)); }` }); // prettier-ignore
   const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = 5; return p; // prettier-ignore
 }
 
@@ -83,12 +83,12 @@ export class Lake {
           vec3 V = vW - cameraPosition; float dist = length(V); V /= dist; if (dist < 90. && vnoise(vW * .16) > (dist - 28.) / 62.) discard; if (vClear < 5. * vnoise(vW * .16)) discard; vec3 n = normalize(vN); if (dot(n, V) > 0.) n = -n;
           vec3 dx = dFdx(vW), dy = dFdy(vW); vec2 ux = dFdx(vUv), uy = dFdy(vUv); vec3 a = cross(dy, n), b = cross(n, dx), T = a * ux.x + b * uy.x, B = a * ux.y + b * uy.y; float q = max(dot(T, T), dot(B, B)); vec3 s = texture2D(uSlope, vUv).xyz * 2. - 1.; if (q > 1e-14) n = normalize(n + (T * s.x + B * s.y) * inversesqrt(q) * 2.6 * (1. - smoothstep(250., 700., dist)));
           vec3 al = pow(texture2D(uMap, vUv).rgb, vec3(1.6)); al = mix(vec3(dot(al, vec3(.33))), al, .4) * 1.25; float h = vW.y - (${LEVEL.toFixed(1)}); float wet = exp(-max(h, 0.) / 13.); al *= mix(1., .35, wet); float ao = mix(.45, 1., smoothstep(0., 60., h)) * mix(1., .55 + .45 * smoothstep(-.4, .6, n.y + dot(n, -V)), .8);
-          float day = max(uHaze, uDawn), rim = pow(1. - max(dot(n, -V), 0.), 2.6);
+          float day = uHaze, rim = pow(1. - max(dot(n, -V), 0.), 2.6);
           vec3 back = normalize(vec3(uBack.x, .25, uBack.z)); float graze = pow(max(dot(n, back) * .5 + .5, 0.), 3.);
           vec3 key = normalize(vec3(-.55, .75, .35)); vec3 L = mix(vec3(.10, .085, .21), vec3(.36, .27, .74), day) * (.35 + .65 * n.y * .5 + .3) + mix(vec3(.60, .54, 1.05), vec3(1.0, .82, 1.55), day) * max(dot(n, key), 0.) * .8 + vec3(1.1, .85, 1.9) * graze * mix(.5, 1.2, day);
           vec3 c = al * L * ao + (rim * .20 + pow(max(dot(reflect(V, n), back), 0.), mix(14., 40., wet)) * (.10 + .5 * wet)) * mix(vec3(.18, .15, .36), vec3(.75, .6, 1.25), day) * ao;
           float f = 1. - exp(-pow(dist / mix(620., 640., uHaze), 1.6)); f = max(f, (1. - exp(-dist / 260.)) * exp(-max(h, 0.) / 20.) * .42); // mist lies on the water
-          gl_FragColor = vec4(mix(mix(c, air(normalize(vec3(V.x, V.y, V.z))), clamp(f, 0., 1.)), vec3(1.25, 1.2, 1.35), uDawn * uDawn * .9), 1.); }`,
+          gl_FragColor = vec4(mix(c, air(normalize(vec3(V.x, V.y, V.z))), clamp(f, 0., 1.)), 1.); }`,
     })); // prettier-ignore
     this.giants.frustumCulled = false;
     const plane = new THREE.CircleGeometry(1500, 96); plane.rotateX(-Math.PI / 2); // prettier-ignore
@@ -107,7 +107,7 @@ export class Lake {
           float fr = .02 + .98 * pow(1. - nv, 5.); fr = mix(.17, .85, pow(fr, .85)); // blacker and brighter than water: a mirror of ink
           vec3 c = vec3(.004, .003, .012) + r * fr * vec3(.86, .84, .98);
           vec3 R = reflect(V, n); c += world(R, .1) * .05 * length(g) * 3.;
-          float f = 1. - exp(-pow(dist / 900., 2.4)); vec3 hd = normalize(vec3(V.x, max(V.y, 0.) + .004, V.z)); gl_FragColor = vec4(mix(mix(c, air(hd), clamp(f, 0., 1.)), vec3(1.25, 1.2, 1.35), uDawn * uDawn * .9), 1.); }`,
+          float f = 1. - exp(-pow(dist / 900., 2.4)); vec3 hd = normalize(vec3(V.x, max(V.y, 0.) + .004, V.z)); gl_FragColor = vec4(mix(c, air(hd), clamp(f, 0., 1.)), 1.); }`,
     })); // prettier-ignore
     this.water.position.y = LEVEL; this.water.renderOrder = -4; this.water.frustumCulled = false; // prettier-ignore
     this.group.add(this.drops, this.spray, this.water, this.giants);
@@ -124,7 +124,6 @@ export class Lake {
     c.multiplyScalar(2 / c.dot(q)); M[2] = c.x; M[6] = c.y; M[10] = c.z + 1; M[14] = c.w; e.projectionMatrixInverse.copy(e.projectionMatrix).invert(); // prettier-ignore
   }
   set(t: number, pixel: number, blows: readonly (readonly number[])[], hits: readonly Blow[], fallen: readonly (readonly [number, number, number, number])[]): void {
-    this.giants.visible = t >= 68.08; // prettier-ignore
     const U = this.water.material.uniforms, all: [number, number, number, number?][] = []; for (const [at, x, z, r] of fallen) all.push([at, 0.10 + 0.10 * r, x, z]); U.uTime.value = t; // prettier-ignore
     for (let n = 25; n < 34; n++) if (n < 26 || n > 29) all.push([0.07 + (n * 480) / 127, 0.42, 0]);
     for (const b of blows) all.push([b[0] + 0.06, 0.45 + 0.6 * Math.abs(b[1]), 13 * b[1]]);

@@ -4,11 +4,11 @@
  * plates, stays behind when the head is knocked away, turns, and drifts back only weakly; what is thrown hard enough falls into the water.
  */
 import * as THREE from "three";
-import { random } from "./lump";
+import { random } from "./ball";
 
 const SUB = 8, H = 1 / 60 / SUB, NEAR = 12; // prettier-ignore
 export interface Knock { at: number; /** Where it lands (her own space). */ on: readonly [number, number, number]; /** The way it pushes, as speed. */ push: readonly [number, number, number]; reach: number } // prettier-ignore
-export interface Frame { x: number; y: number; z: number; tilt: number; turn: number } // prettier-ignore
+export interface Frame { x: number; y: number; z: number; q: THREE.Quaternion } // prettier-ignore
 
 export class Shell {
   readonly geometry = new THREE.BufferGeometry();
@@ -69,7 +69,7 @@ export class Shell {
     for (let k = 0; k < this.count; k++) { a.set(this.c[k * 3], this.c[k * 3 + 1], this.c[k * 3 + 2]).applyMatrix4(this.head); this.p.set([a.x, a.y, a.z], k * 3); this.q.set([this.turn.x, this.turn.y, this.turn.z, this.turn.w], k * 4); this.held[k] = 1; this.lost[k] = 0; this.grip[k] = 1.1 + 1.6 * R(); } // prettier-ignore
     this.v.fill(0); this.w.fill(0); this.whole.fill(1); const m = this.map.image.data as unknown as Float32Array; for (const s of this.slot) if (s >= 0) m[s] = 0; this.map.needsUpdate = true; // prettier-ignore
   }
-  private frame(t: number): void { const f = this.pose(t); this.turn.setFromEuler(new THREE.Euler(0, f.turn, f.tilt)); this.head.makeRotationFromQuaternion(this.turn).setPosition(f.x, f.y, f.z); } // prettier-ignore
+  private frame(t: number): void { const f = this.pose(t); this.turn.copy(f.q); this.head.makeRotationFromQuaternion(this.turn).setPosition(f.x, f.y, f.z); } // prettier-ignore
   /** How many bonds have gone, 0 to 1. */
   get broken(): number { let b = 0; for (const w of this.whole) b += 1 - w; return b / this.whole.length; } // prettier-ignore
 
@@ -97,8 +97,8 @@ export class Shell {
     const { p, q, v, w, p0, q0, c, count, held, lost, grip, pair, mid, force, whole, r } = this, a = new THREE.Vector3(), Q = this.turn; // prettier-ignore
     // what sits on the head is carried by it; only the blow itself can tear it off
     for (let i = 0; i < count; i++) if (held[i]) { const o = i * 3; a.set(c[o], c[o + 1], c[o + 2]).applyMatrix4(this.head); p[o] -= a.x; p[o + 1] -= a.y; p[o + 2] -= a.z; } // prettier-ignore
-    this.frame(t);
-    for (let i = 0; i < count; i++) if (held[i]) { const o = i * 3; a.set(c[o], c[o + 1], c[o + 2]).applyMatrix4(this.head); p[o] += a.x; p[o + 1] += a.y; p[o + 2] += a.z; } // prettier-ignore
+    const by = Q.clone().invert(), was = new THREE.Quaternion(); this.frame(t); by.premultiply(Q); // prettier-ignore
+    for (let i = 0; i < count; i++) if (held[i]) { const o = i * 3; a.set(c[o], c[o + 1], c[o + 2]).applyMatrix4(this.head); p[o] += a.x; p[o + 1] += a.y; p[o + 2] += a.z; was.fromArray(q, i * 4).premultiply(by).toArray(q, i * 4); } // prettier-ignore
     for (let i = 0; i < count; i++) {
       const o = i * 3, m = i * 4; // prettier-ignore
       if (lost[i]) { v[o + 1] -= (lost[i] === 2 ? 5 : 46) * H; const k = Math.exp(-(lost[i] === 2 ? 3 : 0.15) * H); for (let d = 0; d < 3; d++) { v[o + d] *= k; w[o + d] *= k; } } // prettier-ignore

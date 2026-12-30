@@ -16,7 +16,7 @@ canvas { position: fixed; inset: 0; display: block; touch-action: none; user-sel
 #opening .foot { margin-top: 1.5em; font-size: 13px; letter-spacing: 0.18em; color: #9d8cbc; }
 #opening.ready .seed { cursor: pointer; } #opening.ready .hint, #opening.failed .hint { opacity: 1; }
 #opening .seed:focus { outline: none; } #opening .seed:focus-visible { outline: 1px solid #cdb6ff; outline-offset: -2vmin; }
-#opening.lit { pointer-events: none; opacity: 0; transform: scale(1.05); transition: opacity 0.55s ease-out, transform 1.2s ease-out; animation: none; }
+#opening.lit { pointer-events: none; opacity: 0; transition: opacity 1.2s ease; animation: none; }
 @keyframes dawn { from { opacity: 0; } }
 @media (max-height: 560px) { #opening header { top: 5vh; } #opening footer p:not(.foot) br { display: none; } }
-@media (prefers-reduced-motion: reduce) { #opening { animation: none; } #opening.lit { transform: none; } }
+@media (prefers-reduced-motion: reduce) { #opening { animation: none; } }

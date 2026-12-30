@@ -12,7 +12,7 @@ export class Sky {
       new THREE.ShaderMaterial({
         side: THREE.BackSide, depthWrite: false, uniforms: { ...worldUniforms, uShow: { value: 1 } },
         vertexShader: /* glsl */ `varying vec3 d; void main() { d = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); gl_Position = p.xyww; }`,
-        fragmentShader: /* glsl */ `varying vec3 d; uniform float uShow; ${NOISE} ${WORLD} ${AIR} void main() { vec3 n = normalize(d); vec3 c = mix(mix(vec3(.002, .0018, .006), night(n), uNight), mix(haze(n), deep(n), uNight), uHaze); gl_FragColor = vec4(mix(c, vec3(1.25, 1.2, 1.35), uDawn) * uShow, 1.); }`,
+        fragmentShader: /* glsl */ `varying vec3 d; uniform float uShow; ${NOISE} ${WORLD} ${AIR} void main() { vec3 n = normalize(d); vec3 c = mix(mix(vec3(.002, .0018, .006), night(n), uNight), mix(haze(n), deep(n), uNight), uHaze); gl_FragColor = vec4(c * uShow, 1.); }`,
       }),
     ); // prettier-ignore
     this.mesh.frustumCulled = false;
@@ -73,7 +73,7 @@ export class Instrument {
         void main() { vec3 v = normalize(cameraPosition - vW), n = normalize(vN); if (dot(n, v) < 0.) n = -n; float s = 0.; if (vUv.y > .999) { vec2 p = vec2(vUv.x, fract(vUv.y - (vUv.y >= 3. ? 3. : 1.))); s = cut(p); }
           float brush = vnoise(vec3(vUv.x * 2600., vUv.y * 40., 1.)); n = normalize(n + (brush - .5) * .10 * vec3(0., 0., 1.)); vec3 rf = reflect(-v, n); float wear = fbm(vW * .11); vec3 f0 = mix(vec3(.34, .31, .42), vec3(.66, .61, .74), wear); float fr = pow(1. - max(dot(n, v), 0.), 5.);
           vec3 c = (f0 + (1. - f0) * fr) * (studio(rf, .24) * .42 + haze(rf) * uHaze * .34); c = mix(c, vec3(.030, .022, .060) + vec3(.55, .42, 1.2) * .10, s * .92);
-          float dist = length(cameraPosition - vW); vec3 air = mix(vec3(.004, .0035, .011), haze(-v) , uHaze); c = mix(c, air, (1. - exp(-pow(max(dist - 120., 0.) * .0034, 1.4))) * .85); c = mix(c, vec3(1.25, 1.2, 1.35), uDawn); gl_FragColor = vec4(c, uShow); }`,
+          float dist = length(cameraPosition - vW); vec3 air = mix(vec3(.004, .0035, .011), haze(-v) , uHaze); c = mix(c, air, (1. - exp(-pow(max(dist - 120., 0.) * .0034, 1.4))) * .85); gl_FragColor = vec4(c, uShow); }`,
     }); // prettier-ignore
     const spec: [number, number, number, number, [number, number, number]][] = [[58, 3.0, 1.0, 0.045, [0.40, 0.0, 0]], [43.5, 1.6, 0.7, 0.11, [0.46, 4.3, 0]]]; // prettier-ignore
     for (const [r, w, h, speed, tilt] of spec) { const mesh = new THREE.Mesh(band(r, w, h), this.metal); mesh.renderOrder = 3; this.rings.push({ mesh, speed, lean: tilt[0], phase: tilt[1] }); this.group.add(mesh); } // prettier-ignore
@@ -81,7 +81,7 @@ export class Instrument {
     const n = 42000, seed = new Float32Array(n * 4); for (let i = 0; i < n * 4; i++) seed[i] = Math.random(); // prettier-ignore
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute("aSeed", new THREE.BufferAttribute(seed, 4)); // prettier-ignore
     this.plasma = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: true, blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uShow: { value: 0 }, uRadius: { value: 47 }, uPixel: { value: 800 }, uWild: { value: 0.3 }, uDawn: worldUniforms.uDawn },
+      transparent: true, depthWrite: true, blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uShow: { value: 0 }, uRadius: { value: 47 }, uPixel: { value: 800 }, uWild: { value: 0.3 } },
       vertexShader: /* glsl */ `attribute vec4 aSeed; uniform float uTime, uRadius, uPixel, uWild, uShow; varying float vA; varying vec3 vC; ${NOISE}
         void main() { float life = fract(aSeed.w + uTime * (.22 + .3 * aSeed.z)), a = aSeed.x * 6.28318 + uTime * .55 + life * .9 * (aSeed.z - .2); vec3 ring = vec3(cos(a), 0., sin(a)); vec3 q = ring * 2.4 + vec3(0., uTime * .5, 0.);
           vec3 tear = vec3(vnoise(q * 1.7) - .5, vnoise(q * 1.7 + 17.) - .5, vnoise(q * 1.7 + 41.) - .5); float loose = pow(aSeed.y, 1.7) * (1. + 5. * uWild * vnoise(q * .8 + 5.)); float rag = smoothstep(.30, .62, vnoise(ring * 3.1 + vec3(0., uTime * .7, 0.))); vec3 p = ring * (uRadius + (aSeed.z - .5) * 1.6) + tear * (3.2 + 15. * loose * life) + vec3(0., (aSeed.y - .5) * .7, 0.) + ring * loose * life * 7.;

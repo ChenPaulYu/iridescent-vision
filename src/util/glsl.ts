@@ -12,10 +12,10 @@ float fbm(vec3 p) { float a = .5, s = 0.; for (int i = 0; i < 4; i++) { s += a *
 
 /**
  * The world behind the glass: a lavender haze lit from above, darker below, with a slow drift. Drawn on the sky and also refracted
- * and mirrored by everything that shines, so that all of it agrees. uHaze 0 is the night of the forest, 1 the haze, uDawn whitens it.
+ * and mirrored by everything that shines, so that all of it agrees. uHaze 0 is the night of the forest, 1 the haze.
  */
 export const WORLD = /* glsl */ `
-uniform float uHaze, uDawn, uWorldTime; uniform vec3 uBack; // the way from her to the light behind her
+uniform float uHaze, uWorldTime; uniform vec3 uBack; // the way from her to the light behind her
 vec3 studio(vec3 d, float r) { // soft lights in a dark violet room
   float s = .02 + r * .55; vec3 c = mix(vec3(.010, .008, .026), vec3(.10, .08, .22), smoothstep(-.6, .9, d.y)) * (1. + r);
   float top = smoothstep(.62 - s, .62 + s, d.y) * smoothstep(-.75 - s, -.2 + s, d.z + .55); c += vec3(3.4, 3.1, 4.6) * top;
@@ -32,5 +32,5 @@ vec3 haze(vec3 d) { // backlit: hot behind her, deep violet at the edge of the p
   float shaft = .5 + .5 * sin(a * 9. + sin(a * 4. + uWorldTime * .05) * 2.); c += vec3(.40, .31, .66) * pow(shaft, 3.) * smoothstep(.05, .95, d.y) * (.35 + .65 * k);
   return c;
 }
-vec3 world(vec3 d, float r) { vec3 night = studio(d, r); vec3 day = haze(d) + studio(d, r) * .28; return mix(mix(night, day, uHaze), vec3(1.25, 1.2, 1.35), uDawn); }
+vec3 world(vec3 d, float r) { vec3 night = studio(d, r); vec3 day = haze(d) + studio(d, r) * .28; return mix(night, day, uHaze); }
 `;
