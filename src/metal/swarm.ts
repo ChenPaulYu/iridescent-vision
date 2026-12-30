@@ -1,22 +1,18 @@
 /** Balls of polished steel that the magnet draws in, holds, and lets go of. A click throws them off; a double click throws all of them hard. */
 import * as THREE from "three";
-import { hold, VISITS, visit } from "../dance";
 import { worldUniforms } from "../her/material";
 import { ball } from "../physics/ball";
 import { Magnet } from "../physics/magnet";
-import type { Body } from "../physics/rubber";
 import type { Touch } from "../physics/touch";
 import { CUE, RELEASE } from "../score";
 import { NOISE, WORLD } from "../util/glsl";
 
-const N = 110, G = VISITS.length; // prettier-ignore
+const N = 110;
 
 export class Swarm {
   readonly group = new THREE.Group();
   readonly material: THREE.ShaderMaterial;
   readonly magnet: Magnet;
-  /** Everything that can press into her, balls first and then the ones that are led by hand. */
-  readonly bodies: Body[];
   private readonly mesh: THREE.InstancedMesh;
   clock: number = CUE.begin;
 
@@ -42,8 +38,7 @@ export class Swarm {
           c *= uDim * uShow; c = c / (1. + max(c.r, max(c.g, c.b)) * .55); float air = 1. - exp(-pow(max(length(cameraPosition - vW) - 60., 0.) * .0062, 1.3)); c = mix(c, haze(-v), air * uHaze); gl_FragColor = vec4(c, 1.); }`,
     });
     this.magnet = new Magnet(N, touch);
-    this.mesh = new THREE.InstancedMesh(ball(), this.material, N + G); this.mesh.frustumCulled = false; this.group.add(this.mesh); // prettier-ignore
-    this.bodies = Array.from({ length: N + G }, (_, i) => ({ on: false, x: 0, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1, size: i < N ? this.magnet.size[i] : VISITS[i - N].size, sticky: true, grip: i < N ? 1.2 + this.magnet.size[i] * 1.5 : 40 })); // prettier-ignore
+    this.mesh = new THREE.InstancedMesh(ball(), this.material, N); this.mesh.frustumCulled = false; this.group.add(this.mesh); // prettier-ignore
   }
   set onHit(f: (strength: number) => void) { this.magnet.onHit = f; } // prettier-ignore
   set onRoll(f: () => void) { this.magnet.onRoll = f; } // prettier-ignore
@@ -53,57 +48,14 @@ export class Swarm {
 
   /** Goes on to the next sixtieth of a second. */
   step(quiet: boolean): void {
-    const m = this.magnet, t = this.clock + 1 / 60, s = t - CUE.soften; // prettier-ignore
+    const t = this.clock + 1 / 60;
     if (RELEASE.some((x) => x > this.clock && x <= t)) this.scatter(false);
-    // the magnet dies: what lay on stone sinks into rubber, clings to it for a while, and drops off, one after another
-    m.power = s < 0 ? 1 : Math.exp(-s / 0.12); m.give = s < 0 ? 0 : 0.2 * Math.min(1, s * 1.5);
-    if (s >= 0 && s < 1 / 60) for (let i = 0; i < N; i++) m.leave[i] = CUE.soften + 0.5 + 5.2 * ((i * 0.618) % 1) ** 1.2;
-    this.lead(t); m.step(t, quiet); this.clock = t; // prettier-ignore
-    for (let i = 0; i < N; i++) {
-      const b = this.bodies[i], k = i * 3, q = i * 4, gone = t - m.touched[i]; // prettier-ignore
-      b.on = gone < 0.3; b.sticky = s > 0 && (m.sat[i] > 0.12 || (b.on && m.sat[i] === 0 && gone > 0)); // prettier-ignore
-      b.x = m.p[k]; b.y = m.p[k + 1]; b.z = m.p[k + 2]; b.qx = m.q[q]; b.qy = m.q[q + 1]; b.qz = m.q[q + 2]; b.qw = m.q[q + 3]; // prettier-ignore
-    }
-  }
-  /** Long after the magnet has died there is nothing left of the iron: a film opened there need not go through it all. */
-  skip(t: number): void { const g = this.magnet; g.reset(); g.power = 0; for (let i = 0; i < N; i++) { g.p[i * 3 + 1] = -900; g.leave[i] = 0; } this.clock = t; } // prettier-ignore
-  /** The balls that are shown from arrival to parting go where the film wants them; the rubber finds out by itself what that does to it. */
-  private lead(t: number): void {
-    const h = hold(t), m = this.magnet, n = new THREE.Vector3(), at = new THREE.Vector3(), way = new THREE.Vector3(), q = new THREE.Quaternion(), ax = new THREE.Vector3(0.4, 0.8, 0.3).normalize(); // prettier-ignore
-    m.solid.length = 0;
-    VISITS.forEach((v, i) => {
-      const s = visit(v, t), b = this.bodies[N + i]; // prettier-ignore
-      b.on = s.on; if (!s.on) return; // prettier-ignore
-      n.set(v.at[0] * 0.9, 0, v.at[2]).normalize(); way.set(...s.way).sub(at.set(...v.at));
-      at.set(...v.at).addScaledVector(n, v.size * (0.78 - 0.36 * Math.max(0, Math.min(1.4, s.dent)))).addScaledVector(way, s.far); // prettier-ignore
-      if (t < v.part && h.at === v.at) at.add(new THREE.Vector3(...h.pull));
-      q.setFromAxisAngle(ax, 7 * s.far + 0.25 * Math.max(0, 1 - Math.abs(s.dent - 1)));
-      b.x = at.x; b.y = at.y; b.z = at.z; b.qx = q.x; b.qy = q.y; b.qz = q.z; b.qw = q.w; b.sticky = t > v.touch + 0.08 && t < v.part; // prettier-ignore
-      m.solid.push({ x: at.x, y: at.y, z: at.z, r: v.size * 0.95 });
-    });
+    this.magnet.step(t, quiet); this.clock = t; // prettier-ignore
   }
   /** Puts the balls on the stage. They live in her own space, so they go where she goes. */
   draw(her: THREE.Object3D): void {
-    const m = new THREE.Matrix4(), at = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(); her.updateMatrixWorld(); // prettier-ignore
-    this.bodies.forEach((b, i) => {
-      const g = this.magnet, seen = i < N ? g.p[i * 3 + 1] > -160 : b.on; if (i < N) { b.x = g.p[i * 3]; b.y = g.p[i * 3 + 1]; b.z = g.p[i * 3 + 2]; } // prettier-ignore
-      m.compose(at.set(b.x, b.y, b.z), q.set(b.qx, b.qy, b.qz, b.qw), s.setScalar(seen ? b.size : 0)).premultiply(her.matrixWorld);
-      this.mesh.setMatrixAt(i, m);
-    });
-    this.mesh.instanceMatrix.needsUpdate = true;
-  }
-  /** After the magnet has gone they hang in the haze and circle her, far and near. */
-  drift(t: number, eye: THREE.Vector3): void {
-    const m = new THREE.Matrix4(), at = new THREE.Vector3(), s = new THREE.Vector3(), q = new THREE.Quaternion(), ax = new THREE.Vector3(); // prettier-ignore
-    for (let i = N; i < N + G; i++) this.mesh.setMatrixAt(i, m.makeScale(0, 0, 0));
-    for (let i = 0; i < N; i++) {
-      const g = (k: number): number => (i * k) % 1, r = 62 + 78 * g(0.7549), a = g(0.618) * 6.283 + t * (0.9 / r) * 1.6, few = i % 3 === 0 ? 1 : 0; // prettier-ignore
-      at.set(Math.cos(a) * r, (g(0.5698) - 0.5) * 104 + 4 * Math.sin(t * 0.2 + i), Math.sin(a) * r);
-      q.setFromAxisAngle(ax.set(g(0.31) - 0.5, g(0.47) - 0.5, g(0.83) - 0.5).normalize(), t * (0.1 + 0.25 * g(0.29)) + i);
-      const clear = Math.min(1, Math.max(0, (at.distanceTo(eye) - 60) / 30)); // none drifts across the lens
-      m.compose(at, q, s.setScalar(few * clear * this.magnet.size[i] * 1.35));
-      this.mesh.setMatrixAt(i, m);
-    }
+    const g = this.magnet, m = new THREE.Matrix4(), at = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(); her.updateMatrixWorld(); // prettier-ignore
+    for (let i = 0; i < N; i++) this.mesh.setMatrixAt(i, m.compose(at.fromArray(g.p, i * 3), q.fromArray(g.q, i * 4), s.setScalar(g.size[i])).premultiply(her.matrixWorld));
     this.mesh.instanceMatrix.needsUpdate = true;
   }
 }

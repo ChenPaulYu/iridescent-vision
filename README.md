@@ -20,7 +20,7 @@ The wheel or a pinch leans in at any time. If you touch nothing, everything stil
 ```
 src/
 ├── score.ts          when everything happens, in seconds of the song (frozen by tests/score.test.ts)
-├── shots.ts          the cut: every camera, each beginning on a beat or a cue
+├── shots.ts          where the lens stands: in front of her, still, with a new place only where the world changes
 ├── show.ts           paints the picture that belongs to second t
 ├── input.ts          the visitor's hand
 ├── opening/          the first page: a seed of light in the dark, the title and one line
@@ -28,7 +28,7 @@ src/
 ├── forest/           the root forest: one lit tile that repeats along the passage and upward
 ├── her/              her two bodies, and one material for all four ages
 ├── dance.ts          what her body does with single sounds, how she is flung about, and where the blows land
-├── physics/          iron on a magnet, a skin of rubber, a shell of glass: solved sixty times a second
+├── physics/          iron on a magnet, a body of rubber, a shell of glass: solved sixty times a second
 ├── metal/            the steel balls that the magnet draws in
 ├── orbit/            haze, engraved rings, the ring of sparks
 ├── lake/             the black water, its reflection and splashes, and the aisle of giant roots

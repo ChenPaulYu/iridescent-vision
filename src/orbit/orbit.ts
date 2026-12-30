@@ -1,5 +1,6 @@
 /** The third age: haze instead of night, the rings of an old sky instrument turning round her, and one ring of living light. */
 import * as THREE from "three";
+import { random } from "../physics/ball";
 import { NOISE, WORLD } from "../util/glsl";
 import { worldUniforms } from "../her/material";
 import { AIR } from "../lake/lake";
@@ -40,8 +41,7 @@ function band(radius: number, width: number, thick: number): THREE.BufferGeometr
 
 /** Specks that hang in the air and show how deep it is. */
 export function motes(): THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial> {
-  const n = 1500, g = new THREE.BufferGeometry(), seed = new Float32Array(n * 4); // prettier-ignore
-  for (let i = 0; i < n * 4; i++) seed[i] = (Math.imul(i + 1, 2654435761) >>> 0) / 4294967296;
+  const n = 1500, g = new THREE.BufferGeometry(), r = random(31), seed = Float32Array.from({ length: n * 4 }, r); // prettier-ignore
   g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute("aSeed", new THREE.BufferAttribute(seed, 4)); // prettier-ignore
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uShow: { value: 0 }, uPixel: { value: 800 } },
