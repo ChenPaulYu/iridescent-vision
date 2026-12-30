@@ -57,6 +57,12 @@ export function listen(show: Show, canvas: HTMLCanvasElement): (dt: number) => v
     if (!ready(heard, 0.2)) return;
     const v = stroke(0.05); if (v === null || v < 0.2) return; // prettier-ignore
     const f = Math.min(1, v / 3); heard = now; // prettier-ignore
+    if (soft()) { // the second age: nothing dry is left in them. They close round the hand, groan low, and breathe
+      show.forest.brush(ray.ray.direction, way.normalize().multiplyScalar(1.4 + 2.2 * f), show.time, false);
+      if (f > 0.15 && ready(groaned, 1.5 + Math.random())) { groaned = now; any(hand.creak, 0.35 + 0.5 * f, -11 + 4 * Math.random()); } // prettier-ignore
+      if (ready(sighed, 5)) { sighed = now; any(hand.breath, 0.55, -7 + 2 * Math.random()); } // prettier-ignore
+      return;
+    }
     show.forest.brush(ray.ray.direction, way.normalize().multiplyScalar(2.5 + 9 * f), show.time);
     if (f > 0.3 && ready(knocked, 0.45 + 0.5 * Math.random())) { knocked = now; any(hand.knock, 0.3 + 0.7 * f, -3 + 5 * Math.random()); } // prettier-ignore
     if (f > 0.45 && ready(groaned, 2.6)) { groaned = now; any(hand.creak, 0.3 + 0.5 * f, -3 + 4 * Math.random()); } // prettier-ignore

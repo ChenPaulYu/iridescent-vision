@@ -26,7 +26,7 @@ void main() {
 const fragment = /* glsl */ `
 const vec2 EYE_L = vec2(-6.2, 9.15), EYE_R = vec2(5.85, 8.75);
 uniform vec4 uBass; uniform highp sampler2D uMap; varying vec2 vShard; uniform float uShut, uLid, uCrack, uWhole; uniform float uMetal, uTime, uFlash, uAlpha, uCarved, uInner, uSeen, uField; uniform vec3 uHandLight; uniform vec2 uGaze; uniform vec3 uHandColor, uKey, uFill, uForestDim;
-centroid varying vec3 vN, vP, vR, vW, vWN, vO; centroid varying vec4 vI; uniform float uWarm; uniform sampler2D uCap, uGrain, uCarve, uBehind; uniform vec2 uScreen; uniform mat3 normalMatrix;
+centroid varying vec3 vN, vP, vR, vW, vWN, vO; centroid varying vec4 vI; uniform float uWarm, uDusk; uniform sampler2D uCap, uGrain, uCarve, uBehind; uniform vec2 uScreen; uniform mat3 normalMatrix;
 ${NOISE}
 ${WORLD}
 const float PI = 3.14159265;
@@ -119,7 +119,8 @@ void main() {
       g *= (1. - .82 * seam_) * (1. - .60 * iris_) * (1. - .94 * pupil_); g += vec3(.95, .80, 1.05) * spark_;
       cover *= step(.001, uInner) * smoothstep(0., .4, uInner) * (vR.z > -4. ? smoothstep(.85, 1.25, length((vR.xy - vec2(-.2, -.6)) / vec2(5.4, 8.6))) : 1.) * (1. - smoothstep(6.6, 5.6, abs(vR.x + .2)) * smoothstep(-10.5, -9., vR.y) * smoothstep(1., 0., vR.y)); // it runs off her nose and mouth first, and none stands between her lips
       // the casting is broken off at the neck
-      float torn = vR.y + 14.5 + 4.5 * fbm3(vR * .28) + 1.2 * vnoise(vR * 1.3); torn += max(vR.z - 1., 0.) * 1.5; float gone = torn - 1.8 - 5. * (1. - smoothstep(.0, 1., uWhole)); if (gone < 0.) discard; neck_ = smoothstep(0., gl_FrontFacing ? 5. : 2., gone + 3.4 * (vnoise(vR * vec3(1.1, .35, 1.1) + vec3(0., uTime * .5, 0.)) - .5));
+      float torn = vR.y + 14.5 + 4.5 * fbm3(vR * .28) + 1.2 * vnoise(vR * 1.3); torn += max(vR.z - 1., 0.) * 1.5; float gone = torn - 1.8 - 5. * (1. - smoothstep(.0, 1., uWhole)); if (gone < 0.) discard; neck_ = smoothstep(0., gl_FrontFacing ? 5. : 2., gone + 3.4 * (vnoise(vR * vec3(1.1, .35, 1.1) + vec3(0., uTime * .5, 0.)) - .5)); neck_ = max(neck_, uDusk);
+      { float low = smoothstep(-6.5, -14., vR.y), pores = .80 + .28 * vnoise(vR * 5.5) + .16 * (vnoise(vR * vec3(1.6, 7., 1.6)) - .5); g *= mix(1., pores * mix(1., .10, low), uDusk); } // among the roots the neck goes down into the shade, with a clean edge
     }
     if (metal || eye) { cover = 1.; vec3 hg = dnoise(vR * .8) * .30; vec3 hm = iv * normalize(n - normalMatrix * (hg - on * dot(hg, on))), wm = world(reflect(-wv, hm), .06 + haste); mc = vec3(.80, .74, .84) * wm / (1. + wm.b * .30) * mix(.25, 1., ao * vI.y); if (eye) mc *= .5; }
     vec3 c = mix(g, mc, cover); vec3 hl = uHandLight - vW; float hd = length(hl); c += uHandColor * (ggx(max(dot(wn, normalize(hl / hd + wv)), 0.), .16) * .030 + .05) / (1. + hd * hd * .0012);
@@ -137,7 +138,7 @@ export const worldUniforms = { uHaze: { value: 0 }, uWorldTime: { value: 0 }, uB
 
 function herUniforms(): Record<string, THREE.IUniform> {
   const n = (value: number): THREE.IUniform => ({ value });
-  return { ...worldUniforms, uMetal: n(0), uTime: n(0), uFlash: n(0), uAlpha: n(1), uCarved: n(0.5), uGaze: { value: new THREE.Vector2() }, uCarve: { value: null }, uInner: n(0), uSeen: n(1), uField: n(0), uPixel: n(.001), uLid: n(0), uShut: n(0), uPieces: { value: null }, uMap: { value: null }, uWhole: n(1), uCap: { value: null }, uWarm: n(0), uGrain: { value: null }, uCrack: n(0), uBass: { value: new THREE.Vector4() }, uBehind: { value: null }, uScreen: { value: new THREE.Vector2(1, 1) },
+  return { ...worldUniforms, uMetal: n(0), uTime: n(0), uFlash: n(0), uAlpha: n(1), uCarved: n(0.5), uGaze: { value: new THREE.Vector2() }, uCarve: { value: null }, uInner: n(0), uSeen: n(1), uField: n(0), uPixel: n(.001), uLid: n(0), uShut: n(0), uPieces: { value: null }, uMap: { value: null }, uWhole: n(1), uCap: { value: null }, uWarm: n(0), uDusk: n(0), uGrain: { value: null }, uCrack: n(0), uBass: { value: new THREE.Vector4() }, uBehind: { value: null }, uScreen: { value: new THREE.Vector2(1, 1) },
       uHandLight: { value: new THREE.Vector3(0, 0, 60) }, uHandColor: { value: new THREE.Color(0, 0, 0) }, uKey: { value: new THREE.Color(3.1, 2.7, 4.6) }, uFill: { value: new THREE.Color(0.9, 1.0, 2.6) }, uForestDim: { value: new THREE.Color(1, 1, 1) } }; // prettier-ignore
 }
 /** What she can be made of. Each is a program of its own; all of them share what they are told. */

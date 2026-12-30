@@ -12,7 +12,7 @@ export const METRE = 26;
 
 const vertex = /* glsl */ `
 attribute vec4 aOut; attribute vec2 aStand; attribute float aSize; attribute vec4 aLight;
-uniform float uTime, uPixel, uTension, uFrame, uClick; uniform vec3 uHer, uHand; uniform vec2 uHandPull; uniform vec4 uStroke[8]; uniform vec2 uPush[8]; uniform vec3 uReachWay; uniform float uReach, uBreath; uniform int uStrokes; uniform float uNow;
+uniform float uTime, uPixel, uTension, uFrame, uClick; uniform vec3 uHer, uHand; uniform vec2 uHandPull; uniform vec4 uStroke[8]; uniform vec2 uPush[8]; uniform vec3 uReachWay; uniform float uReach, uBreath; uniform int uStrokes; uniform float uNow, uFlesh;
 centroid varying vec3 vN, vP; centroid varying vec2 vUv; centroid varying vec4 vL; centroid varying float vThin, vDepth;
 #include <common>
 void main() {
@@ -35,7 +35,8 @@ void main() {
   if (uReach > .001 || uStrokes > 0) {
     float thick = aSize * ${METRE.toFixed(1)}, give = .30 / (.24 + thick) * (kind < .5 ? .35 : 1.), own = fract(aLight.w * 7.31 + aStand.x * 3.17), tall = 17. + 16. * min(thick, 1.); vec3 e0 = c - cameraPosition; float far = -(viewMatrix * vec4(c, 1.)).z;
     // the hand holds them aside for as long as it is there
-    { vec3 h = uReachWay * (far / max(-(mat3(viewMatrix) * uReachWay).z, .05)); vec2 o = e0.xy - h.xy; float R = 4.5 + far * .032, w = max(0., 1. - abs(o.x) / R) * exp(-o.y * o.y / (tall * tall)); c.x += o.x / (abs(o.x) + .5) * w * R * .62 * min(give, 1.1) * uReach; c.z -= w * w * 3.5 * min(give, 1.) * uReach; }
+    { vec3 h = uReachWay * (far / max(-(mat3(viewMatrix) * uReachWay).z, .05)); vec2 o = e0.xy - h.xy; float R = 4.5 + far * .032, w = max(0., 1. - abs(o.x) / R) * exp(-o.y * o.y / (tall * tall)); if (uFlesh < .5) { c.x += o.x / (abs(o.x) + .5) * w * R * .62 * min(give, 1.1) * uReach; c.z -= w * w * 3.5 * min(give, 1.) * uReach; }
+      else { float wide_ = 9. + far * .07, g = exp(-o.x * o.x / (wide_ * wide_) - o.y * o.y / (tall * tall * 1.3)) * uReach * min(.30 + give, 1.) * (.75 + .25 * sin(uTime * 1.1 + own * 6.3)); c.x -= o.x * g * .62; c.z += g * 5. * own; } } // in the second age they are alive: they lean towards the hand and close round it
     // what it has let go of swings to rest like something heavy that hangs, and knocks its neighbours on
     for (int i = 0; i < uStrokes; i++) { vec3 h = uStroke[i].xyz * (far / max(-(mat3(viewMatrix) * uStroke[i].xyz).z, .05)); vec2 o = e0.xy - h.xy; float R = 6. + far * .045, g = exp(-o.x * o.x / (R * R) - o.y * o.y / (tall * tall * 1.7)); if (g < .01) continue;
       float e = uNow - uStroke[i].w - .10 * own - abs(o.x) * .016; if (e < 0.) continue; float period = mix(1.5, 2.7, own) + min(thick, 2.) * .9, swing = (1. - exp(-7. * e)) * exp(-e * (.95 + .5 * own)) * cos(6.2832 * e / period);
@@ -51,7 +52,7 @@ void main() {
 
 const fragment = /* glsl */ `
 uniform sampler2D uBark, uBarkN, uFine, uFineN;
-uniform vec3 uKey, uSky, uFog, uGlow, uMist, uMid; uniform vec2 uScale; uniform float uFlesh, uFront; uniform float uFogDensity, uWet, uFade, uDim; uniform vec3 uLamp, uLampColor, uMoon, uMoonColor;
+uniform vec3 uKey, uSky, uFog, uGlow, uMist, uMid; uniform vec2 uScale; uniform float uFlesh, uFront; uniform float uFogDensity, uWet, uFade, uDim, uNow; uniform vec4 uStroke[8]; uniform vec2 uPush[8]; uniform int uStrokes; uniform vec3 uLamp, uLampColor, uMoon, uMoonColor;
 centroid varying vec3 vN, vP; centroid varying vec2 vUv; centroid varying vec4 vL; centroid varying float vThin, vDepth;
 #include <common>
 vec3 bend(vec3 n, vec3 p, vec2 uv, vec3 t) { // normal map without stored tangents
@@ -95,6 +96,12 @@ void main() {
     float at = length(dc) + .05 * sin(vP.y * .11 + vL.w * 6.) - uFront, in_ = uFlesh * smoothstep(.10, -.14, at), l = dot(col, vec3(.30, .38, .32)), deep = exp(-dot(dc, dc) * 5.);
     vec3 warm = l * mix(vec3(1.95, .50, .92), vec3(2.15, .82, .98), smoothstep(.0, .35, l)) + vec3(.060, .008, .024) * deep * (.35 + .65 * fog) + vec3(.55, .16, .24) * pow(1. - max(dot(n, v), 0.), 3.) * l; // wet and red within, rose where the light lies on it
     col = mix(col, warm, in_) + uFlesh * vec3(.55, .20, .42) * exp(-at * at * 260.) * (.12 + l) * smoothstep(1.3, .2, uFront);
+  }
+  // and where they were touched something warm runs along them, up and down
+  if (uFlesh > .5) for (int i = 0; i < uStrokes; i++) {
+    float e = uNow - uStroke[i].w; if (e < 0. || e > 3.2) continue;
+    vec3 h = mat3(viewMatrix) * uStroke[i].xyz; vec2 q = vP.xy / vDepth - h.xy / max(-h.z, .05); float own = fract(vL.w * 7.31), run = abs(q.y) - e * (.09 + .10 * own), tail = run > 0. ? exp(-run * run * 9000.) : .35 * exp(run * 9.) + .65 * exp(run * 34.);
+    col += vec3(3.5, .85, 1.25) * exp(-q.x * q.x * 420.) * tail * exp(-1.15 * e) * smoothstep(0., .15, e) * (.08 + 1.1 * own * own) * (.05 + .5 * dot(albedo, vec3(1.)) + .25 * lit.y) * min(length(uPush[i]) * .35, 1.) * (1. - fog);
   }
   gl_FragColor = vec4(col * uDim, vThin * uFade);
 }`;
@@ -146,9 +153,9 @@ export class Forest {
   solo = -1;
   private next = 0;
   /** A hand passes through the roots along `ray`, with this push, at song time `t`. */
-  brush(ray: THREE.Vector3, push: THREE.Vector2, t: number): void {
+  brush(ray: THREE.Vector3, push: THREE.Vector2, t: number, dry = true): void {
     const u = this.uniforms, i = this.next++ % 8; u.uStroke.value[i].set(ray.x, ray.y, ray.z, t); u.uPush.value[i].copy(push); // prettier-ignore
-    this.litter.visible = true;
+    this.litter.visible = dry;
   }
   /** `ahead` and `climbed` are metres travelled along the passage and up the roots. */
   place(ahead: number, climbed: number, camera: THREE.PerspectiveCamera, far = 13.5): void {
