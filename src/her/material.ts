@@ -26,7 +26,7 @@ void main() {
 const fragment = /* glsl */ `
 const vec2 EYE_L = vec2(-6.2, 9.15), EYE_R = vec2(5.85, 8.75);
 uniform vec4 uBass; uniform highp sampler2D uMap; varying vec2 vShard; uniform float uShut, uLid, uCrack, uWhole; uniform float uMetal, uTime, uFlash, uAlpha, uCarved, uInner, uSeen, uField; uniform vec3 uHandLight; uniform vec2 uGaze; uniform vec3 uHandColor, uKey, uFill, uForestDim;
-centroid varying vec3 vN, vP, vR, vW, vWN, vO; centroid varying vec4 vI; uniform float uWarm, uDusk, uSplit; uniform sampler2D uCap, uGrain, uCarve, uBehind; uniform vec2 uScreen; uniform mat3 normalMatrix;
+centroid varying vec3 vN, vP, vR, vW, vWN, vO; centroid varying vec4 vI; uniform float uWarm, uDusk, uSplit; uniform sampler2D uCap, uGrain, uCarve, uBehind, uSkin; uniform vec2 uScreen; uniform mat3 normalMatrix;
 ${NOISE}
 ${WORLD}
 const float PI = 3.14159265;
@@ -43,7 +43,7 @@ void main() {
   if (AGE == 0 && bust) { vec2 le = (vR.xy - vec2(vR.x > -.4 ? 3.55 : -4.35, 20.4)) / vec2(2.1, 1.7); float lit_ = smoothstep(.55, .95, uLid) * smoothstep(1., .7, length(le)) * step(6., vR.z); ao = mix(ao, .95, lit_); crease = mix(crease, .95 - .55 * smoothstep(20.95, 20.55, vR.y) * step(20.1, vR.y), lit_); }
   vec3 toW = vec3(0.); vec3 wn, wv = normalize(cameraPosition - vW);
   mat3 iv = transpose(mat3(viewMatrix));
-  vec3 col = vec3(0.); float alpha = 1., neck_ = 1.;
+  vec3 col = vec3(0.); float alpha = 1.;
   // ---- ore: a block of magnetite, cut into her shape. Crystal faces catch the light one by one; only the eyes are not stone
 #if AGE == 0
   {
@@ -105,30 +105,29 @@ void main() {
       float reach = uCrack * 46., r0 = length(vR - vec3(3., -4., 12.)), grown = smoothstep(reach, reach - 12., r0 + 9. * (vnoise(vR * .2 + 5.) - .5)); vec3 cp = vR * .13 + .5 * (vec3(vnoise(vR * .3 + 60.), vnoise(vR * .3 + 71.), vnoise(vR * .3 + 82.)) - .5); vec2 ck = cells(cp); float seam = AGE == 2 ? rift * .10 : ck.y - ck.x, fw2 = fwidth(seam) + .001, line_ = smoothstep(.012 + fw2, .004, seam) * grown * 1.;
       vec3 side_ = h33(floor(cp + .5)) - .5; g *= 1. + grown * .55 * side_.x * (1. - smoothstep(0., 3., rift)); g += (vec3(.85, .80, 1.15) * (.35 + 1.6 * uBass.x) + uKey * .10) * line_; mc = mix(mc, vec3(.01, .008, .02), line_ * .85); }
     g += vec3(.80, .62, 1.0) * uKey * .035 * torn_;
-    if (inner) { // the head within: a dark bronze that has never been touched
-      vec3 dg = dnoise(vR * 2.6) * .022, bn = normalize(n - normalMatrix * (dg - on * dot(dg, on))); float seam_ = 0.;
-      if (vR.z > 9.) { vec2 q = vR.xy - (vR.x > 0. ? EYE_R : EYE_L) - vec2(0., -1.9); float bag = exp(-pow(length(q / vec2(3.4, 1.7)), 4.)); bn = normalize(mix(bn, normalMatrix * normalize(vec3(q.x * .10 + (vR.x > 0. ? .25 : -.25), .10, 1.)), bag * .62)); ao = mix(ao, 1., bag * .6); }
-      if (uShut > .001 && vR.z > 10.) { // the lids: a smooth cover over the carved eye, with the lashes lying in a dark line
-        vec2 q = vR.xy - (vR.x > 0. ? EYE_R : EYE_L); float ex = q.x / 2.85, arch = max(1. - ex * ex, 0.), up_ = 1.5 * arch + .25, low = -1.45 * arch, sh = clamp(uShut + (vR.x > 0. ? .05 : 0.) * uShut * (1. - uShut) * 2., 0., 1.), edge_ = mix(up_, low, sh), on_ = smoothstep(1.04, .90, abs(ex)) * smoothstep(edge_ - .05, edge_ + .05, q.y) * smoothstep(up_ + .75, up_ - .15, q.y);
-        float yy = (q.y - .1) / 1.9; vec3 lid = normalize(vec3(ex * .62 + (vR.x > 0. ? .22 : -.22), yy * .55 - .06, 1.)); bn = normalize(mix(bn, normalMatrix * lid, on_ * .92)); ao = mix(ao, .92, on_); seam_ = smoothstep(.17, .03, abs(q.y - edge_)) * smoothstep(1.02, .85, abs(ex)) * smoothstep(0., .3, uShut); }
-      float iris_ = 0., pupil_ = 0., spark_ = 0.;
-      if (vR.z > 10.) { // drilled eyes, as the old bronze casters made them: a ring, a deep pupil, and one point of light left standing in it
-        vec2 q = vR.xy - (vR.x > 0. ? EYE_R : EYE_L) - vec2(vR.x > 0. ? -.10 : .10, .02) - uGaze; float r = length(q), ex = (q.x) / 2.7, sh = clamp(uShut + (vR.x > 0. ? .05 : 0.) * uShut * (1. - uShut) * 2., 0., 1.), lidY = mix(1.05 * (1. - ex * ex), -1.45 * (1. - ex * ex), sh), open_ = smoothstep(lidY + .04, lidY - .10, q.y) * smoothstep(-1.12, -.92, q.y) * step(r, 1.4) * (1. - smoothstep(.9, 1., uShut));
-        iris_ = smoothstep(.13, .03, abs(r - 1.02)) * open_; pupil_ = smoothstep(.56, .40, r) * open_; spark_ = smoothstep(.17, .07, length(q - vec2(-.20, .24))) * open_; }
-      vec3 bm = iv * bn; vec3 f0 = mix(vec3(.140, .084, .074), vec3(.178, .110, .099), fbm3(vR * .3)); vec3 br = reflect(-wv, bm); float bf = pow(1. - max(dot(bm, wv), 0.), 5.); if (!gl_FrontFacing) f0 *= .12;
-      g = (f0 + (1. - f0) * bf * .6) * (world(br, .30) * .80) * mix(.12, 1., ao * ao) + vec3(.012, .006, .007) * (.4 + .6 * bm.y) * ao; g += f0 * uKey * (pow(max(dot(bm, normalize(normalize(vec3(-.52, .74, .60)) + wv)), 0.), 22.) * .42 + max(dot(bm, normalize(vec3(-.52, .74, .60))), 0.) * .17) * ao;
-      g *= (1. - .82 * seam_) * (1. - .60 * iris_) * (1. - .94 * pupil_); g += vec3(.95, .80, 1.05) * spark_;
+    if (inner) { // the head within: the skin of the first release, seen from the front; at the sides it goes over into plain skin
+      vec2 fp = vR.xy, e0 = fp - (vR.x > 0. ? vec2(5.22, 8.38) : vec2(-6.07, 8.84)); fp -= vec2(1.6, 1.3) * uGaze * smoothstep(1., .32, length(e0 / vec2(2.5, 1.5))) * step(8., vR.z); // the eyes turn in their lids
+      vec4 st = texture2D(uSkin, vec2((fp.x + 14.) / 28., (fp.y + 20.) / 40.)); float front = smoothstep(.02, .30, on.z) * step(1., vR.z); vec3 sk = pow(mix(vec3(.435, .318, .247), st.rgb, front * st.a), vec3(2.2)); sk *= mix(.86 + .28 * vnoise(vR * 1.3), 1., front * st.a);
+      float white = smoothstep(1., .75, length(e0 / vec2(2.3, .95))) * front, lips = smoothstep(1., .7, length((vR.xy - vec2(-1.2, -2.9)) / vec2(4.1, 1.9))) * front;
+      vec3 dg = dnoise(vR * 2.6) * .022 + dnoise(vR * 9.) * .012, bn = normalize(n - normalMatrix * (dg - on * dot(dg, on)));
+      float bag = 0.; if (vR.z > 9.) { vec2 q = vR.xy - (vR.x > 0. ? EYE_R : EYE_L) - vec2(0., -1.9); bag = exp(-pow(length(q / vec2(3.4, 1.7)), 4.)); bn = normalize(mix(bn, normalMatrix * normalize(vec3(q.x * .10 + (vR.x > 0. ? .25 : -.25), .10, 1.)), bag * .62)); ao = mix(ao, 1., bag * .6); }
+      if (white > 0.) { bn = normalize(mix(bn, normalMatrix * normalize(vec3(e0.x * .22, e0.y * .30, 1.)), white * .9)); ao = mix(ao, .9, white); }
+      vec3 bm = iv * bn, K = normalize(vec3(-.52, .74, .60)), warm_ = mix(vec3(1.), vec3(1.12, .74, .62), uWarm); if (!gl_FrontFacing) sk *= .12;
+      vec3 amb = world(bm, .9), key = uKey; amb = mix(vec3(dot(amb, vec3(.33))), amb, .55); key = mix(vec3(dot(key, vec3(.33))), key, .55); // her skin stays brown in violet light
+      float nl = dot(bm, K), shade = mix(.16, 1., ao * ao); vec3 wrap = clamp((vec3(nl) + vec3(.42, .22, .16)) / vec3(1.42, 1.22, 1.16), 0., 1.); // the light goes a little way under it, the red the furthest
+      g = pow(sk, vec3(1.22)) * (amb * .40 + key * (wrap * wrap * .34 + .012)) * shade * warm_;
+      float bf = pow(1. - max(dot(bm, wv), 0.), 5.), ro = mix(mix(.40, .26, lips), .06, white), sp = min(ggx(max(dot(bm, normalize(K + wv)), 0.), ro * ro + haste), 12.); g += (.028 + .5 * bf) * (world(reflect(-wv, bm), ro) * mix(.42, .30, white) + key * sp * .16 * step(0., nl)) * mix(.2, 1., ao * ao) * (1. - .8 * bag * (1. - white)) * warm_;
+      g += vec3(.9, .85, 1.) * white * smoothstep(.17, .07, length(e0 - vec2(-.28, .34) - uGaze * .4)) * .8;
+      { float low = smoothstep(-6.5, -14., vR.y); g *= mix(1., mix(1., .10, low), uDusk); } // among the roots the neck goes down into the shade, with a clean edge
       cover *= step(.001, uInner) * smoothstep(0., .4, uInner) * (vR.z > -4. ? smoothstep(.85, 1.25, length((vR.xy - vec2(-.2, -.6)) / vec2(5.4, 8.6))) : 1.) * (1. - smoothstep(6.6, 5.6, abs(vR.x + .2)) * smoothstep(-10.5, -9., vR.y) * smoothstep(1., 0., vR.y)); // it runs off her nose and mouth first, and none stands between her lips
       // the casting is broken off at the neck
-      float torn = vR.y + 14.5 + 4.5 * fbm3(vR * .28) + 1.2 * vnoise(vR * 1.3); torn += max(vR.z - 1., 0.) * 1.5; float gone = torn - 1.8 - 5. * (1. - smoothstep(.0, 1., uWhole)); if (gone < 0.) discard; neck_ = smoothstep(0., gl_FrontFacing ? 5. : 2., gone + 3.4 * (vnoise(vR * vec3(1.1, .35, 1.1) + vec3(0., uTime * .5, 0.)) - .5)); neck_ = max(neck_, uDusk);
-      { float low = smoothstep(-6.5, -14., vR.y), pores = .80 + .28 * vnoise(vR * 5.5) + .16 * (vnoise(vR * vec3(1.6, 7., 1.6)) - .5); g *= mix(1., pores * mix(1., .10, low), uDusk); } // among the roots the neck goes down into the shade, with a clean edge
+      float torn = vR.y + 14.5 + 4.5 * fbm3(vR * .28) + 1.2 * vnoise(vR * 1.3); torn += max(vR.z - 1., 0.) * 1.5; float gone = torn - 1.8 - 5. * (1. - smoothstep(.0, 1., uWhole)); if (gone < 0.) discard;
     }
     if (metal || eye) { cover = 1.; vec3 hg = dnoise(vR * .8) * .30; vec3 hm = iv * normalize(n - normalMatrix * (hg - on * dot(hg, on))), wm = world(reflect(-wv, hm), .06 + haste); mc = vec3(.80, .74, .84) * wm / (1. + wm.b * .30) * mix(.25, 1., ao * vI.y); if (eye) mc *= .5; }
     vec3 c = mix(g, mc, cover); vec3 hl = uHandLight - vW; float hd = length(hl); c += uHandColor * (ggx(max(dot(wn, normalize(hl / hd + wv)), 0.), .16) * .030 + .05) / (1. + hd * hd * .0012);
-    col = c; if (neck_ < h31(vec3(gl_FragCoord.xy, floor(uWorldTime * 24.)))) discard; // the neck goes over into grain
+    col = c;
   }
 #endif
-  { float l = dot(col, vec3(.34, .42, .24)); col = mix(col, l * mix(vec3(.98, .37, .22), vec3(1.05, .62, .46), smoothstep(.10, .9, l)) * .62, uWarm); } // skin in a warm light
   col += uFlash * vec3(.9, .82, 1.2) * (.25 + pow(1. - max(dot(n, v), 0.), 2.));
   
   if (uAlpha < .999 && h31(vec3(gl_FragCoord.xy, 1.)) > uAlpha) discard; // she gathers out of the light grain by grain
@@ -139,7 +138,7 @@ export const worldUniforms = { uAir: { value: null as THREE.Texture | null }, uH
 
 function herUniforms(): Record<string, THREE.IUniform> {
   const n = (value: number): THREE.IUniform => ({ value });
-  return { ...worldUniforms, uMetal: n(0), uTime: n(0), uFlash: n(0), uAlpha: n(1), uCarved: n(0.5), uGaze: { value: new THREE.Vector2() }, uCarve: { value: null }, uInner: n(0), uSeen: n(1), uField: n(0), uPixel: n(.001), uLid: n(0), uShut: n(0), uPieces: { value: null }, uMap: { value: null }, uWhole: n(1), uCap: { value: null }, uWarm: n(0), uDusk: n(0), uSplit: n(1), uGrain: { value: null }, uCrack: n(0), uBass: { value: new THREE.Vector4() }, uBehind: { value: null }, uScreen: { value: new THREE.Vector2(1, 1) },
+  return { ...worldUniforms, uMetal: n(0), uTime: n(0), uFlash: n(0), uAlpha: n(1), uCarved: n(0.5), uGaze: { value: new THREE.Vector2() }, uCarve: { value: null }, uSkin: { value: null }, uInner: n(0), uSeen: n(1), uField: n(0), uPixel: n(.001), uLid: n(0), uShut: n(0), uPieces: { value: null }, uMap: { value: null }, uWhole: n(1), uCap: { value: null }, uWarm: n(0), uDusk: n(0), uSplit: n(1), uGrain: { value: null }, uCrack: n(0), uBass: { value: new THREE.Vector4() }, uBehind: { value: null }, uScreen: { value: new THREE.Vector2(1, 1) },
       uHandLight: { value: new THREE.Vector3(0, 0, 60) }, uHandColor: { value: new THREE.Color(0, 0, 0) }, uKey: { value: new THREE.Color(3.1, 2.7, 4.6) }, uFill: { value: new THREE.Color(0.9, 1.0, 2.6) }, uForestDim: { value: new THREE.Color(1, 1, 1) } }; // prettier-ignore
 }
 /** What she can be made of. Each is a program of its own; all of them share what they are told. */

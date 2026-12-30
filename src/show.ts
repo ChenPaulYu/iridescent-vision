@@ -97,9 +97,9 @@ export class Show {
 
   async load(base: string, step: () => void): Promise<void> {
     const loader = new THREE.TextureLoader(), get = async <T>(p: Promise<T>): Promise<T> => { const r = await p; step(); return r; }; // prettier-ignore
-    const [, her, stone, slopes, portrait, carve, cap, grain, song, shape] = await Promise.all([
+    const [, her, stone, slopes, portrait, carve, cap, grain, song, shape, , skin] = await Promise.all([
       get(this.forest.load(loader, base).then(() => { this.scene.add(this.forest.group); })), get(fetch(`${base}data/her.bin`).then((r) => { if (!r.ok) throw new Error(`her ${r.status}`); return r.arrayBuffer(); })),
-      get(loader.loadAsync(`${base}tex/stone.webp`)), get(loader.loadAsync(`${base}tex/stone-n.webp`)), get(loader.loadAsync(`${base}img/portrait.webp`)), get(loader.loadAsync(`${base}tex/carving.webp`)), get(loader.loadAsync(`${base}tex/rubber.webp`)), get(loader.loadAsync(`${base}tex/rubber-grain.webp`)), get(fetch(`${base}data/song.bin`).then((r) => r.arrayBuffer())), get(fetch(`${base}data/touch.bin`).then((r) => { if (!r.ok) throw new Error(`touch ${r.status}`); return r.arrayBuffer(); })), get(document.fonts.load('600 40px "Gelasio"')),
+      get(loader.loadAsync(`${base}tex/stone.webp`)), get(loader.loadAsync(`${base}tex/stone-n.webp`)), get(loader.loadAsync(`${base}img/portrait.webp`)), get(loader.loadAsync(`${base}tex/carving.webp`)), get(loader.loadAsync(`${base}tex/rubber.webp`)), get(loader.loadAsync(`${base}tex/rubber-grain.webp`)), get(fetch(`${base}data/song.bin`).then((r) => r.arrayBuffer())), get(fetch(`${base}data/touch.bin`).then((r) => { if (!r.ok) throw new Error(`touch ${r.status}`); return r.arrayBuffer(); })), get(document.fonts.load('600 40px "Gelasio"')), get(loader.loadAsync(`${base}tex/skin.webp`)),
     ]); // prettier-ignore
     this.pulse = new Uint8Array(song);
     this.wind();
@@ -118,6 +118,7 @@ export class Show {
     this.face = new THREE.Mesh((await unfold(Skin.grow(faceShape))).geometry, herMaterials(HEAD)[0]); await nextFrame();
     grain.wrapS = grain.wrapT = THREE.RepeatWrapping; grain.anisotropy = 8; this.mask.material.uniforms.uCap.value = cap; this.mask.material.uniforms.uGrain.value = grain;
     this.face.material.uniforms.uShut.value = 0.16; // her eyes are open all along
+    skin.anisotropy = 8; this.face.material.uniforms.uSkin.value = skin; // prettier-ignore
     carve.anisotropy = 8; this.mask.material.uniforms.uCarve.value = this.face.material.uniforms.uCarve.value = carve; // prettier-ignore
     this.mask.material.uniforms.uBehind.value = this.behind.texture; // prettier-ignore
     this.mask.renderOrder = 1; this.face.renderOrder = 2; /* what the mask hides of the head is never painted */ this.mask.frustumCulled = this.face.frustumCulled = false; // prettier-ignore

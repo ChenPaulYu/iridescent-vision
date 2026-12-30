@@ -62,6 +62,7 @@ npm run deploy      # publishes dist/ to GitHub Pages
 | `tools/blender/her.py` | `public/data/her.bin`: her bodies, from `art/models` |
 | `tools/field.py` | `public/data/touch.bin`: the shape of her mask, for whatever touches it |
 | `tools/carving.py` | the carving on the mask |
+| `tools/skin.py` | `public/tex/skin.webp`: the skin of the head from the first release, seen from the front |
 | `tools/stone.py` | the carved walls |
 | `tools/shoot.mjs`, `tools/record.mjs` | exact stills, and the whole film frame by frame |
 | `tools/play.mjs` | plays the site with a real mouse and checks every gesture |
