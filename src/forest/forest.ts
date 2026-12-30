@@ -162,7 +162,7 @@ export class Forest {
     const { depth, height } = this.tile, D = depth / 3, eye = camera.position.z / METRE, away = camera.position.length() / METRE; // prettier-ignore
     const half = Math.tan((camera.fov * Math.PI) / 360);
     this.meshes.forEach((pair, c) => {
-      const n = [0, 0];
+      const n = [0, 0], first = [99, 99]; // the nearest tile of either kind: what stands in front is drawn first, and hides the rest
       for (let i = -3; i <= 4; i++) {
         // curtain c of tile i sits at metres c*D .. (c+1)*D along the passage; the stage's origin is where she floats
         const z0 = i * depth - (((ahead % depth) + depth) % depth), near = z0 + c * D, end = near + D; // prettier-ignore
@@ -174,10 +174,10 @@ export class Forest {
           if (h0 > reach || h0 + height < -reach) continue;
           this.m.makeScale(METRE, METRE, METRE).setPosition(0, h0 * METRE + 3, -z0 * METRE);
           const fine = level === 0 && h0 < 2.3 && h0 + height > -2.3 ? 0 : 1; // the full tile is only drawn where she is
-          if (n[fine] < 24) pair[fine].setMatrixAt(n[fine]++, this.m);
+          first[fine] = Math.min(first[fine], Math.abs(near + D / 2 + eye)); if (n[fine] < 24) pair[fine].setMatrixAt(n[fine]++, this.m);
         }
       }
-      pair.forEach((mesh, k) => { mesh.count = n[k]; mesh.visible = n[k] > 0 && (this.solo < 0 || this.solo === c * 2 + k); mesh.instanceMatrix.needsUpdate = true; }); // prettier-ignore
+      pair.forEach((mesh, k) => { mesh.count = n[k]; mesh.renderOrder = first[k] * 0.005; mesh.visible = n[k] > 0 && (this.solo < 0 || this.solo === c * 2 + k); mesh.instanceMatrix.needsUpdate = true; }); // prettier-ignore
     });
   }
 }

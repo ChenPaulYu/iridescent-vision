@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { engine, loadSound, songTime, startSong } from "./audio/engine";
 import { listen } from "./input";
 import { Opening } from "./opening/opening";
+import { CUE } from "./score";
 import { Show } from "./show";
 import { levels, Quality } from "./stage/quality";
 import "./style.css";
@@ -47,13 +48,15 @@ if (!still) {
   opening.onHold = (on) => { if (on) void engine.core.resume().then(() => { if (opening.holding) engine.charge.trigger(); }); else engine.charge.stopAll(); }; // prettier-ignore
   await opening.ready();
   await startSong(Number(query.get("t") ?? 0));
-  last = performance.now();
+  last = performance.now(); let heavy = false; // prettier-ignore
   renderer.setAnimationLoop((now) => {
     const dt = Math.min(0.1, (now - last) / 1000);
-    last = now;
+    const before = last; last = now; // prettier-ignore
     hands(dt);
-    show.draw(songTime());
-    if (document.hidden || dt >= 0.1) return;
-    if (quality.feel(dt)) size();
+    const t = songTime(), wet = t >= CUE.black + 0.2 && t < CUE.chamber;
+    if (wet !== heavy) { heavy = wet; if (quality.enter(wet)) size(); } // the water and the glass ask for more: the picture is black while it changes // prettier-ignore
+    show.draw(t);
+    if (document.hidden || now - before > 400) return;
+    if (quality.feel(dt, show.post.look.white > 0.9 || show.post.look.black > 0.97)) size();
   });
 } else opening.remove();

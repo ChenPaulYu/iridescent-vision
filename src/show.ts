@@ -16,6 +16,7 @@ import { Seed } from "./opening/seed";
 import { Rubber } from "./physics/rubber";
 import { cut, Shell } from "./physics/shell";
 import { Touch } from "./physics/touch";
+import { Air } from "./stage/air";
 import { Post } from "./stage/post";
 import { Lake, LEVEL, roots } from "./lake/lake";
 import { frame as nextFrame, unfold } from "./util/later";
@@ -148,6 +149,7 @@ export class Show {
     for (const t of maps) { const i = t.image as HTMLImageElement; if (i.decode) await i.decode().catch(() => {}); this.renderer.initTexture(t); await frame(); } // prettier-ignore
     for (const o of all) { await this.make(new Alone(o)); await frame(); } // prettier-ignore
     for (const m of this.ages) { const o = new THREE.Mesh(this.shell.geometry, m); await this.make(o); await frame(); } // prettier-ignore
+    await this.air.ready(this.renderer);
     this.post.blind = true;
     for (let i = 0; i < 6; i++) { this.forest.solo = i; this.draw(3); this.post.settle(); await frame(); } // prettier-ignore
     this.forest.solo = -1;
@@ -211,7 +213,7 @@ export class Show {
     else if (glass) this.drawOrbit(t, dt);
     else this.drawForest(t);
     this.mask?.material.uniforms.uScreen.value.set(this.post.target.width, this.post.target.height);
-    const wet = glass && !stone; this.lake.group.visible = wet; worldUniforms.uNight.value = wet ? 1 : 0;
+    const wet = glass && !stone; if (wet) this.air.paint(this.renderer); this.lake.group.visible = wet; worldUniforms.uNight.value = wet ? 1 : 0;
     if (wet) {
       const L = this.lake, s = this.post.target; L.resize(s.width, s.height); L.set(t, this.instrument.plasma.uniforms.uPixel.value as number, STIRS, BLOWS, this.shell.splashes); L.reflect(this.camera); L.water.visible = false;
       const dust = this.dust.visible; this.dust.visible = false; this.renderer.setRenderTarget(L.mirror); this.renderer.clear(); this.renderer.render(this.scene, L.eye); this.dust.visible = dust; L.water.visible = true; // her glass shows the upright room there, which nobody can tell in moving water
@@ -287,6 +289,7 @@ export class Show {
     for (let i = 0; i < 14; i++) { const a = performance.now(); this.post.blind = true; this.draw(80 + i / 60); this.post.settle(); this.post.blind = false; best = Math.min(best, performance.now() - a); if (i > 2 && best > 150) break; await nextFrame(); } // prettier-ignore
     this.reset(); return best; // prettier-ignore
   }
+  private readonly air = new Air();
   /** What stands behind the glass, for the glass to bend. */
   private readonly behind = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
   private spinSpeed(t: number): number { return keys(t, [[67.5, 1.5], [70, 0.55], [98, 0.6], [104, 1.7], [113.5, 1.1], [120, 2.4], [127, 1.6]]); } // prettier-ignore
@@ -358,7 +361,7 @@ export class Show {
     this.face.position.set(0.4, -0.5 - free, -7.5 + free * 3.5).applyQuaternion(h.q).add(nod).add(new THREE.Vector3(h.x, h.y, h.z));
     this.face.scale.setScalar(0.62 + 0.20 * free); // hidden in the mask until it has gone
     this.mask.geometry = this.shell.geometry; this.mask.material = this.ages[GLASS]; this.mask.scale.set(1, 1, 1); // prettier-ignore
-    { const p = pose(t); this.mask.position.set(p.x, p.y, p.z); this.mask.quaternion.copy(p.q); this.mask.visible = p.z < 150; if (this.mask.visible) { this.shell.to(t); this.shell.show(); } } // prettier-ignore
+    { const p = pose(t); this.mask.position.set(p.x, p.y, p.z); this.mask.quaternion.copy(p.q); this.mask.visible = p.z < 150; if (this.mask.visible) { this.shell.to(t); this.shell.show(); m.uSplit.value = this.shell.sound ? 0 : 1; } } // prettier-ignore
     f.uWhole.value = 1; f.uWarm.value = f.uDusk.value = 0;
     for (const u of [m, f]) { u.uTime.value = flow; u.uFlash.value = 0; (u.uKey.value as THREE.Color).setRGB(4.4, 3.9, 5.6); } // prettier-ignore
     m.uMetal.value = keys(t, [[67.5, 0.16], [76, 0.44], [98.4, 0.60], [113.5, 0.7]]) + 0.14 * Math.abs(struck(0.12)); m.uCrack.value = broken ? BLOWS.reduce((v, b) => v + 0.085 * (0.5 + Math.abs(b.force)) * ramp(t, b.at, 0.10), 0) + 0.55 * chop(t) : 1; for (const u of [m, f]) (u.uBass.value as THREE.Vector4).setScalar(beat); // prettier-ignore

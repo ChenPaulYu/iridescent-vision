@@ -92,6 +92,8 @@ export class Shell {
   get broken(): number { let b = 0; for (const w of this.whole) b += 1 - w; return b / this.whole.length; } // prettier-ignore
 
   /** How much of it still sits on her, 0 to 1. */
+  /** Nothing has struck it yet: it is one piece. */
+  get sound(): boolean { return !this.struck.length && !this.knocks.some((k) => k.at > this.begin && k.at - 1 / 30 <= this.clock); } // prettier-ignore
   get left(): number { let k = 0; for (const h of this.held) k += h; return k / this.count; } // prettier-ignore
   /** The piece that still holds nearest to a point, within a hand's breadth; -1 if there is none. */
   private nearest(x: number, y: number, z: number): number {

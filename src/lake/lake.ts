@@ -7,7 +7,7 @@ import { NOISE, WORLD } from "../util/glsl";
 export const LEVEL = -35;
 export const AIR = /* glsl */ `
 uniform float uNight;
-vec3 night(vec3 d) { float k = max(dot(d, uBack), 0.), veil = .5 + .8 * fbm(d * vec3(3., 7., 3.) + vec3(0., 0., uWorldTime * .02)); float h = exp(-abs(d.y - .02) * 9.); return vec3(.0025, .002, .007) + uNight * (vec3(.030, .023, .075) + vec3(.13, .10, .27) * pow(k, 10.)) * h * veil; }
+vec3 night(vec3 d) { float k = max(dot(d, uBack), 0.), veil = .5 + .8 * air_(d).a; float h = exp(-abs(d.y - .02) * 9.); return vec3(.0025, .002, .007) + uNight * (vec3(.030, .023, .075) + vec3(.13, .10, .27) * pow(k, 10.)) * h * veil; }
 vec3 deep(vec3 d) { float k = max(dot(d, uBack), 0.); return haze(d) * mix(vec3(.20, .17, .25), vec3(1.02, .98, 1.), smoothstep(.78, .995, k)); }
 vec3 air(vec3 d) { return mix(night(d), deep(d), uHaze); }`;
 const rnd = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; // prettier-ignore
@@ -28,20 +28,24 @@ class Build {
     }
     for (let i = 0; i < seg; i++) for (let j = 0; j < sides; j++) { const p = base + i * (sides + 1) + j, q = p + sides + 1; this.idx.push(p, p + 1, q, q, p + 1, q + 1); } // prettier-ignore
   }
-  done(): THREE.BufferGeometry { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(this.nor, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute("aStand", new THREE.Float32BufferAttribute(this.stand, 3)); g.setIndex(this.idx); g.computeVertexNormals(); return g; } // prettier-ignore
+  /** Where in the index every pillar begins, and how far it stands from the lens. */
+  parts: [number, number][] = [];
+  /** The nearest first, so that what they hide need not be painted. */
+  private sorted(): number[] { const p = this.parts.map(([from, far], i) => ({ far, own: this.idx.slice(from, this.parts[i + 1]?.[0]) })).sort((a, b) => a.far - b.far); return p.flatMap((x) => x.own); } // prettier-ignore
+  done(): THREE.BufferGeometry { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(this.nor, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute("aStand", new THREE.Float32BufferAttribute(this.stand, 3)); g.setIndex(this.sorted()); g.computeVertexNormals(); return g; } // prettier-ignore
 }
 /** An aisle of giant root pillars that lean together far above. */
 export function* roots(): Generator<void, THREE.BufferGeometry> {
   const b = new Build(), R = rnd(7); // prettier-ignore
   const pillar = function* (X: number, Z: number, size: number): Generator<void> {
-    const side = Math.sign(X), n = 26, tw = (R() - 0.5) * 2.4; b.at = [X, Z, size + 24]; // prettier-ignore
+    const far = Math.hypot(X, Z - 110), less = far > 420, side = Math.sign(X), n = 26, tw = (R() - 0.5) * 2.4; b.at = [X, Z, size + 24]; b.parts.push([b.idx.length, far]); // prettier-ignore
     for (let s = 0; s < n; s++) {
       const a0 = (s / n) * 6.283 + R() * 0.5, inner = s % 5 === 0 ? 0.25 : 1, r0 = size * (0.09 + 0.17 * R() ** 1.5), w1 = R() * 6, w2 = R() * 6, arch = R(), H = 330 + 90 * R(), sp = 0.8 + 0.5 * R(), R0 = R() ** 2; // prettier-ignore
       yield; b.tube((k) => {
         const y = LEVEL - 14 + H * k ** 2.1, h = Math.max(0, y - LEVEL), flare = 1 + (0.9 + 1.3 * R0) * sp * Math.exp(-h / 19) + 0.5 * Math.exp(-h / 90), up = Math.max(0, h - 110) / 200, a = a0 + tw * k + 0.4 * Math.sin(k * 7 + w1); // prettier-ignore
         const rad = size * 0.62 * inner * flare * (1 + 0.9 * up * up); // prettier-ignore
         return [X + Math.cos(a) * rad + 5 * Math.sin(h * 0.02 + w2) - side * up * up * (30 + 60 * arch), y, Z + Math.sin(a) * rad + 5 * Math.sin(h * 0.017 + w1), r0 * (1 - 0.45 * k) * (1 + 0.25 * Math.exp(-h / 30))];
-      }, 46, 8, 0.13, s * 1.7 + X); // prettier-ignore
+      }, less ? 30 : 46, less ? 6 : 8, 0.13, s * 1.7 + X); // prettier-ignore
     }
     for (let s = 0; s < 9; s++) { // aerial roots that hang to the water
       const x = X - side * size * (0.4 + 2.2 * R()), z = Z + (R() - 0.5) * size * 5, r = 0.5 + 1.3 * R() * R(), w = R() * 6, end = R() < 0.6 ? LEVEL - 4 : LEVEL + 20 + 90 * R(); b.at = [x, z, 24]; // prettier-ignore
@@ -80,7 +84,7 @@ export class Lake {
       vertexShader: `attribute vec3 aStand; varying vec3 vW, vN; varying vec2 vUv; varying float vClear; void main() { vec2 a = cameraPosition.xz, d = -a; float l = length(d), k = dot(aStand.xy - a, d) / (l * l); vClear = k > 1. - 30. / l || k < -.2 ? 99. : length(aStand.xy - a - d * max(k, 0.)) - aStand.z; /* whole roots give way when they come between the lens and her */ vW = position; vN = normal; vUv = uv; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`,
       fragmentShader: `varying vec3 vW, vN; varying vec2 vUv; uniform sampler2D uMap, uSlope; varying float vClear; ${NOISE} ${WORLD} ${AIR}
         void main() {
-          vec3 V = vW - cameraPosition; float dist = length(V); V /= dist; if (dist < 90. && vnoise(vW * .16) > (dist - 28.) / 62.) discard; if (vClear < 5. * vnoise(vW * .16)) discard; vec3 n = normalize(vN); if (dot(n, V) > 0.) n = -n;
+          vec3 V = vW - cameraPosition; float dist = length(V); V /= dist; if (dist < 90. && vnoise(vW * .16) > (dist - 28.) / 62.) discard; if (vClear < 5. && vClear < 5. * vnoise(vW * .16)) discard; vec3 n = normalize(vN); if (dot(n, V) > 0.) n = -n;
           vec3 dx = dFdx(vW), dy = dFdy(vW); vec2 ux = dFdx(vUv), uy = dFdy(vUv); vec3 a = cross(dy, n), b = cross(n, dx), T = a * ux.x + b * uy.x, B = a * ux.y + b * uy.y; float q = max(dot(T, T), dot(B, B)); vec3 s = texture2D(uSlope, vUv).xyz * 2. - 1.; if (q > 1e-14) n = normalize(n + (T * s.x + B * s.y) * inversesqrt(q) * 2.6 * (1. - smoothstep(250., 700., dist)));
           vec3 al = pow(texture2D(uMap, vUv).rgb, vec3(1.6)); al = mix(vec3(dot(al, vec3(.33))), al, .4) * 1.25; float h = vW.y - (${LEVEL.toFixed(1)}); float wet = exp(-max(h, 0.) / 13.); al *= mix(1., .35, wet); float ao = mix(.45, 1., smoothstep(0., 60., h)) * mix(1., .55 + .45 * smoothstep(-.4, .6, n.y + dot(n, -V)), .8);
           float day = uHaze, rim = pow(1. - max(dot(n, -V), 0.), 2.6);
