@@ -18,7 +18,7 @@ import { cut, Shell } from "./physics/shell";
 import { Touch } from "./physics/touch";
 import { Post } from "./stage/post";
 import { Lake, LEVEL, roots } from "./lake/lake";
-import { frame, unfold } from "./util/later";
+import { frame as nextFrame, unfold } from "./util/later";
 
 /** What the water feels: the bass that presses her, and the blows. */
 const STIRS: readonly (readonly number[])[] = [...PRESS.map(([t, a]) => [t, a * 0.12]), ...BLOWS.map((b) => [b.at, b.force])];
@@ -108,19 +108,19 @@ export class Show {
     this.springs = new Rubber(maskShape.cage, maskShape.faces);
     this.mask = new THREE.Mesh(this.skin.geometry, (this.ages = herMaterials(ORE, RUBBER, GLASS))[0]);
     const glass = { position: this.skin.position, normal: this.skin.normal, info: this.skin.geometry.attributes.aInfo.array as Uint8Array, index: this.skin.geometry.index!.array as Uint32Array };
-    this.shell = new Shell(await unfold(cut(glass, KNOCKS)), CUE.glass, KNOCKS, pose, LEVEL - 3); await frame();
+    this.shell = new Shell(await unfold(cut(glass, KNOCKS)), CUE.glass, KNOCKS, pose, LEVEL - 3); await nextFrame();
     this.mask.material.uniforms.uPieces.value = this.shell.pieces; this.mask.material.uniforms.uMap.value = this.shell.map; // prettier-ignore
     const cage = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(this.springs.now, 3)).setIndex(new THREE.BufferAttribute(maskShape.faces, 1)); // prettier-ignore
     cage.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 3, 0), 90);
     this.touch = new THREE.Mesh(cage);
     this.touch.matrixAutoUpdate = false;
-    this.face = new THREE.Mesh((await unfold(Skin.grow(faceShape))).geometry, herMaterials(HEAD)[0]); await frame();
+    this.face = new THREE.Mesh((await unfold(Skin.grow(faceShape))).geometry, herMaterials(HEAD)[0]); await nextFrame();
     grain.wrapS = grain.wrapT = THREE.RepeatWrapping; grain.anisotropy = 8; this.mask.material.uniforms.uCap.value = cap; this.mask.material.uniforms.uGrain.value = grain;
     this.face.material.uniforms.uShut.value = 0.16; // her eyes are open all along
     carve.anisotropy = 8; this.mask.material.uniforms.uCarve.value = this.face.material.uniforms.uCarve.value = carve; // prettier-ignore
     this.mask.material.uniforms.uBehind.value = this.behind.texture; // prettier-ignore
     this.mask.renderOrder = 1; this.face.renderOrder = 2; /* what the mask hides of the head is never painted */ this.mask.frustumCulled = this.face.frustumCulled = false; // prettier-ignore
-    this.chamber = new Chamber(stone, slopes, portrait); await frame();
+    this.chamber = new Chamber(stone, slopes, portrait); await nextFrame();
     { const u = this.forest.uniforms; this.lake = new Lake(u.uBark.value!, u.uBarkN.value!, await unfold(roots())); this.scene.add(this.lake.group); }
     this.scene.add(this.sky.mesh, this.swarm.group, this.face, this.mask, this.instrument.group, this.chamber.group);
   }
@@ -138,19 +138,20 @@ export class Show {
     this.renderer.setRenderTarget(this.post.target); const done = this.renderer.compileAsync(o, this.camera, this.scene); this.renderer.setRenderTarget(null); await done; // prettier-ignore
   }
   /** Makes every program and sends everything to the card while the seed glows, a little for every picture, so that nothing has to wait for it later. */
-  async warm(): Promise<void> {
+  async warm(progress: (done: number) => void): Promise<void> {
     const seen = new Set<THREE.Material>(), all: THREE.Object3D[] = [], maps = new Set<THREE.Texture>(); // prettier-ignore
     this.scene.traverse((o) => {
       const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined; if (!m) return; // prettier-ignore
       if (!seen.has(m)) { seen.add(m); all.push(o); for (const u of Object.values(m.uniforms ?? {})) if (u.value instanceof THREE.Texture && u.value.image && !(u.value as THREE.Texture & { isRenderTargetTexture?: boolean }).isRenderTargetTexture) maps.add(u.value); } // prettier-ignore
     });
+    let n = 0; const times = [3, 40, 80, 100, 117, 126, 131], steps = maps.size + all.length + this.ages.length + 6 + times.length, frame = (): Promise<void> => { progress(++n / steps); return nextFrame(); }; // prettier-ignore
     for (const t of maps) { const i = t.image as HTMLImageElement; if (i.decode) await i.decode().catch(() => {}); this.renderer.initTexture(t); await frame(); } // prettier-ignore
     for (const o of all) { await this.make(new Alone(o)); await frame(); } // prettier-ignore
     for (const m of this.ages) { const o = new THREE.Mesh(this.shell.geometry, m); await this.make(o); await frame(); } // prettier-ignore
     this.post.blind = true;
     for (let i = 0; i < 6; i++) { this.forest.solo = i; this.draw(3); this.post.settle(); await frame(); } // prettier-ignore
     this.forest.solo = -1;
-    for (const t of [3, 40, 80, 100, 117, 126, 131]) { this.draw(t); this.post.settle(); await frame(); } // prettier-ignore
+    for (const t of times) { this.draw(t); this.post.settle(); await frame(); } // prettier-ignore
     this.post.blind = false; this.reset(); // prettier-ignore
   }
   /** Before the song: only the seed in the dark. `grown` follows the loading, `near` the hand. */
@@ -283,7 +284,7 @@ export class Show {
   /** Milliseconds for one picture of the heaviest age at the size of now: the best of several, for a machine that has just loaded all this is still busy with it. */
   async measure(): Promise<number> {
     let best = 1e9;
-    for (let i = 0; i < 14; i++) { const a = performance.now(); this.post.blind = true; this.draw(80 + i / 60); this.post.settle(); this.post.blind = false; best = Math.min(best, performance.now() - a); if (i > 2 && best > 150) break; await frame(); } // prettier-ignore
+    for (let i = 0; i < 14; i++) { const a = performance.now(); this.post.blind = true; this.draw(80 + i / 60); this.post.settle(); this.post.blind = false; best = Math.min(best, performance.now() - a); if (i > 2 && best > 150) break; await nextFrame(); } // prettier-ignore
     this.reset(); return best; // prettier-ignore
   }
   /** What stands behind the glass, for the glass to bend. */

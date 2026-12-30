@@ -29,11 +29,11 @@ if (!still) void show.first().then(() => { last = performance.now(); renderer.se
 
 try {
   let sound = 0, parts = 0; // prettier-ignore
-  const grow = (): void => opening.progress(sound * 0.5 + (parts / 11) * 0.5);
+  const grow = (): void => opening.progress(sound * 0.225 + (parts / 11) * 0.225); // the rest is what the card has to be told
   await Promise.all([loadSound((d, n) => { sound = d / n; grow(); }), show.load(base, () => { parts++; grow(); })]); // prettier-ignore
   if (!still) {
-    await show.warm();
-    quality.begin(await show.measure(), screen()); size(); // prettier-ignore
+    await show.warm((k) => opening.progress(0.45 + 0.52 * k));
+    quality.begin(await show.measure(), screen()); size(); opening.progress(1); // prettier-ignore
   }
 } catch (error) {
   opening.fail("the light did not catch — please reload");
