@@ -8,6 +8,8 @@ import { random } from "./ball";
 
 /** Seconds from the burst until the pieces fall. */
 export const HANG = 1;
+/** How hard one blow of the visitor is on the glass around the place where it lands; how many of them one place bears, about; and how much still sits on her when the rest bursts. */
+const WEAR = 0.5, TOUGH = 9, BARE = 0.66; // prettier-ignore
 const SUB = 8, H = 1 / 60 / SUB, NEAR = 12; // prettier-ignore
 export interface Knock { at: number; /** Where it lands (her own space). */ on: readonly [number, number, number]; /** The way it pushes, as speed. */ push: readonly [number, number, number]; reach: number; /** Nothing holds on after this one. */ all?: boolean } // prettier-ignore
 export interface Frame { x: number; y: number; z: number; q: THREE.Quaternion } // prettier-ignore
@@ -128,7 +130,7 @@ export class Shell {
     if (this.nearest(on.x, on.y, on.z) < 0) return false;
     if (this.crack(on) < 1) return true;
     // what is struck out springs towards the visitor and to the side
-    if (this.left < 0.74) { this.burst(on); return true; } // prettier-ignore
+    if (this.left < BARE) { this.burst(on); return true; } // prettier-ignore
     const again = Math.min(3, this.struck.filter((k) => Math.hypot(k.on[0] - on.x, k.on[1] - on.y, k.on[2] - on.z) < 9).length), out = new THREE.Vector3(on.x * 0.07, 0.25 + on.y * 0.012, 0.8).normalize().addScaledVector(way, -0.3).multiplyScalar(62 + 10 * again); // prettier-ignore
     this.struck.push({ at: this.clock + 1e-3, on: [on.x, on.y, on.z], push: [out.x, out.y, out.z], reach: 5.8 + 1.2 * again });
     return true;
@@ -138,11 +140,13 @@ export class Shell {
   private crack(on: THREE.Vector3): number {
     const { mid, worn, whole, force, running } = this, near = this.blows.reduce((s, b) => s + Math.exp(-b.distanceToSquared(on) / 60), 0), far = 6.5 + 1.6 * Math.min(5, near); // prettier-ignore
     this.blows.push(on.clone());
+    // every blow opens something: what is still whole nearest to where it lands
+    let next = -1, least = 9; for (let e = 0; e < worn.length; e++) if (whole[e]) { const d = Math.hypot(mid[e * 3] - on.x, mid[e * 3 + 1] - on.y, mid[e * 3 + 2] - on.z); if (d < least) { least = d; next = e; } } // prettier-ignore
     for (let e = 0; e < worn.length; e++) {
-      const d = Math.hypot(mid[e * 3] - on.x, mid[e * 3 + 1] - on.y, mid[e * 3 + 2] - on.z), was = worn[e], bear = 0.5 + 0.8 * ((force[e] * 7.31) % 1); worn[e] += Math.exp(-((d / far) ** 2)); // prettier-ignore
+      const d = Math.hypot(mid[e * 3] - on.x, mid[e * 3 + 1] - on.y, mid[e * 3 + 2] - on.z), was = worn[e], bear = 0.5 + 0.8 * ((force[e] * 7.31) % 1); worn[e] += e === next ? 1.3 : Math.max(Math.exp(-(((d - least) / 2.2) ** 2)), WEAR * Math.exp(-((d / far) ** 2))); // prettier-ignore
       if (whole[e] && was < bear && worn[e] >= bear) running.push([e, this.clock + d * 0.045]); // they run, they are not just there
     }
-    const gone = 0.35 * (1 - this.left) * this.count * 0.1; return (this.strained = Math.min(1, (1 + near + Math.min(1.5, gone) + 0.05 * this.blows.length) / 4.6)); // prettier-ignore
+    const gone = 0.35 * (1 - this.left) * this.count * 0.1; return (this.strained = Math.min(1, (1 + near + Math.min(1.5, gone) + 0.03 * this.blows.length) / TOUGH)); // prettier-ignore
   }
 
   private now = -1;

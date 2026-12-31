@@ -24,14 +24,14 @@ describe("the glass", () => {
   const at = new THREE.Vector3(5, -1, 9), way = new THREE.Vector3(0, 0, -1);
   it("cracks under the first blows, and loses a piece only when one place has been struck often", () => {
     shell.to(69); shell.to(70); expect(shell.left).toBe(1); // prettier-ignore
-    let t = 70; const cracks: number[] = []; for (let i = 0; i < 4; i++) { expect(shell.strike(at, way)).toBe(true); shell.to((t += 0.6)); cracks.push(shell.broken); expect(shell.left).toBe(1); } // prettier-ignore
+    let t = 70; const cracks: number[] = []; for (let i = 0; i < 7; i++) { expect(shell.strike(at, way)).toBe(true); shell.to((t += 0.6)); cracks.push(shell.broken); expect(shell.left).toBe(1); } // prettier-ignore
     cracks.forEach((x, i) => expect(x).toBeGreaterThan(cracks[i - 1] ?? 0)); // every blow opens more
-    for (let i = 0; i < 3; i++) { shell.strike(at, way); shell.to((t += 0.4)); } expect(shell.left).toBeLessThan(1); expect(shell.burstAt).toBe(-1); // prettier-ignore
+    for (let i = 0; i < 4; i++) { shell.strike(at, way); shell.to((t += 0.4)); } expect(shell.left).toBeLessThan(1); expect(shell.burstAt).toBe(-1); // prettier-ignore
   });
   it("bursts in the end, hangs in the air for a second, falls, and is whole again when the song is wound back", () => {
     let t = 74, n = 0, bursts = 0; shell.onBurst = () => bursts++; // prettier-ignore
-    for (; n < 60 && shell.burstAt < 0; n++) { shell.strike(new THREE.Vector3(7 * Math.sin(n * 2.4), -14 + ((n * 7) % 38), 8), way); shell.to((t += 0.2)); } // prettier-ignore
-    expect(n).toBeGreaterThan(5); expect(n).toBeLessThan(40); expect(bursts).toBe(1); // prettier-ignore
+    for (; n < 90 && shell.burstAt < 0; n++) { shell.strike(new THREE.Vector3(7 * Math.sin(n * 2.4), -14 + ((n * 7) % 38), 8), way); shell.to((t += 0.2)); } // prettier-ignore
+    expect(n).toBeGreaterThan(30); expect(n).toBeLessThan(60); expect(bursts).toBe(1); // prettier-ignore
     const from = shell.burstAt; shell.to(from + 0.2); const a = shell.clock; shell.to(from + 0.9); expect(shell.clock - a).toBeLessThan(0.1); shell.to(from + 2); expect(shell.clock - a).toBeGreaterThan(0.9); expect(shell.left).toBe(0); // prettier-ignore
     expect(shell.strike(at, way)).toBe(false); shell.to(69); expect(shell.left).toBe(1); expect(shell.burstAt).toBe(-1); // prettier-ignore
   });
