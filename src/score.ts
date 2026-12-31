@@ -39,7 +39,7 @@ export const BLINK_LENGTH = 0.1;
 /** Where the arrangement turns inside an age: the magnet tightens twice; the voice says its last "light"; the groove comes in under the glass, and draws back. */
 export const TURN = { tight: 15.1, tighter: 22.7, melt: 25.4, strain: 52.9, last: 59.7, groove: 83.2, withdraw: 97.0 } as const;
 /** How near the lens stands, as a part of its distance: it only ever goes straight in, and starts afresh where the picture is white, black or changes. */
-export const NEAR: readonly (readonly [number, number])[] = [[11.7, 1], [16.9, 0.87], [22.7, 0.87], [28.5, 0.79], [29.49, 0.79], [29.52, 1], [52.9, 1], [58.7, 0.92], [63.8, 0.84], [65.4, 0.84], [65.6, 1], [83.18, 1], [83.75, 0.86], [97, 0.80], [98.39, 0.80], [98.5, 0.88], [111.5, 0.78], [113.45, 0.78], [113.5, 1]];
+export const NEAR: readonly (readonly [number, number])[] = [[11.7, 1], [16.9, 0.87], [22.7, 0.87], [28.5, 0.79], [29.49, 0.79], [29.52, 1], [46, 1], [52.9, 0.94], [58.7, 0.86], [63.8, 0.84], [65.4, 0.84], [65.6, 1], [83.18, 1], [83.75, 0.86], [97, 0.80], [98.39, 0.80], [98.5, 0.88], [111.5, 0.78], [113.45, 0.78], [113.5, 1]];
 
 export const SONG_LENGTH = 128.52;
 
@@ -56,3 +56,10 @@ export function keys(t: number, k: readonly (readonly [number, number])[]): numb
   for (let i = 1; i < k.length; i++) if (t < k[i][0]) return mix(k[i - 1][1], k[i][1], smooth((t - k[i - 1][0]) / (k[i][0] - k[i - 1][0])));
   return k[k.length - 1][1];
 }
+
+/** She has seen the light: the bass strikes from there to where the drums fall silent. The light grows in her with every one of them. */
+export const LIGHTS = [47.29, 49.17, 51.08, 52.98, 54.86, 56.74, 58.65] as const;
+/** How full of light she is, 0 to 1: it gathers, is fullest at the last strike, and has gone when she is drawn upward. */
+export const rapture = (t: number): number => keys(t, [[45.4, 0], [47.3, 0.3], [52.9, 0.58], [58.65, 1], [60.4, 0.8], [63.2, 0]]);
+/** The strikes themselves: up at once, and slowly down, each stronger than the one before. */
+export const throb = (t: number): number => LIGHTS.reduce((s, at, i) => { const e = t - at; return e < 0 ? s : Math.max(s, (0.4 + 0.1 * i) * (1 - Math.exp(-22 * e)) * Math.exp(-2.3 * e)); }, 0); // prettier-ignore

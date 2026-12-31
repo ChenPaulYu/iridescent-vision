@@ -35,3 +35,9 @@ it("stays in her place while the glass breaks", async () => {
   const { pose } = await import("../src/dance"), { CUE } = await import("../src/score");
   for (let t = CUE.glass; t < CUE.flake; t += 0.1) { const p = pose(t); expect(Math.hypot(p.x, p.y, p.z)).toBeLessThan(1); expect(Math.abs(p.q.y)).toBeLessThan(0.05); } // prettier-ignore
 });
+
+it("fills her with light after she has seen it, more with every strike, and has let go before she is taken up", async () => {
+  const { CUE, LIGHTS, rapture, throb } = await import("../src/score");
+  expect(rapture(CUE.light)).toBe(0); expect(throb(LIGHTS[0] - 0.01)).toBe(0); expect(rapture(CUE.surge)).toBe(0); expect(throb(CUE.surge)).toBeLessThan(0.01); // prettier-ignore
+  LIGHTS.slice(1).forEach((at, i) => { expect(throb(at + 0.15)).toBeGreaterThan(throb(LIGHTS[i] + 0.15)); expect(rapture(at)).toBeGreaterThan(rapture(LIGHTS[i])); }); // prettier-ignore
+});

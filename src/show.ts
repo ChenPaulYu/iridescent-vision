@@ -14,7 +14,7 @@ import { Runes } from "./her/runes";
 import { Vines } from "./forest/vines";
 import { Swarm } from "./metal/swarm";
 import { Instrument, motes, Sky } from "./orbit/orbit";
-import { BLINK, BLINK_LENGTH, clamp, CUE, decay, keys, mix, NEAR, ramp, smooth, TURN } from "./score";
+import { BLINK, BLINK_LENGTH, clamp, CUE, decay, keys, LIGHTS, mix, NEAR, ramp, rapture, smooth, throb, TURN } from "./score";
 import { shotAt } from "./shots";
 import { Seed } from "./opening/seed";
 import { Rubber } from "./physics/rubber";
@@ -48,7 +48,7 @@ function wander(t: number, f: number, seed: number): number {
 function pace(t: number): number {
   const push = (at: number, v: number, glide: number): number => (t < at ? 0 : v * (1 - Math.exp(-(t - at) / 0.18)) * Math.exp(-(t - at) / glide)); // prettier-ignore
   const calm = keys(t, [[0, 0], [6.5, 0.17], [16, 0.13], [23, 0.19], [28.4, 0.02], [29.5, 0.02], [37, 0.09], [44, 0.04], [45.3, 0.04], [54, 0.10], [63.5, 0]]);
-  return calm * (1 + 0.28 * Math.sin(t * 0.61 + 0.8) + 0.16 * Math.sin(t * 0.27 + 2)) + push(CUE.soften, 0.52, 2.4) + push(CUE.light + 0.34, 0.42, 2.1);
+  return calm * (1 + 0.28 * Math.sin(t * 0.61 + 0.8) + 0.16 * Math.sin(t * 0.27 + 2)) + push(CUE.soften, 0.52, 2.4) + push(CUE.light + 0.34, 0.42, 2.1) + 0.16 * rapture(t) + LIGHTS.reduce((s, at, i) => s + push(at, 0.16 + 0.05 * i, 0.75), 0) * (1 - smooth((t - 61) / 2.4)); // prettier-ignore
 }
 
 /** One thing by itself, without taking it out of the scene. */
@@ -381,10 +381,10 @@ export class Show {
   private drawForest(t: number): void {
     const m = this.mask.material.uniforms, f = this.face.material.uniforms, U = this.forest.uniforms, P = this.post.look; // prettier-ignore
     const hard = t >= CUE.soften ? 1 : 0, surge = Math.max(0, t - CUE.surge), gather = ramp(t, CUE.gather, 2) * (1 - hard); // prettier-ignore
-    const flash = decay(t, CUE.soften, 0.72), seen = decay(t, CUE.light + 0.34, 1.35); // prettier-ignore
+    const flash = decay(t, CUE.soften, 0.72), seen = decay(t, CUE.light + 0.34, 1.35), full = rapture(t), beat = throb(t); // prettier-ignore
     // she floats; at the end something takes her up and away, out of the picture
     const L = this.springs.lean, T = this.springs.tension, drawn = hard ? keys(t, [[TURN.strain, 0], [TURN.last - 0.6, 0.5], [TURN.last + 0.2, 0.62], [CUE.surge, 1]]) : 0, lift = 105 * surge ** 2.6 + 5.5 * drawn ** 1.3; // prettier-ignore
-    this.mask.position.set(0.7 * Math.sin(t * 0.43), 0.9 * Math.sin(t * 0.61 + 1) + lift, 0);
+    this.mask.position.set(0.7 * Math.sin(t * 0.43), 0.9 * Math.sin(t * 0.61 + 1) + lift + 1.2 * beat, 6 * beat);
     this.mask.rotation.set(0.030 * Math.sin(t * 0.37 + 2), 0.055 * Math.sin(t * 0.29), 0.014 * Math.sin(t * 0.33));
     const far = this.frame(t); // prettier-ignore
     // the head is behind the mask all along: one sees it past the edge, and when the rubber is pulled aside
@@ -393,26 +393,27 @@ export class Show {
     this.face.position.set(this.mask.position.x + 0.6, this.mask.position.y - 2.2, -19); this.face.rotation.copy(this.mask.rotation); this.face.scale.setScalar(0.98); this.face.visible = true; // prettier-ignore
     if (hard) this.vines.step(this.lastStep, t, this.springs.hooks, this.springs.now, this.rubberAtRest, this.mask);
     this.veil.visible = hard === 1 && this.springs.stirs; this.veil.position.copy(this.mask.position); this.veil.quaternion.copy(this.mask.quaternion); // prettier-ignore
-    { const pull = smooth(drawn) + 0.8 * smooth(surge / 0.6); this.mask.scale.set(1 - 0.06 * pull, 1 + 0.11 * pull, 1); this.veil.scale.copy(this.mask.scale); } // she is drawn long before she is torn away
+    { const pull = smooth(drawn) + 0.8 * smooth(surge / 0.6); this.mask.scale.set((1 - 0.06 * pull) * (1 + 0.035 * beat), (1 + 0.11 * pull) * (1 + 0.05 * beat), 1 + 0.06 * beat); this.veil.scale.copy(this.mask.scale); } // she is drawn long before she is torn away
     this.mask.geometry = this.skin.geometry; this.mask.material = this.ages[hard ? RUBBER : ORE];
     m.uTime.value = t; f.uWhole.value = 1; f.uInner.value = f.uMetal.value = 0; f.uTime.value = t; // prettier-ignore
     const dim = (0.02 + 0.98 * smooth(t / BURST)) * (1 + gather * 0.5 + (t < 27.5 ? 0.42 * this.hits(t, 2) : 0)); // prettier-ignore
-    (m.uKey.value as THREE.Color).setRGB(5.0, 4.5, 5.9).multiplyScalar(dim * (1 + flash * 3 + seen * 5)); (m.uFill.value as THREE.Color).setRGB(1.15, 1.2, 3.1).multiplyScalar(dim * (1 + seen * 2)); // prettier-ignore
+    (m.uKey.value as THREE.Color).setRGB(5.0, 4.5, 5.9).multiplyScalar(dim * (1 + flash * 3 + seen * 5 + 0.25 * full + 1.5 * beat)); (m.uFill.value as THREE.Color).setRGB(1.15, 1.2, 3.1).multiplyScalar(dim * (1 + seen * 2)); // prettier-ignore
     (f.uKey.value as THREE.Color).copy(m.uKey.value as THREE.Color).multiplyScalar(0.55); f.uWarm.value = hard; f.uDusk.value = 1; (f.uHandLight.value as THREE.Vector3).copy(this.hand); (f.uHandColor.value as THREE.Color).setRGB(0.7, 0.5, 0.8).multiplyScalar(this.handSeen);
     (m.uGaze.value as THREE.Vector2).set(clamp((this.hand.x - 0) / 70, -1, 1) * 0.34 * this.handSeen + 0.05 * wander(t, 0.7, 40), clamp((this.hand.y - 18) / 60, -1, 1) * 0.16 * this.handSeen + 0.03 * wander(t, 0.6, 41)); // prettier-ignore
     // stone, and yet the eyes are alive: they look away, find the lens, and blink
     const blinkAt = [18.5, 21.3, 24.13, 27.32]; m.uLid.value = clamp(keys(t, [[15.62, 1], [16.02, 0.05], [17.2, 0.12]]) + (t > 17 ? 0.04 * Math.sin(t * 0.7) - 0.10 * gather : 0) + blinkAt.reduce((s, b) => s + (t < b ? smooth(1 - (b - t) / 0.11) : smooth(1 - (t - b - 0.04) / 0.32)), 0)); // shut fast, open slowly // prettier-ignore
     const G = m.uGaze.value as THREE.Vector2; G.x += keys(t, [[15.9, -0.30], [16.7, -0.28], [16.84, 0.02], [19, 0.02], [19.12, 0.36], [21.2, 0.34], [21.34, -0.1], [22.7, -0.42], [24.5, -0.40], [24.66, 0.0], [26.4, 0.02], [26.52, 0.26], [27.15, 0.26], [27.3, 0.0]]); G.y += keys(t, [[27.5, 0], [29.3, 0.12]]); // prettier-ignore
-    U.uClick.value = this.hits(t, 2) * keys(t, [[0, 0.5], [15, 0.5], [TURN.tight + 0.3, 0.8], [22.6, 0.9], [23, 1.35], [27, 1.6], [29.4, 2.0], [29.5, 0.4], [52.9, 0.4], [58.7, 0.9], [63.5, 1.3]]); // the drums stir the roots, a little more as they thicken
-    m.uFlash.value = gather * 0.16 + flash * 0.6; m.uCrack.value = 0; (m.uBass.value as THREE.Vector4).setScalar(this.hits(t, 0));  // prettier-ignore
-    const press = 0.5 * smooth((t - TURN.tight) / 0.4) + 0.5 * smooth((t - TURN.tighter) / 0.4), force = this.swarm.magnet.strength * (1 + 1.3 * press); this.swarm.magnet.greed = 1 + 0.35 * press + 1.6 * gather; m.uField.value = hard ? 0 : force * (0.30 + 0.45 * this.hits(t, 0) + 0.8 * gather) * (1 + 1.5 * this.swarm.magnet.charge) + 9 * this.swarm.magnet.charge + 16 * this.struck + 1.6 * press + 5 * ramp(t, TURN.melt, 3.6) * (1 - hard) + 5 * decay(t, TURN.tight, 1.1) + 6 * decay(t, TURN.tighter, 1.1); m.uHeat.value = smooth((t - TURN.melt) / 3.4) * (1 - hard); // it reddens from within before it turns // the lines of force glow in the cuts, with the bass
+    U.uClick.value = this.hits(t, 2) * keys(t, [[0, 0.5], [15, 0.5], [TURN.tight + 0.3, 0.8], [22.6, 0.9], [23, 1.35], [27, 1.6], [29.4, 2.0], [29.5, 0.4], [45.4, 0.4], [52.9, 0.9], [58.7, 1.5], [63.5, 1.3]]); // the drums stir the roots, a little more as they thicken
+    m.uFlash.value = gather * 0.16 + flash * 0.6; U.uSwell.value = 0.12 * full + 0.62 * beat; m.uCrack.value = 0; (m.uBass.value as THREE.Vector4).setScalar(this.hits(t, 0));  // prettier-ignore
+    const press = 0.5 * smooth((t - TURN.tight) / 0.4) + 0.5 * smooth((t - TURN.tighter) / 0.4), force = this.swarm.magnet.strength * (1 + 1.3 * press); this.swarm.magnet.greed = 1 + 0.35 * press + 1.6 * gather; m.uField.value = hard ? 0.35 * full + 1.1 * beat : force * (0.30 + 0.45 * this.hits(t, 0) + 0.8 * gather) * (1 + 1.5 * this.swarm.magnet.charge) + 9 * this.swarm.magnet.charge + 16 * this.struck + 1.6 * press + 5 * ramp(t, TURN.melt, 3.6) * (1 - hard) + 5 * decay(t, TURN.tight, 1.1) + 6 * decay(t, TURN.tighter, 1.1); m.uHeat.value = smooth((t - TURN.melt) / 3.4) * (1 - hard); // it reddens from within before it turns // the lines of force glow in the cuts, with the bass
     // the light in the hand
     const hand = this.handSeen * (t < CUE.soften ? 1 : 0.55); (m.uHandLight.value as THREE.Vector3).copy(this.hand); (m.uHandColor.value as THREE.Color).setRGB(1.5, 1.15, 2.6).multiplyScalar(hand); // prettier-ignore
     U.uLamp.value.copy(this.hand).applyMatrix4(this.camera.matrixWorldInverse); U.uLampColor.value.setRGB(hard ? 2.6 : 1.1, hard ? 0.95 : 0.85, hard ? 1.2 : 2).multiplyScalar(hand * 0.9); // prettier-ignore
-    U.uMoon.value.set(-96, 118, 92).applyMatrix4(this.camera.matrixWorldInverse); U.uMoonColor.value.setRGB(3.3, 2.95, 4.7).multiplyScalar(dim * (0.85 + 0.25 * wander(t, 0.2, 9)) * (1 + seen * 5 + flash * 2 + surge)); // prettier-ignore
+    if (full) { const k = smooth(full * 4); U.uLamp.value.lerp(V4.set(0, 4, 16).add(this.mask.position).applyMatrix4(this.camera.matrixWorldInverse), k); U.uLampColor.value.multiplyScalar(1 - k).add(new THREE.Color(9.5, 5.2, 8.6).multiplyScalar(0.35 * full + 1.5 * beat)); } // the light is in her now, and falls on the roots all round
+    U.uMoon.value.set(-96, 118, 92).applyMatrix4(this.camera.matrixWorldInverse); U.uMoonColor.value.setRGB(3.3, 2.95, 4.7).multiplyScalar(dim * (0.85 + 0.25 * wander(t, 0.2, 9)) * (1 + seen * 5 + flash * 2 + surge + 0.3 * full + 1.7 * beat)); // prettier-ignore
     U.uTime.value = t + this.waited; U.uHer.value.copy(this.mask.position).add(new THREE.Vector3(0, 3, 0)); U.uTension.value = T; U.uHand.value.copy(this.springs.grip).add(this.mask.position); U.uHandPull.value.set(L.x, L.y).multiplyScalar(0.55); // prettier-ignore
     { const out = smooth(t / 1.7); U.uDim.value = out; f.uVein.value = 0; (m.uForestDim.value as THREE.Color).setScalar(out); m.uAlpha.value = f.uAlpha.value = smooth((t - 0.1) / 0.55); } // the roots and she come out of the dark while the seed opens // prettier-ignore
-    const wake = keys(t, [[0, 0.08], [BURST, 1], [27.5, 1], [29.4, 2.1], [29.5, 1.35], [34, 1.05], [45, 1.1], [64, 1.35], [65.3, 3]]) + seen * 5 + flash * 2; // prettier-ignore
+    const wake = keys(t, [[0, 0.08], [BURST, 1], [27.5, 1], [29.4, 2.1], [29.5, 1.35], [34, 1.05], [45, 1.1], [64, 1.35], [65.3, 3]]) + seen * 5 + flash * 2 + 0.5 * full + 2.6 * beat; // prettier-ignore
     U.uKey.value.setRGB(0.62, 0.52, 1).multiplyScalar(wake); U.uMist.value.setRGB(0.050, 0.040, 0.140).multiplyScalar(0.55 + 0.45 * wake); U.uSky.value.setRGB(0.10, 0.09, 0.2).multiplyScalar(0.7 + 0.3 * wake); // prettier-ignore
     { const c = U.uHer.value.clone().applyMatrix4(this.camera.matrixWorldInverse); U.uMid.value.set(c.x / -c.z, c.y / -c.z + 0.05, -c.z + 26); (worldUniforms.uBack.value as THREE.Vector3).set(0, 3, 0).sub(this.camera.position).normalize(); } // prettier-ignore
     // stone is cold; rubber lies in something warm. The colour goes out from her with the flash
@@ -420,21 +421,21 @@ export class Show {
     this.openSeed(t, mix(this.glow, 1, smooth(t))); this.mask.visible = true;
     this.forest.place(this.ahead(t), this.climbed(t), this.camera);
     if (!hard) { this.swarm.draw(this.mask); (this.swarm.material.uniforms.uKey.value as THREE.Color).copy(m.uKey.value as THREE.Color); this.swarm.material.uniforms.uShow.value = dim * (1 + seen * 1.5); } // prettier-ignore
-    this.dust.material.uniforms.uTime.value = t; this.dust.material.uniforms.uShow.value = 0.10 + 0.25 * gather + seen + 0.12 * this.handSeen; // prettier-ignore
+    this.dust.material.uniforms.uTime.value = t; this.dust.material.uniforms.uShow.value = 0.10 + 0.25 * gather + seen + 0.5 * full + 0.5 * beat + 0.12 * this.handSeen; // prettier-ignore
     worldUniforms.uHaze.value = 0;
     { const w = smooth(since / 2.4); this.post.tint.setRGB(mix(1, 1.05, w), mix(1, 0.97, w), 1); this.post.shadow.setRGB(mix(0.012, 0.026, w), mix(0.009, 0.006, w), mix(0.026, 0.018, w)); }
     P.focus = far - 4; P.range = 26; P.aperture = 1.05; // prettier-ignore
-    P.white = flash ** 1.4 + 0.42 * seen ** 1.6; P.bloom = 0.5 + gather * 0.5 + flash * 1.6 + seen * 1.1; P.exposure = 1.12 + surge * 0.4; P.streak = clamp((surge - 0.75) / 0.6) * 0.34; // prettier-ignore
-    this.wave(t, CUE.soften, 1.4, 0.06, 0.84);
+    P.white = flash ** 1.4 + 0.42 * seen ** 1.6; P.bloom = 0.5 + gather * 0.5 + flash * 1.6 + seen * 1.1 + 0.2 * full + 0.7 * beat; P.exposure = 1.12 + surge * 0.4; P.streak = clamp((surge - 0.75) / 0.6) * 0.34 + 0.16 * beat * full; // prettier-ignore
+    this.wave(t, CUE.soften, 1.4, 0.06, 0.84); this.wave(t, LIGHTS[3], 1.5, 0.08, 0.86, 0.5); this.wave(t, LIGHTS[6], 1.7, 0.06, 0.9, 0.9); // prettier-ignore
     P.iris = t >= CUE.light && t < CUE.light + 0.34 ? 0.3 * smooth((t - CUE.light) / 0.34) : 0;
     P.black = smooth((t - CUE.black) / 0.12);
   }
 
   /** Both white flashes send a ring of light out of her that bends what it passes. */
-  private wave(t: number, at: number, length: number, from: number, to: number): void {
+  private wave(t: number, at: number, length: number, from: number, to: number, bright = 0.95): void {
     const e = (t - at) / length, P = this.post.look; if (e < 0 || e >= 1) return; // prettier-ignore
     const c = (at >= TOUCH ? new THREE.Vector3(0, LEVEL, 0) : this.mask.position.clone().add(new THREE.Vector3(0, 3, 0))).project(this.camera);
-    P.ring = 0.95 * (1 - e); P.ringAt = mix(from, to, 1 - (1 - e) ** 4); P.ringX = c.x / 2; P.ringY = c.y / 2; // prettier-ignore
+    P.ring = bright * (1 - e); P.ringAt = mix(from, to, 1 - (1 - e) ** 4); P.ringX = c.x / 2; P.ringY = c.y / 2; // prettier-ignore
   }
   private drawOrbit(t: number, dt: number): void {
     const m = this.mask.material.uniforms, f = this.face.material.uniforms, P = this.post.look; // prettier-ignore
