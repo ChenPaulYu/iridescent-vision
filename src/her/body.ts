@@ -82,30 +82,42 @@ export class Skin {
   /** How the cage and the skin lean at rest, and how the cage leans now. */
   private rest!: Float32Array; private lean0!: Float32Array; private lean!: Float32Array; private turn!: Float32Array; // prettier-ignore
   /** Lays the skin over the cage. Its light is reckoned on the cage alone: what has turned there turns the finer skin by as much. */
-  follow(cage: Float32Array): void {
-    const { start, from, weight, position: p, normal: n, count } = this, g = this.geometry.attributes, V = cage.length / 3, F = this.shape.faces; // prettier-ignore
+  follow(cage: Float32Array, inTurn = false): void {
+    const { position: p, normal: n, count } = this, g = this.geometry.attributes, V = cage.length / 3, F = this.shape.faces; // prettier-ignore
     if (!this.lean) {
       this.lean = new Float32Array(cage.length); this.lean0 = this.lean.slice(); normals(cage, F, this.lean0); this.turn = new Float32Array(cage.length); this.rest = new Float32Array(p.length); // prettier-ignore
-      this.lay(0, count, cage); normals(p, this.index, n); this.rest.set(n); return; // prettier-ignore
+      this.lay(0, count, cage, 1); normals(p, this.index, n); this.rest.set(n); return; // prettier-ignore
     }
-    const a = this.lean, b = this.lean0, T = this.turn, r = this.rest; normals(cage, F, a); for (let i = 0; i < T.length; i++) T[i] = a[i] - b[i]; // prettier-ignore
-    this.lay(0, V, cage);
-    // most points lie on an edge and hang on four others: these go all in one
+    if (inTurn) { // for slow machines: she moves in every picture, her light is reckoned over two
+      this.lay(0, V, cage, 1); this.edges(cage, 1); g.position.needsUpdate = true; // prettier-ignore
+      if ((this.odd = !this.odd)) this.bend(cage); else { this.lay(0, V, cage, 2); this.edges(cage, 2); g.normal.needsUpdate = true; } // prettier-ignore
+      return;
+    }
+    this.bend(cage); this.lay(0, V, cage, 3); this.edges(cage, 3); g.position.needsUpdate = g.normal.needsUpdate = true; // prettier-ignore
+  }
+  private odd = false;
+  /** How the cage has turned at each of its points. */
+  private bend(cage: Float32Array): void { const a = this.lean, b = this.lean0, T = this.turn; normals(cage, this.shape.faces, a); for (let i = 0; i < T.length; i++) T[i] = a[i] - b[i]; } // prettier-ignore
+  /** The points that lie on an edge, which are most of them, and hang on four others: these go all in one. `what`: 1 where they lie, 2 their light, 3 both. */
+  private edges(cage: Float32Array, what: number): void {
+    const { start, from, weight, position: p, normal: n, count, turn: T, rest: r } = this, V = cage.length / 3; // prettier-ignore
     for (let v = V, o = V * 3; v < count; v++, o += 3) {
-      const k = start[v]; if (start[v + 1] - k !== 4) { this.lay(v, v + 1, cage); continue; } // prettier-ignore
+      const k = start[v]; if (start[v + 1] - k !== 4) { this.lay(v, v + 1, cage, what); continue; } // prettier-ignore
       const i = from[k] * 3, j = from[k + 1] * 3, l = from[k + 2] * 3, m = from[k + 3] * 3, w = weight[k], u = weight[k + 2]; // prettier-ignore
-      p[o] = (cage[i] + cage[j]) * w + (cage[l] + cage[m]) * u; p[o + 1] = (cage[i + 1] + cage[j + 1]) * w + (cage[l + 1] + cage[m + 1]) * u; p[o + 2] = (cage[i + 2] + cage[j + 2]) * w + (cage[l + 2] + cage[m + 2]) * u; // prettier-ignore
-      const x = r[o] + (T[i] + T[j]) * w + (T[l] + T[m]) * u, y = r[o + 1] + (T[i + 1] + T[j + 1]) * w + (T[l + 1] + T[m + 1]) * u, z = r[o + 2] + (T[i + 2] + T[j + 2]) * w + (T[l + 2] + T[m + 2]) * u, h = 1 / (Math.sqrt(x * x + y * y + z * z) || 1); // prettier-ignore
-      n[o] = x * h; n[o + 1] = y * h; n[o + 2] = z * h; // prettier-ignore
+      if (what & 1) { p[o] = (cage[i] + cage[j]) * w + (cage[l] + cage[m]) * u; p[o + 1] = (cage[i + 1] + cage[j + 1]) * w + (cage[l + 1] + cage[m + 1]) * u; p[o + 2] = (cage[i + 2] + cage[j + 2]) * w + (cage[l + 2] + cage[m + 2]) * u; } // prettier-ignore
+      if (what & 2) {
+        const x = r[o] + (T[i] + T[j]) * w + (T[l] + T[m]) * u, y = r[o + 1] + (T[i + 1] + T[j + 1]) * w + (T[l + 1] + T[m + 1]) * u, z = r[o + 2] + (T[i + 2] + T[j + 2]) * w + (T[l + 2] + T[m + 2]) * u, h = 1 / (Math.sqrt(x * x + y * y + z * z) || 1); // prettier-ignore
+        n[o] = x * h; n[o + 1] = y * h; n[o + 2] = z * h; // prettier-ignore
+      }
     }
-    g.position.needsUpdate = g.normal.needsUpdate = true;
   }
   /** The points from `v` up to `end`, on however many others they hang. */
-  private lay(v: number, end: number, cage: Float32Array): void {
+  private lay(v: number, end: number, cage: Float32Array, what: number): void {
     const { start, from, weight, position: p, normal: n, turn: T, rest: r } = this; // prettier-ignore
     for (let o = v * 3; v < end; v++, o += 3) {
-      let x = 0, y = 0, z = 0, a = r[o], b = r[o + 1], c = r[o + 2]; for (let k = start[v]; k < start[v + 1]; k++) { const f = from[k] * 3, w = weight[k]; x += cage[f] * w; y += cage[f + 1] * w; z += cage[f + 2] * w; a += T[f] * w; b += T[f + 1] * w; c += T[f + 2] * w; } // prettier-ignore
-      const l = Math.sqrt(a * a + b * b + c * c) || 1; p[o] = x; p[o + 1] = y; p[o + 2] = z; n[o] = a / l; n[o + 1] = b / l; n[o + 2] = c / l; // prettier-ignore
+      const e = start[v + 1];
+      if (what & 1) { let x = 0, y = 0, z = 0; for (let k = start[v]; k < e; k++) { const f = from[k] * 3, w = weight[k]; x += cage[f] * w; y += cage[f + 1] * w; z += cage[f + 2] * w; } p[o] = x; p[o + 1] = y; p[o + 2] = z; } // prettier-ignore
+      if (what & 2) { let a = r[o], b = r[o + 1], c = r[o + 2]; for (let k = start[v]; k < e; k++) { const f = from[k] * 3, w = weight[k]; a += T[f] * w; b += T[f + 1] * w; c += T[f + 2] * w; } const l = Math.sqrt(a * a + b * b + c * c) || 1; n[o] = a / l; n[o + 1] = b / l; n[o + 2] = c / l; } // prettier-ignore
     }
   }
 }

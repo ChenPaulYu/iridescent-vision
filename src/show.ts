@@ -178,7 +178,7 @@ export class Show {
       const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined; if (!m || apart.has(o)) return; // prettier-ignore
       if (!seen.has(m)) { seen.add(m); all.push(o); for (const u of Object.values(m.uniforms ?? {})) if (u.value instanceof THREE.Texture && u.value.image && !(u.value as THREE.Texture & { isRenderTargetTexture?: boolean }).isRenderTargetTexture) maps.add(u.value); } // prettier-ignore
     });
-    let n = 0; const times = [3, 40, 80, 100, 117, 123, 126, 128, 132, 138], steps = maps.size + all.length + 3 + this.ages.length + 9 + times.length, frame = (): Promise<void> => { progress(++n / steps); return nextFrame(); }; // prettier-ignore
+    let n = 0; const times = [3, 40, 80, 100, 117, 123, 126, 128, 132, 138], steps = maps.size + all.length + 3 + this.ages.length + 9 + 8 + times.length, frame = (): Promise<void> => { progress(++n / steps); return nextFrame(); }; // prettier-ignore
     for (const t of maps) { const i = t.image as HTMLImageElement; if (i.decode) await i.decode().catch(() => {}); this.renderer.initTexture(t); await frame(); } // prettier-ignore
     for (const o of all) { await this.make(new Alone(o)); await frame(); } // prettier-ignore
     for (const m of apart) { await this.make(new Alone(m)); await frame(); } // prettier-ignore
@@ -186,7 +186,7 @@ export class Show {
     await this.air.ready(this.renderer);
     this.post.blind = this.shell.asleep = true;
     for (let i = 0; i < 9; i++) { this.forest.solo = i; this.draw(3); this.post.settle(); await frame(); } // prettier-ignore
-    this.forest.solo = -1;
+    this.forest.solo = -1; await this.rehearse(frame);
     for (const t of times) { this.draw(t); this.post.settle(); await frame(); } // prettier-ignore
     this.post.blind = this.shell.asleep = false; this.reset(); // prettier-ignore
   }
@@ -244,7 +244,7 @@ export class Show {
     const glass = t >= CUE.glass, stone = t >= CUE.chamber, P = this.post.look; // prettier-ignore
     P.time = t; worldUniforms.uWorldTime.value = t; // prettier-ignore
     // ---- iron and rubber run at their own sixtieth of a second
-    if (this.feel(t, dt, jumped)) this.skin.follow(this.springs.now);
+    if (this.feel(t, dt, jumped)) this.skin.follow(this.springs.now, this.forest.plain && this.springs.stirs && !this.springs.settled);
     this.seed.group.scale.setScalar(1); this.seed.group.visible = false; this.forest.group.visible = !glass; this.sky.mesh.visible = !stone; this.mask.visible = !stone && t < CUE.rise; this.face.visible = !stone; // prettier-ignore
     this.quarrel.group.visible = this.veil.visible = false; this.runes.set(t); this.swarm.group.visible = t < CUE.soften; this.dust.visible = !stone; this.instrument.group.visible = glass && !stone; this.chamber.group.visible = stone; // prettier-ignore
     this.post.shadow.setRGB(0.012, 0.009, 0.026); P.white = P.black = P.iris = P.streak = P.ring = 0; P.sat = 1; P.exposure = 1; P.aperture = 0.72; P.grain = 0.05; P.bloom = 0.5; P.knee = 1; P.vignette = 0.62; // prettier-ignore
@@ -286,7 +286,8 @@ export class Show {
     if (t < CUE.soften || t >= CUE.glass || dt === 0) { if (r.tension > 0 || r.hooks.length) { r.reset(); moved = true; } this.owed = 0; return moved; } // prettier-ignore
     // on a phone, rubber that only breathes takes turns: she moves in one picture, her skin is laid over her in the next
     if (this.forest.plain && r.settled) { this.owed += dt; this.turns = !this.turns; if (this.turns) return true; r.step(Math.min(6, this.owed * 60)); this.owed = 0; return false; } // prettier-ignore
-    this.owed = Math.min(this.owed + dt, 3 / 60); // a slow machine gets fewer steps, never a jam
+    if (this.forest.plain) { this.owed = Math.min(this.owed + dt, 2 / 60); if (Math.abs(this.owed - 1 / 60) < 0.4 / 60) this.owed = 1 / 60 + 1e-9; } // a picture that comes a little early or late takes one step, not none and then two
+    this.owed = Math.min(this.forest.plain ? this.owed : this.owed + dt, 3 / 60); // a slow machine gets fewer steps, never a jam
     while (this.owed >= 1 / 60) { this.owed -= 1 / 60; moved = r.step() || moved; } // prettier-ignore
     return moved;
   }
@@ -315,6 +316,16 @@ export class Show {
   }
   /** Lights her cuts for a moment when iron comes home. */
   struck = 0;
+  /** Pulls her and hangs her up once where nobody sees it, or the first real pull would have to wait for all that belongs to it. */
+  private async rehearse(frame: () => Promise<void>): Promise<void> {
+    const r = this.springs, at = new THREE.Vector3(), tight = this.vines.onTight; this.vines.onTight = () => {}; this.draw(33); // prettier-ignore
+    for (let i = 0; i < 8; i++) {
+      if (i === 0 || i === 4) { const x = i ? -1 : 1; r.grab(at.set(6 * x, 0, 12)); r.drag(at.set(30 * x, 3, 30)); }
+      for (let k = 0; k < 8; k++) { r.step(); this.skin.follow(r.now, k % 3 > 0); if (r.hooks.length) this.vines.step(1 / 60, 33, r.hooks, r.now, this.rubberAtRest, this.mask); } // prettier-ignore
+      if (i === 3 || i === 5) r.hang(); this.last = 33 + i / 60; /* the seed has been drawn in between */ this.draw(33 + (i + 1) / 60); this.post.settle(); await frame(); // prettier-ignore
+    }
+    this.vines.onTight = tight; r.reset(); this.vines.reset(); this.skin.follow(r.now); // prettier-ignore
+  }
   private still(): void { this.vines?.reset(); this.quarrel?.reset(); this.winner = 1; this.brokeAt = -9; } // prettier-ignore
   private jump(): void {
     this.still();

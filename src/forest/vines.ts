@@ -32,10 +32,10 @@ export class Vines {
   /** `shape` is the rubber as it is now, `her` where it hangs on the stage. */
   step(dt: number, t: number, hooks: readonly Hook[], shape: Float32Array, rest: Float32Array, her: THREE.Object3D): void {
     for (const h of hooks) if (!this.all.some((v) => v.hook === h) && this.all.length < MOST) {
-      const g = new THREE.BufferGeometry(), n = N * (SIDES + 1), index: number[] = []; g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(n * 2), 2)); g.setAttribute("aThick", new THREE.BufferAttribute(new Float32Array(n), 1)); // prettier-ignore
-      for (let i = 0; i < N - 1; i++) for (let j = 0; j < SIDES; j++) { const p = i * (SIDES + 1) + j, q = p + SIDES + 1; index.push(p, q, p + 1, q, q + 1, p + 1); } g.setIndex(index); // prettier-ignore
+      const g = new THREE.BufferGeometry(), n = N * (SIDES + 1); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(n * 2), 2)); g.setAttribute("aThick", new THREE.BufferAttribute(new Float32Array(n), 1)); // prettier-ignore
+      g.setIndex(new THREE.BufferAttribute(INDEX, 1));
       const mesh = new THREE.Mesh(g, this.material); mesh.frustumCulled = false; mesh.renderOrder = 1.5; this.group.add(mesh); { const w = new THREE.Mesh(g, this.veil); w.frustumCulled = false; w.renderOrder = 0.98; mesh.add(w); } // prettier-ignore
-      const close: number[] = []; for (let q = 0; q < rest.length; q += 3) if ((rest[q] - rest[h.point]) ** 2 + (rest[q + 1] - rest[h.point + 1]) ** 2 + (rest[q + 2] - rest[h.point + 2]) ** 2 < 420) close.push(q); // prettier-ignore
+      const close: number[] = [], hx = rest[h.point], hy = rest[h.point + 1], hz = rest[h.point + 2]; for (let q = 0; q < rest.length; q += 3) { const a = rest[q] - hx, b = rest[q + 1] - hy, c = rest[q + 2] - hz; if (a * a + b * b + c * c < 420) close.push(q); } // prettier-ignore
       const x = h.at.x - rest[h.point]; this.all.push({ hook: h, age: 0, left: -1, side: Math.abs(x) > 4 ? Math.sign(x) : h.at.x < -0.4 ? -1 : 1, seed: this.all.length * 2.39 + Math.abs(h.at.y), tip: new THREE.Vector3(), into: new THREE.Vector3(), neck: new THREE.Vector3(), thick: 4, close, mesh }); // prettier-ignore
     }
     for (const l of this.laced) l.w = 0;
@@ -77,4 +77,6 @@ export class Vines {
     g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true; g.attributes.uv.needsUpdate = true; // prettier-ignore
   }
 }
+/** Every one of them is woven alike. */
+const INDEX = Uint16Array.from(Array.from({ length: (N - 1) * SIDES }, (_, k) => { const p = Math.floor(k / SIDES) * (SIDES + 1) + (k % SIDES), q = p + SIDES + 1; return [p, q, p + 1, q, q + 1, p + 1]; }).flat()); // prettier-ignore
 const vec = (): THREE.Vector3 => new THREE.Vector3(), P0 = vec(), P1 = vec(), P2 = vec(), P3 = vec(), P4 = vec(), P5 = vec(), P6 = vec(), P7 = vec(), FR = vec(), DOWN = new THREE.Vector3(0, -1, 0), INV = new THREE.Matrix4(), PATH = Array.from({ length: N }, vec); // prettier-ignore
