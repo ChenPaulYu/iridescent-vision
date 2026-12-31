@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { random } from "../physics/ball";
 import { unfold } from "../util/later";
-import { readTile, type Tile } from "./tubes";
+import { readTile, type Aside, type Tile, upTo } from "./tubes";
 
 /** Stage units in one metre of forest. */
 export const METRE = 26;
@@ -130,6 +130,8 @@ export class Forest {
   private meshes: THREE.InstancedMesh[][] = [];
   /** On slow machines the fine threads stay away. */
   plain = false;
+  /** And on the slowest only the stout ones are left, but for those next to her. */
+  bare = false;
   private tile!: Tile;
   private readonly m = new THREE.Matrix4();
 
@@ -162,7 +164,7 @@ export class Forest {
     const { depth, height } = this.tile, D = depth / 3, eye = camera.position.z / METRE, away = camera.position.length() / METRE; // prettier-ignore
     const half = Math.tan((camera.fov * Math.PI) / 360);
     this.meshes.forEach((pair, c) => {
-      const n = [0, 0], first = [99, 99]; // the nearest tile of either kind: what stands in front is drawn first, and hides the rest
+      const n = [0, 0, 0], first = [99, 99, 99], wide = [0, 0, 0]; // the nearest tile of either kind: what stands in front is drawn first, and hides the rest
       for (let i = -3; i <= 4; i++) {
         // curtain c of tile i sits at metres c*D .. (c+1)*D along the passage; the stage's origin is where she floats
         const z0 = i * depth - (((ahead % depth) + depth) % depth), near = z0 + c * D, end = near + D; // prettier-ignore
@@ -173,11 +175,11 @@ export class Forest {
           const h0 = j * height - (((climbed % height) + height) % height) - 2.25; // 2.25 m up the tile is the middle of the opening
           if (h0 > reach || h0 + height < -reach) continue;
           this.m.makeScale(METRE, METRE, METRE).setPosition(0, h0 * METRE + 3, -z0 * METRE);
-          const fine = level === 0 && h0 < 2.3 && h0 + height > -2.3 ? 0 : 1; // the full tile is only drawn where she is
+          const fine = level === 0 && h0 < 2.3 && h0 + height > -2.3 ? 0 : this.plain && near > (this.bare ? 0.1 : 1.6) ? 2 : 1; wide[fine] = Math.max(wide[fine], end + away); // the full tile is only drawn where she is
           first[fine] = Math.min(first[fine], Math.abs(near + D / 2 + eye)); if (n[fine] < 24) pair[fine].setMatrixAt(n[fine]++, this.m);
         }
       }
-      pair.forEach((mesh, k) => { mesh.count = n[k]; mesh.renderOrder = first[k] * 0.005; mesh.visible = n[k] > 0 && (this.solo < 0 || this.solo === c * 2 + k); mesh.instanceMatrix.needsUpdate = true; }); // prettier-ignore
+      pair.forEach((mesh, k) => { mesh.count = n[k]; mesh.renderOrder = first[k] * 0.005; mesh.geometry.setDrawRange(0, upTo(mesh.geometry.userData.aside as Aside, wide[k] * half * camera.aspect * 1.12 + 1.5)); mesh.visible = n[k] > 0 && (this.solo < 0 || this.solo === c * 3 + k); mesh.instanceMatrix.needsUpdate = true; }); // prettier-ignore
     });
   }
 }

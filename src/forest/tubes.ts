@@ -4,8 +4,8 @@ import * as THREE from "three";
 export interface Tile {
   depth: number;
   height: number;
-  /** Per curtain: every root, and a plain copy for where it is out of focus or lost in the dark. */
-  curtains: [THREE.BufferGeometry, THREE.BufferGeometry][];
+  /** Per curtain: every root; a plain copy for where it is out of focus or lost in the dark; and the least that still closes the view, for what is far off on a phone. */
+  curtains: THREE.BufferGeometry[][];
 }
 interface Head { depth: number; height: number; lo: number[]; hi: number[]; rmax: number; keyMax: number; skyMax: number; verts: number; nodes: number; strands: [number, number, number, number, number][] } // prettier-ignore
 
@@ -23,9 +23,9 @@ export function* readTile(data: ArrayBuffer): Generator<void, Tile> {
   let node = 0, ring = 0; // prettier-ignore
   for (let c = 0; c < 3; c++) {
     const mine = head.strands.filter((s) => s[4] === c);
-    const V = mine.reduce((a, s) => a + s[0] * (s[1] + 1), 0), I = mine.reduce((a, s) => a + (s[0] - 1) * s[1] * 6, 0); // prettier-ignore
-    const centre = new Float32Array(V * 3), out = new Int8Array(V * 4), normal = new Int8Array(V * 4), size = new Float32Array(V), uv = new Float32Array(V * 2), light = new Uint8Array(V * 4), index = new Uint32Array(I), stand = new Float32Array(V * 2); // prettier-ignore
-    let v = 0, i = 0; // prettier-ignore
+    const V = mine.reduce((a, s) => a + s[0] * (s[1] + 1), 0);
+    const centre = new Float32Array(V * 3), out = new Int8Array(V * 4), normal = new Int8Array(V * 4), size = new Float32Array(V), uv = new Float32Array(V * 2), light = new Uint8Array(V * 4), stand = new Float32Array(V * 2); // prettier-ignore
+    let v = 0;
     for (const [len, m, kind, closed] of mine) {
       yield;
       const P: THREE.Vector3[] = [];
@@ -42,7 +42,6 @@ export function* readTile(data: ArrayBuffer): Generator<void, Tile> {
       const mean = frames.reduce((s, f) => s + f.r, 0) / len, turns = Math.max(1, Math.round((2 * Math.PI * mean) / BARK[kind])); // prettier-ignore
       const mx = P.reduce((s, q) => s + q.x, 0) / len, my = P.reduce((s, q) => s + q.y, 0) / len; // where this strand stands: all of it gives the same way when something has to pass
       let along = 0;
-      const first = v;
       for (let k = 0; k < len; k++) {
         if (k) along += P[k].distanceTo(P[k - 1]);
         const f = frames[k];
@@ -56,7 +55,6 @@ export function* readTile(data: ArrayBuffer): Generator<void, Tile> {
           const nx = dx - slope * (-sn * f.a.x + cs * f.b.x), ny = dy - slope * (-sn * f.a.y + cs * f.b.y), nz = dz - slope * (-sn * f.a.z + cs * f.b.z), l = Math.hypot(nx, ny, nz); // prettier-ignore
           centre.set([P[k].x, P[k].z, -P[k].y], v * 3); out.set([dx * 127, dz * 127, -dy * 127, 0], v * 4); stand.set([mx, -my], v * 2); normal.set([(nx / l) * 127, (nz / l) * 127, (-ny / l) * 127, 0], v * 4); // prettier-ignore
           size[v] = !closed && (k === 0 || k === len - 1) ? r * 0.04 : !closed && kind === 1 && (k === 1 || k === len - 2) ? r * 0.7 : r; uv.set([(j / m) * turns, along / BARK[kind] + seed * 0.37], v * 2); light.set([key[w], sky[w], kind * 85, seed], v * 4); // prettier-ignore
-          if (k < len - 1 && j < m) { const p = first + k * (m + 1) + j, q = p + m + 1; index.set([p, q, p + 1, p + 1, q, q + 1], i); i += 6; } // prettier-ignore
           v++;
         }
       }
@@ -71,29 +69,40 @@ export function* readTile(data: ArrayBuffer): Generator<void, Tile> {
     g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
     g.setAttribute("aLight", new THREE.BufferAttribute(light, 4, true));
     g.setAttribute("aStand", new THREE.BufferAttribute(stand, 2));
-    g.setIndex(new THREE.BufferAttribute(index, 1));
     g.userData.light = [head.keyMax, head.skyMax];
-    yield; curtains.push([g, thin(g, mine)]); yield; // prettier-ignore
+    // the roots in the middle come first, so that a narrow picture can leave out the sides
+    const aside: number[] = []; { let q = 0; for (const [len, m] of mine) { let x = Infinity; for (let k = 0; k < len; k++) x = Math.min(x, Math.abs(centre[(q + k * (m + 1)) * 3])); aside.push(x); q += len * (m + 1); } } // prettier-ignore
+    yield; curtains.push([ordered(g, mine, aside, 0), ordered(g, mine, aside, 1), ordered(g, mine, aside, 2)]); yield; // prettier-ignore
   }
   return { depth: head.depth, height: head.height, curtains };
 }
 
-/** Same points, fewer triangles: every second ring and side, without the finest threads. */
-function thin(g: THREE.BufferGeometry, strands: Head["strands"]): THREE.BufferGeometry {
-  const idx: number[] = [];
-  let at = 0;
-  strands.forEach(([len, m, kind], s) => {
-    if (kind < 2 || (kind === 2 && s % 4 === 0) || (kind === 3 && len > 20 && s % 4 === 0)) {
-      const sj = m % 2 === 0 ? 2 : 1, sk = len > 90 ? 3 : len > 40 ? 2 : 3; // prettier-ignore
+/** How far from the middle roots stand, and up to where in the index all of them lie that stand no further. */
+export interface Aside { x: Float32Array; end: Uint32Array }
+
+/** The same points with their triangles in order from the middle outward. `less` 0: all of them; 1: every second ring and side, without the finest threads; 2: the stout ones and few of the others. */
+function ordered(g: THREE.BufferGeometry, strands: Head["strands"], aside: number[], less: 0 | 1 | 2): THREE.BufferGeometry {
+  const idx: number[] = [], from: number[] = [], x: number[] = [], end: number[] = []; let at = 0; // prettier-ignore
+  for (const [len, m] of strands) { from.push(at); at += len * (m + 1); } // prettier-ignore
+  for (const s of strands.map((_, i) => i).sort((a, b) => aside[a] - aside[b])) {
+    const [len, m, kind] = strands[s];
+    if (less === 0 || kind < 2 || (kind === 2 && s % (4 * less) === 0) || (kind === 3 && less === 1 && len > 20 && s % 4 === 0)) {
+      const sj = less === 0 ? 1 : less === 2 && m % 4 === 0 && m > 4 ? m / 4 : m % 2 === 0 ? 2 : 1, sk = (less === 0 ? 1 : len > 90 ? 3 : len > 40 ? 2 : 3) * (less === 2 ? 2 : 1); // prettier-ignore
       for (let k = 0; k < len - 1; k += sk) for (let j = 0; j < m; j += sj) {
-        const k2 = Math.min(len - 1, k + sk), p = at + k * (m + 1) + j, q = at + k2 * (m + 1) + j; // prettier-ignore
+        const k2 = Math.min(len - 1, k + sk), p = from[s] + k * (m + 1) + j, q = from[s] + k2 * (m + 1) + j; // prettier-ignore
         idx.push(p, q, p + sj, p + sj, q, q + sj);
       }
     }
-    at += len * (m + 1);
-  });
+    x.push(aside[s]); end.push(idx.length); // prettier-ignore
+  }
   const t = new THREE.BufferGeometry();
   for (const k in g.attributes) t.setAttribute(k, g.attributes[k]);
   t.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
+  t.userData = { light: g.userData.light, aside: { x: Float32Array.from(x), end: Uint32Array.from(end) } satisfies Aside };
   return t;
+}
+/** How much of such an index has to be drawn for a picture that reaches `half` metres to either side. */
+export function upTo({ x, end }: Aside, half: number): number {
+  let a = 0, b = x.length; while (a < b) { const m = (a + b) >> 1; if (x[m] <= half) a = m + 1; else b = m; } // prettier-ignore
+  return a ? end[a - 1] : 0;
 }

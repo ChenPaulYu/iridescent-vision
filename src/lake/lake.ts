@@ -76,6 +76,8 @@ export class Lake {
     fragmentShader: `uniform float uE; varying vec3 vW; varying float vH, vEdge; ${NOISE} ${WORLD} void main() { float k = clamp(uE / .62, 0., 1.); if (vEdge < smoothstep(.45, 1., vH) * .62 + k * k * .75 - .12) discard; vec3 v = normalize(cameraPosition - vW), n = normalize(cross(dFdx(vW), dFdy(vW))); if (dot(n, v) < 0.) n = -n; n = normalize(n + .55 * (vec3(vnoise(vW * .5), vnoise(vW * .5 + 9.), vnoise(vW * .5 + 17.)) - .5)); float f = .06 + .94 * pow(1. - max(dot(n, v), 0.), 4.); vec3 c = world(reflect(-v, n), .06) * (.25 + f) + vec3(1.8, 1.6, 2.4) * pow(max(dot(n, normalize(normalize(vec3(-.5, .7, .5)) + v)), 0.), 40.) * .6 + vec3(.20, .15, .36) * .5; gl_FragColor = vec4(c, (.30 + .55 * f + .25 * vH) * (1. - k * .6)); }` }));
   /** Liquid metal thrown off her, away from the blow. */
   readonly spray = splash(true);
+  /** How many of the pillars are drawn, the nearest first: on slow machines not all of them are needed in the water and behind the glass. */
+  pillars(part: number): void { const g = this.giants.geometry; g.setDrawRange(0, this.plain ? Math.floor((g.index!.count * part) / 3) * 3 : Infinity); } // prettier-ignore
   /** On slow machines the reflection is coarser. */
   plain = false;
   readonly group = new THREE.Group();

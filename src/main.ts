@@ -14,7 +14,7 @@ const opening = new Opening(), show = new Show(renderer, 4, touch ? 28 : 48); //
 
 const screen = (): number => Math.min(devicePixelRatio, 2);
 const quality = new Quality(levels(screen(), touch));
-const size = (): void => { show.resize(innerWidth, innerHeight, screen(), quality.now.fine); show.forest.plain = quality.now.plain; if (show.lake) show.lake.plain = quality.now.plain; }; // prettier-ignore
+const size = (): void => { show.resize(innerWidth, innerHeight, screen(), quality.now.fine); show.forest.plain = quality.now.plain; show.forest.bare = quality.now.bare ?? false; if (show.lake) show.lake.plain = quality.now.plain; }; // prettier-ignore
 addEventListener("resize", size);
 size();
 

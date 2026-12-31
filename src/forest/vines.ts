@@ -4,7 +4,7 @@ import type { Hook } from "../physics/rubber";
 import { clamp, mix, smooth } from "../score";
 
 const N = 132, SIDES = 9, MOST = 8, TURNS = 2.35, GIRTH = 1.75; // prettier-ignore
-interface Vine { hook: Hook | null; age: number; left: number; side: number; seed: number; tip: THREE.Vector3; into: THREE.Vector3; /** Middle of the rubber where the coil lies, and how thick it is there before it is laced in. */ neck: THREE.Vector3; thick: number; mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> } // prettier-ignore
+interface Vine { hook: Hook | null; age: number; left: number; side: number; seed: number; tip: THREE.Vector3; into: THREE.Vector3; /** Middle of the rubber where the coil lies, and how thick it is there before it is laced in. */ neck: THREE.Vector3; thick: number; /** The points of the rubber that can come to lie there. */ close: number[]; mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> } // prettier-ignore
 
 export class Vines {
   readonly group = new THREE.Group();
@@ -35,7 +35,8 @@ export class Vines {
       const g = new THREE.BufferGeometry(), n = N * (SIDES + 1), index: number[] = []; g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(n * 2), 2)); g.setAttribute("aThick", new THREE.BufferAttribute(new Float32Array(n), 1)); // prettier-ignore
       for (let i = 0; i < N - 1; i++) for (let j = 0; j < SIDES; j++) { const p = i * (SIDES + 1) + j, q = p + SIDES + 1; index.push(p, q, p + 1, q, q + 1, p + 1); } g.setIndex(index); // prettier-ignore
       const mesh = new THREE.Mesh(g, this.material); mesh.frustumCulled = false; mesh.renderOrder = 1.5; this.group.add(mesh); { const w = new THREE.Mesh(g, this.veil); w.frustumCulled = false; w.renderOrder = 0.98; mesh.add(w); } // prettier-ignore
-      const x = h.at.x - rest[h.point]; this.all.push({ hook: h, age: 0, left: -1, side: Math.abs(x) > 4 ? Math.sign(x) : h.at.x < -0.4 ? -1 : 1, seed: this.all.length * 2.39 + Math.abs(h.at.y), tip: new THREE.Vector3(), into: new THREE.Vector3(), neck: new THREE.Vector3(), thick: 4, mesh }); // prettier-ignore
+      const close: number[] = []; for (let q = 0; q < rest.length; q += 3) if ((rest[q] - rest[h.point]) ** 2 + (rest[q + 1] - rest[h.point + 1]) ** 2 + (rest[q + 2] - rest[h.point + 2]) ** 2 < 420) close.push(q); // prettier-ignore
+      const x = h.at.x - rest[h.point]; this.all.push({ hook: h, age: 0, left: -1, side: Math.abs(x) > 4 ? Math.sign(x) : h.at.x < -0.4 ? -1 : 1, seed: this.all.length * 2.39 + Math.abs(h.at.y), tip: new THREE.Vector3(), into: new THREE.Vector3(), neck: new THREE.Vector3(), thick: 4, close, mesh }); // prettier-ignore
     }
     for (const l of this.laced) l.w = 0;
     her.updateMatrixWorld(); INV.copy(her.matrixWorld).invert(); let k = 0; // prettier-ignore
@@ -45,8 +46,8 @@ export class Vines {
       if (v.hook) { const p = v.hook.point; v.tip.set(shape[p], shape[p + 1], shape[p + 2]); v.into.set(rest[p], rest[p + 1], rest[p + 2] - 3).sub(v.tip).normalize(); // prettier-ignore
         // where the coil is to lie: the middle of what is there, five units in from the tip
         const [tx, ty, tz] = [v.tip.x, v.tip.y, v.tip.z], [ix, iy, iz] = [v.into.x, v.into.y, v.into.z]; let n = 0, x = 0, y = 0, z = 0, r2 = 0; // prettier-ignore
-        for (let q = 0; q < shape.length; q += 3) { const a = shape[q] - tx, b = shape[q + 1] - ty, c = shape[q + 2] - tz, s = a * ix + b * iy + c * iz; if (s < 4 || s > 6.4) continue; const d = a * a + b * b + c * c - s * s; if (d > 170) continue; n++; x += a; y += b; z += c; } // prettier-ignore
-        if (n > 5) { P7.set(tx + x / n, ty + y / n, tz + z / n); for (let q = 0; q < shape.length; q += 3) { const a = shape[q] - tx, b = shape[q + 1] - ty, c = shape[q + 2] - tz, s = a * ix + b * iy + c * iz; if (s < 4 || s > 6.4 || a * a + b * b + c * c - s * s > 170) continue; const e = shape[q] - P7.x, f = shape[q + 1] - P7.y, h = shape[q + 2] - P7.z, w = e * ix + f * iy + h * iz; r2 += e * e + f * f + h * h - w * w; } const to = v.age < 0.03 ? 1 : 1 - Math.exp(-14 * dt); v.neck.lerp(P7, to); v.thick += (Math.sqrt(r2 / n) - v.thick) * to; } // prettier-ignore
+        for (const q of v.close) { const a = shape[q] - tx, b = shape[q + 1] - ty, c = shape[q + 2] - tz, s = a * ix + b * iy + c * iz; if (s < 4 || s > 6.4) continue; const d = a * a + b * b + c * c - s * s; if (d > 170) continue; n++; x += a; y += b; z += c; } // prettier-ignore
+        if (n > 5) { P7.set(tx + x / n, ty + y / n, tz + z / n); for (const q of v.close) { const a = shape[q] - tx, b = shape[q + 1] - ty, c = shape[q + 2] - tz, s = a * ix + b * iy + c * iz; if (s < 4 || s > 6.4 || a * a + b * b + c * c - s * s > 170) continue; const e = shape[q] - P7.x, f = shape[q + 1] - P7.y, h = shape[q + 2] - P7.z, w = e * ix + f * iy + h * iz; r2 += e * e + f * f + h * h - w * w; } const to = v.age < 0.03 ? 1 : 1 - Math.exp(-14 * dt); v.neck.lerp(P7, to); v.thick += (Math.sqrt(r2 / n) - v.thick) * to; } // prettier-ignore
       }
       const grab = smooth((v.age - 0.10) / 0.42) * (v.left < 0 ? 1 : 1 - smooth(v.left / 0.24)), tight = smooth((v.age - 0.46) / 0.22) * (v.left < 0 ? 1 : 1 - smooth(v.left / 0.10)); if (was < 0.5 && v.age >= 0.5 && v.left < 0) this.onTight(); // prettier-ignore
       if (v.hook && k < 6 && tight > 0) { this.laced[k].set(v.neck.x, v.neck.y, v.neck.z, tight); this.out[k++].set(-v.into.x, -v.into.y, -v.into.z, GIRTH); } // prettier-ignore

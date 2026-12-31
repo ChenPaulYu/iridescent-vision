@@ -1,11 +1,11 @@
 /** How finely the scene is drawn. The far things give way before she does, and what was given up comes back when there is time for it again. */
-export interface Level { fine: number; plain: boolean } // prettier-ignore
+export interface Level { fine: number; plain: boolean; /** Only the stoutest roots, but for those next to her: the last resort of a phone. */ bare?: boolean } // prettier-ignore
 
 /** From the best to the least, in pixels of the scene for every point of the page. On a plain screen the best is finer than the screen itself, so that the carving has no steps. */
 export function levels(screen: number, touch: boolean): Level[] {
   const top = Math.min(Math.max(screen, touch ? 1 : 1.5), touch ? 1.5 : 2), full = [top, ...[1.5, 1.25].filter((v) => v < top)]; // prettier-ignore
   const least = full[full.length - 1];
-  return [...full.map((fine) => ({ fine, plain: touch })), ...(touch ? [] : [{ fine: least, plain: true }]), ...[1, 0.8].filter((v) => v < least).map((fine) => ({ fine, plain: true }))]; // prettier-ignore
+  return [...full.map((fine) => ({ fine, plain: touch })), ...(touch ? [] : [{ fine: least, plain: true }]), ...[1, 0.8].filter((v) => v < least).map((fine) => ({ fine, plain: true, ...(touch ? { bare: true } : {}) }))]; // prettier-ignore
 }
 
 export class Quality {

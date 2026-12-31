@@ -178,14 +178,14 @@ export class Show {
       const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined; if (!m || apart.has(o)) return; // prettier-ignore
       if (!seen.has(m)) { seen.add(m); all.push(o); for (const u of Object.values(m.uniforms ?? {})) if (u.value instanceof THREE.Texture && u.value.image && !(u.value as THREE.Texture & { isRenderTargetTexture?: boolean }).isRenderTargetTexture) maps.add(u.value); } // prettier-ignore
     });
-    let n = 0; const times = [3, 40, 80, 100, 117, 123, 126, 128, 132, 138], steps = maps.size + all.length + 3 + this.ages.length + 6 + times.length, frame = (): Promise<void> => { progress(++n / steps); return nextFrame(); }; // prettier-ignore
+    let n = 0; const times = [3, 40, 80, 100, 117, 123, 126, 128, 132, 138], steps = maps.size + all.length + 3 + this.ages.length + 9 + times.length, frame = (): Promise<void> => { progress(++n / steps); return nextFrame(); }; // prettier-ignore
     for (const t of maps) { const i = t.image as HTMLImageElement; if (i.decode) await i.decode().catch(() => {}); this.renderer.initTexture(t); await frame(); } // prettier-ignore
     for (const o of all) { await this.make(new Alone(o)); await frame(); } // prettier-ignore
     for (const m of apart) { await this.make(new Alone(m)); await frame(); } // prettier-ignore
     for (const m of this.ages) { const o = new THREE.Mesh(this.shell.geometry, m); await this.make(o); await frame(); } // prettier-ignore
     await this.air.ready(this.renderer);
     this.post.blind = this.shell.asleep = true;
-    for (let i = 0; i < 6; i++) { this.forest.solo = i; this.draw(3); this.post.settle(); await frame(); } // prettier-ignore
+    for (let i = 0; i < 9; i++) { this.forest.solo = i; this.draw(3); this.post.settle(); await frame(); } // prettier-ignore
     this.forest.solo = -1;
     for (const t of times) { this.draw(t); this.post.settle(); await frame(); } // prettier-ignore
     this.post.blind = this.shell.asleep = false; this.reset(); // prettier-ignore
@@ -257,11 +257,11 @@ export class Show {
     const wet = glass && !stone; if (wet) this.air.paint(this.renderer); this.lake.group.visible = wet; worldUniforms.uNight.value = wet ? 1 : 0;
     if (wet) {
       const L = this.lake, s = this.post.target; L.resize(s.width, s.height); L.water.material.uniforms.uStill.value = smooth((t - CUE.flake) / 1.5) * (1 + 0.42 * smooth((t - BARS[0] + 0.6) / 0.8) * (1 - smooth((t - BARS[3]) / 1.5))); const above = t > BARS[0] && t < UNDER ? this.inTheWater(t) : null; L.set(t, this.instrument.plasma.uniforms.uPixel.value as number, STIRS, BLOWS, this.shell.splashes); L.reflect(this.camera); L.water.visible = false;
-      const dust = this.dust.visible; this.dust.visible = false; this.renderer.setRenderTarget(L.mirror); this.renderer.clear(); this.renderer.render(this.scene, L.eye); this.dust.visible = dust; L.water.visible = true; above?.(); // her glass shows the upright room there, which nobody can tell in moving water
+      const dust = this.dust.visible; this.dust.visible = false; this.renderer.setRenderTarget(L.mirror); this.renderer.clear(); L.pillars(0.45); this.renderer.render(this.scene, L.eye); L.pillars(1); this.dust.visible = dust; L.water.visible = true; above?.(); // her glass shows the upright room there, which nobody can tell in moving water
     }
     if (glass && this.mask.visible) {
       const face = this.face.visible; this.mask.visible = this.face.visible = false; // the head is not to be seen through the glass, only where the glass has gone
-      this.window(t >= CUE.shake || this.shell.left < 1); this.renderer.setRenderTarget(this.behind); this.renderer.clear(); this.renderer.render(this.scene, this.camera); // prettier-ignore
+      this.window(t >= CUE.shake || this.shell.left < 1); this.renderer.setRenderTarget(this.behind); this.renderer.clear(); this.lake.pillars(0.6); this.renderer.render(this.scene, this.camera); this.lake.pillars(1); // prettier-ignore
       this.mask.visible = true; this.face.visible = face;
     }
     this.post.render(this.scene, this.camera);
