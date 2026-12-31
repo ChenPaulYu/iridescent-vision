@@ -39,7 +39,7 @@ export const BLINK_LENGTH = 0.1;
 /** Where the arrangement turns inside an age: the magnet tightens twice; the voice says its last "light"; the groove comes in under the glass, and draws back. */
 export const TURN = { tight: 15.1, tighter: 22.7, melt: 25.4, strain: 52.9, last: 59.7, groove: 83.2, withdraw: 97.0 } as const;
 /** How near the lens stands, as a part of its distance: it only ever goes straight in, and starts afresh where the picture is white, black or changes. */
-export const NEAR: readonly (readonly [number, number])[] = [[11.7, 1], [16.9, 0.87], [22.7, 0.87], [28.5, 0.79], [29.49, 0.79], [29.52, 1], [46, 1], [52.9, 0.94], [58.7, 0.86], [63.8, 0.84], [65.4, 0.84], [65.6, 1], [83.18, 1], [83.75, 0.86], [97, 0.80], [98.39, 0.80], [98.5, 0.88], [111.5, 0.78], [113.45, 0.78], [113.5, 1]];
+export const NEAR: readonly (readonly [number, number])[] = [[11.7, 1], [16.9, 0.87], [22.7, 0.87], [28.5, 0.79], [29.49, 0.79], [29.52, 1], [46, 1], [52.9, 0.94], [58.7, 0.86], [63.8, 0.84], [65.4, 0.84], [65.6, 1], [83.18, 1], [83.75, 0.86], [97, 0.80], [98.39, 0.80], [98.5, 0.88], [111.5, 0.78], [113.5, 0.78], [113.5, 1]];
 
 export const SONG_LENGTH = 128.52;
 

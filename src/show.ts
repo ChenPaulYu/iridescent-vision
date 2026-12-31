@@ -3,7 +3,7 @@
  * caught words) is remembered; everything else follows from `t`, so any second can be opened directly and looks the same on every screen.
  */
 import * as THREE from "three";
-import { BARS, BLOWS, chop, CLIMB, HAIRLINES, head, KNOCKS, pose, PRESS } from "./dance";
+import { BARS, BLOWS, chop, CLIMB, HAIRLINES, head, judder, KNOCKS, pose, PRESS, rage } from "./dance";
 import { Chamber } from "./chamber/chamber";
 import { likeness } from "./chamber/verse";
 import { Forest } from "./forest/forest";
@@ -15,7 +15,7 @@ import { Vines } from "./forest/vines";
 import { Swarm } from "./metal/swarm";
 import { Instrument, motes, Sky } from "./orbit/orbit";
 import { BLINK, BLINK_LENGTH, clamp, CUE, decay, keys, LIGHTS, mix, NEAR, ramp, rapture, smooth, throb, TURN } from "./score";
-import { shotAt } from "./shots";
+import { drawnBack, shotAt } from "./shots";
 import { Seed } from "./opening/seed";
 import { Rubber } from "./physics/rubber";
 import { cut, HANG, Shell } from "./physics/shell";
@@ -256,7 +256,7 @@ export class Show {
     this.mask?.material.uniforms.uScreen.value.set(this.post.target.width, this.post.target.height);
     const wet = glass && !stone; if (wet) this.air.paint(this.renderer); this.lake.group.visible = wet; worldUniforms.uNight.value = wet ? 1 : 0;
     if (wet) {
-      const L = this.lake, s = this.post.target; L.resize(s.width, s.height); L.water.material.uniforms.uStill.value = smooth((t - CUE.flake) / 1.5) * (1 + 0.42 * smooth((t - BARS[0] + 0.6) / 0.8) * (1 - smooth((t - BARS[3]) / 1.5))); const above = t > BARS[0] && t < UNDER ? this.inTheWater(t) : null; L.set(t, this.instrument.plasma.uniforms.uPixel.value as number, STIRS, BLOWS, this.shell.splashes); L.reflect(this.camera); L.water.visible = false;
+      const L = this.lake, s = this.post.target; L.resize(s.width, s.height); L.water.material.uniforms.uStill.value = smooth((t - CUE.flake) / 1.5) * (1 + 0.42 * smooth((t - BARS[0] + 0.6) / 0.8) * (1 - smooth((t - BARS[3]) / 1.5))); const above = t > CUE.flake && t < UNDER ? this.inTheWater(t) : null; L.set(t, this.instrument.plasma.uniforms.uPixel.value as number, STIRS, BLOWS, this.shell.splashes); L.reflect(this.camera); L.water.visible = false;
       const dust = this.dust.visible; this.dust.visible = false; this.renderer.setRenderTarget(L.mirror); this.renderer.clear(); L.pillars(0.45); this.renderer.render(this.scene, L.eye); L.pillars(1); this.dust.visible = dust; L.water.visible = true; above?.(); // her glass shows the upright room there, which nobody can tell in moving water
     }
     if (glass && this.mask.visible) {
@@ -309,10 +309,10 @@ export class Show {
   private wasBefore = 0;
   /** The three ages fight over her image in the water first; from two minutes on the quarrel climbs up to herself. */
   private inTheWater(t: number): () => void {
-    const g = this.quarrel.group, up = 0.45 * smooth((t - CLIMB[0]) / 0.3) + 0.3 * smooth((t - CLIMB[1]) / 0.3) + 0.25 * smooth((t - CLIMB[2]) / 0.3), f = this.face, was = f.visible; // prettier-ignore
-    const one = clamp((t - FALL + 0.5) / 1.1); this.quarrel.show(t, 0.55 * smooth((t - BARS[0]) / 0.25) + 0.45 * smooth((t - BARS[1]) / 0.25), mix(0.12, 0.3, one)); // the nearer they come, the more alike they are
+    const g = this.quarrel.group, wild = smooth(rage(t) / 0.75), up = wild + 0.45 * smooth((t - CLIMB[0] + 0.5) / 1.5) + 0.3 * smooth((t - CLIMB[1] + 0.3) / 1.1) + 0.25 * smooth((t - CLIMB[2] + 0.2) / 0.8), f = this.face, was = f.visible; // prettier-ignore
+    const one = clamp((t - FALL + 0.5) / 1.1); this.quarrel.show(t, Math.max(wild, 0.55 * smooth((t - BARS[0]) / 1.5) + 0.45 * smooth((t - BARS[1] + 0.3) / 1.1)), mix(0.12, 0.3, one)); // the nearer they come, the more alike they are
     f.visible = false; g.visible = true; g.updateMatrixWorld(true); // prettier-ignore
-    return () => { this.quarrel.show(t, mix(up * 0.96, 1, one), mix(0.45, 0.3, one)); g.updateMatrixWorld(true); g.visible = up > 0.001; f.visible = was && !g.visible; }; // prettier-ignore
+    return () => { this.quarrel.show(t, mix(Math.min(1, up) * 0.96, 1, one), mix(0.45 * (1 - wild), 0.3, one)); g.updateMatrixWorld(true); g.visible = up > 0.001; f.visible = was && !g.visible; }; // prettier-ignore
   }
   /** Lights her cuts for a moment when iron comes home. */
   struck = 0;
@@ -333,7 +333,7 @@ export class Show {
   }
   /** Puts the lens in its place. Returns how far it stands from her. */
   private frame(t: number, seed = false): number {
-    const s = shotAt(t), near = smooth((t - BARS[5]) / 3.8), at = new THREE.Vector3(...s.aim).add(V3.set(0, 2 * near, 0)), eye = new THREE.Vector3(...s.from).lerp(CLOSE, near).sub(at).multiplyScalar(seed ? 262 / 112 : 1), far = eye.length(), fov = seed ? 15 : s.fov; // before the song the lens stands far off and looks closely // prettier-ignore
+    const s = drawnBack(t, keys(CUE.flake - 0.05, NEAR)) ?? shotAt(t), near = smooth((t - BARS[5]) / 3.8), at = new THREE.Vector3(...s.aim).add(V3.set(0, 2 * near, 0)), eye = new THREE.Vector3(...s.from).lerp(CLOSE, near).sub(at).multiplyScalar(seed ? 262 / 112 : 1), far = eye.length(), fov = seed ? 15 : s.fov; // before the song the lens stands far off and looks closely // prettier-ignore
     // on a narrow screen the lens steps back until she fits
     if (!seed) eye.multiplyScalar(keys(t, NEAR));
     eye.multiplyScalar(mix(1, 0.42, this.lean) * Math.min(1.5, Math.max(1, 0.92 / this.camera.aspect))).applyAxisAngle(UP, this.orbit);
@@ -445,18 +445,19 @@ export class Show {
     const flow = t * 0.45, broken = t >= CUE.shake, alone = Math.max(0, t - CUE.flake), alarm = ramp(t, 81.6, 1.4) * (1 - ramp(t, TURN.groove, 0.12)), beat = (broken ? 0.55 : t > TURN.groove ? 0.9 : 0.22) * (alone ? 0 : 1) * this.hits(t, 0); // prettier-ignore
     const far = this.frame(t), dark = BLINK.some((b) => t >= b && t < b + BLINK_LENGTH) && t < CUE.flake;
     // alone she stands in one place and looks at us; what shakes is not she
-    const free = smooth((alone - 1.4) / 1.6), h = head(t, 1); this.face.quaternion.copy(h.q); // prettier-ignore
+    const free = smooth((alone - 1.4) / 1.6), h = head(t, 1 - rage(t)); this.face.quaternion.copy(h.q); // prettier-ignore
     this.face.position.set(0.4, -0.5 - free, -7.5 + free * 3.5).applyQuaternion(h.q).add(V3.set(h.x, h.y, h.z));
     this.face.position.y -= fallen(t);
     f.uVein.value = 0.9 * [125.58, 125.95, 126.3, 126.67].reduce((v, at) => (t < at ? v : Math.max(v, Math.exp(-5 * (t - at)) * (0.45 + (at - 125.58) * 0.5))), 0); this.face.visible = t < UNDER; // prettier-ignore
     this.face.scale.setScalar(0.62 + 0.20 * free); // hidden in the mask until it has gone
-    if (t > BARS[0] && t < UNDER) this.quarrelOn(t, dt); else f.uSea.value = -999;
+    if (t > CUE.flake && t < UNDER) this.quarrelOn(t, dt); else f.uSea.value = -999;
     { const e = t - TOUCH - 0.02, c = this.lake.crown; c.visible = e > 0 && e < 0.62; c.material.uniforms.uE.value = e; }
     for (const [at, tell] of [[TOUCH, this.onDip], [GATHER, this.onGather]] as const) if (this.wasBefore < at && t >= at && t - at < 0.3) tell();
     this.lake.water.material.uniforms.uDeep.value = 0.35 * decay(t, TOUCH + 0.05, 1.5) + 0.85 * smooth((t - GATHER + 0.9) / 1.6) * (1 - 0.9 * smooth((t - GATHER - 2) / 3)); // something shines down there
     this.wasBefore = t;
     this.mask.geometry = this.shell.geometry; this.mask.material = this.ages[GLASS]; this.mask.scale.set(1, 1, 1); // prettier-ignore
     { this.shell.to(t); const p = pose(this.shell.burstAt < 0 ? t : this.shell.clock); this.mask.position.set(p.x, p.y, p.z); this.mask.quaternion.copy(p.q); this.mask.visible = p.z < 150 || this.shell.burstAt >= 0; if (this.shell.burstAt >= 0 && t - this.shell.burstAt > 3.7) this.mask.visible = false; if (this.mask.visible) { this.shell.show(); m.uSplit.value = this.shell.sound ? 0 : 1; } } // prettier-ignore
+    if (this.shell.burstAt < 0 && t < CUE.flake) { const j = judder(t); this.mask.position.x += 1.5 * j; this.mask.position.y += 0.5 * j; this.mask.rotation.z += 0.05 * j; this.mask.rotation.y += 0.10 * j; this.face.position.x += 0.9 * j; this.face.rotation.y -= 0.22 * j; } // prettier-ignore
     f.uWhole.value = 1; f.uWarm.value = f.uDusk.value = 0; m.uAlpha.value = f.uAlpha.value = 1; // prettier-ignore
     for (const u of [m, f]) { u.uTime.value = flow; u.uFlash.value = u === m ? alarm * (0.10 + 0.09 * Math.sin(t * 46)) + 0.35 * decay(t, TURN.groove, 0.5) + 0.4 * decay(t, CUE.shake, 0.5) : 0; (u.uKey.value as THREE.Color).setRGB(4.4, 3.9, 5.6); } // prettier-ignore
     m.uMetal.value = keys(t, [[67.5, 0.16], [76, 0.44], [98.4, 0.60], [113.5, 0.7]]) + 0.14 * Math.abs(struck(0.12)); m.uCrack.value = broken ? BLOWS.reduce((v, b) => v + 0.085 * (0.5 + Math.abs(b.force)) * ramp(t, b.at, 0.10), 0) + 0.55 * chop(t) : 1; for (const u of [m, f]) (u.uBass.value as THREE.Vector4).setScalar(beat); // prettier-ignore
@@ -471,10 +472,11 @@ export class Show {
     P.focus = far - 5; P.range = far > 122 ? 90 : far > 90 ? 26 : 13; P.aperture = 0.75 * (1 - smooth((t - TOUCH) / 0.5)); /* the writing must be sharp */ P.bloom = dark ? 0.16 : 0.24; P.knee = 1.7; P.vignette = 0.5;
     const warm = smooth((t - 119) / 4); this.post.tint.setRGB(mix(0.93, 1.07, warm), mix(1.0, 0.99, warm), mix(1.07, 0.93, warm)); // prettier-ignore
     if (this.shell.burstAt >= 0) { // it bursts: a flash, a ring, all light drawn in while the pieces hang; then it lets go
-      const e = t - this.shell.burstAt, hang = smooth((e - 0.08) / 0.25) * (1 - smooth((e - HANG) / 0.18)), at = this.shell.burstAt; // prettier-ignore
+      const e = t - this.shell.burstAt, hang = smooth((e - 0.08) / 0.3) * (1 - smooth((e - HANG + 0.15) / 1.6)) /* the colour comes back slowly */, at = this.shell.burstAt; // prettier-ignore
       P.white = Math.max(P.white, 0.62 * decay(t, at, 0.28)); this.wave(t, at, 0.95, 0.02, 0.9);
-      P.sat = 1 - 0.55 * hang; P.exposure = 1 - 0.30 * hang + 0.5 * decay(t, at + HANG, 0.5); P.vignette = 0.5 + 0.35 * hang; P.bloom += 0.5 * hang + 0.6 * decay(t, at, 0.5); P.streak = 0.22 * decay(t, at, 0.35); // prettier-ignore
+      P.sat = 1 - 0.55 * hang; P.exposure = 1 - 0.30 * hang + 0.14 * smooth((e - HANG) / 0.5) * (1 - smooth((e - HANG - 0.5) / 1.4)); P.vignette = 0.5 + 0.35 * hang; P.bloom += 0.5 * hang + 0.6 * decay(t, at, 0.5); P.streak = 0.22 * decay(t, at, 0.35); // prettier-ignore
     }
+    { const w = rage(t); P.fringe = 0.006 + 0.014 * w; P.streak += 0.07 * w; }
     P.bloom += 0.3 * decay(t, TOUCH, 0.6); if (t > GATHER) P.bloom *= 0.5; worldUniforms.uHaze.value *= 1 - 0.72 * smooth((t - TOUCH - 0.05) / 0.9); /* the light goes into the letters */ // prettier-ignore
     P.black = 1 - (1 - (1 - clamp((t - CUE.black - 2.52) / 0.26)) ** 2); // the dark lasts over the change and then lifts
   }

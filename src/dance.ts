@@ -1,7 +1,7 @@
 /** What her body does: where the blows land on her, and how she is shaken. */
 import * as THREE from "three";
 import type { Frame, Knock } from "./physics/shell";
-import { clamp, CUE } from "./score";
+import { clamp, CUE, keys } from "./score";
 
 /** Bass strikes of the glass age, and how hard: the water feels them. */
 export const PRESS: readonly (readonly [number, number])[] = [[68.1, 0.8], [71.88, 1], [74.0, 0.6], [74.7, 0.6], [75.18, 0.55], [75.67, 1.1], [79.45, 1], [81.53, 0.7], [83.22, 0.8], [84.98, 0.5], [86.53, 0.5], [87.02, 0.8], [89.72, 0.7], [90.8, 0.9], [92.42, 0.5], [94.57, 0.8], [97.27, 0.6]];
@@ -39,11 +39,15 @@ export function shiver(t: number): number {
   if (t < BARS[0] || t > BARS[6] + 0.3) return 0;
   return 0.16 * clamp((t - BARS[0]) / 1.9) + 0.13 * BARS.slice(1, 6).reduce((n, b) => n + clamp((t - b) / 0.12), 0) + 0.25 * NOTES.reduce((v, [at]) => (t < at ? v : Math.exp(-6 * (t - at))), 0) * clamp((t - BARS[0]) / 3.8); // prettier-ignore
 }
+/** The long roar after the glass has gone, the heaviest sound of the song: the three tear at her herself, until they are thrown off into the water. */
+export const rage = (t: number): number => keys(t, [[CUE.flake, 0], [CUE.flake + 0.12, 1], [114.6, 0.92], [115.4, 0.5], [116.5, 0]]);
+/** Before that she trembles inside the glass with every cut of the voice, each time harder: where she is thrown, -1 to 1. */
+export const judder = (t: number): number => CHOP.reduce((s, at, i) => { const e = t - at; return e < 0 || e > 0.6 ? s : s + (i % 2 ? -1 : 1) * (0.35 + 0.11 * i) * Math.exp(-7 * e) * Math.sin(52 * e); }, 0); // prettier-ignore
 /** Where the head is: in the mask, then alone in one place, where it is shaken. `calm` 0 to 1: how little of it she lets happen. */
 export function head(t: number, calm = 0): Frame {
   if (t < CUE.flake) return pose(t);
   // sixteenths of the song: back and forth on the beat, never twice the same way
-  const a = shiver(t) * (1 - 0.92 * calm), p = t * (127 / 60) * 2 * Math.PI, s = (f: number, o: number): number => Math.sin(p * f + o); // prettier-ignore
+  const a = (shiver(t) + 1.15 * rage(t)) * (1 - 0.92 * calm), p = t * (127 / 60) * 2 * Math.PI, s = (f: number, o: number): number => Math.sin(p * f + o); // prettier-ignore
   const swing = s(2, 0), side = Math.sign(swing) * Math.abs(swing) ** 0.45; // she stops for an instant at either side, so that two faces stand in the blur and not one smear
   const yaw = 0.86 * side * (0.72 + 0.28 * s(0.37, 1)) + 0.16 * s(3, 1.3), pitch = 0.20 * s(1.5, 0.6) + 0.13 * s(3.3, 2), roll = 0.17 * s(1.25, 2.2) + 0.10 * s(2.6, 0.4); // prettier-ignore
   const e = clamp((t - CUE.rise) / 5), breath = 0.012 * Math.sin(t * 1.9); // prettier-ignore
