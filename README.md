@@ -77,6 +77,6 @@ The Blender scripts need `pip install bpy numpy` on Python 3.11 and a GPU. `docs
 - **Song and original music video:** *Iridescent Vision*, [Sonia Calico feat. Taj Raiden](https://www.youtube.com/watch?v=ybhHULq5148); visuals of the video by Celso Urroz.
 - **First interactive version (2019):** Sonia Lai, [lojoyu](https://github.com/lojoyu) and [Paul Chen](https://github.com/ChenPaulYu). The mask, the head, the portrait and the sounds come from it ([original repository](https://github.com/Sonia-lai/Iridescent-Vision)).
 - **Remake (2026):** Paul Chen.
-- **Sounds of glass, roots, water, stone, field and breath** (`public/sounds/glass`, `public/sounds/hand`): generated with OpenAI's sound model.
+- **Sounds of glass, roots, water, stone, field and breath** (`public/sounds/glass`, `public/sounds/hand`, `public/sounds/water`): generated with OpenAI's sound model.
 - **The voice in the last room** (`public/sounds/voice`): a synthetic voice made with OpenAI's sound model; no real person speaks.
 - Bark and rock scans from [Poly Haven](https://polyhaven.com) (CC0). Typeface Gelasio (OFL).

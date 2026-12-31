@@ -303,7 +303,7 @@ export class Show {
     // the hand may lie on her or on her image
     const deep = V4.set(F.position.x, 2 * LEVEL - F.position.y, F.position.z).project(this.camera).y, there = this.company && Math.abs(dx) < 0.42 && (Math.abs(H.y - c.y) < 0.4 || Math.abs(H.y - deep) < 0.45); // prettier-ignore
     this.quarrel.set(t, dt, there ? dx * 62 - 1.6 : null); g.position.copy(F.position); g.scale.copy(F.scale); // prettier-ignore
-    const [a, b] = this.quarrel.at, who = a > 1 ? 0 : b < -4 ? 2 : 1; if (who !== this.winner) { this.winner = who; this.onWin(who, there); } // prettier-ignore
+    const [a, b] = this.quarrel.at, who = a > 1 ? 0 : b < -4 ? 2 : 1; if (who !== this.winner) { this.winner = who; if (t > BARS[0]) this.onWin(who, there); } // prettier-ignore
     f.uSeam.value = 0.9 + 1.4 * clamp((t - BARS[3]) / 5.6) ** 2; f.uSea.value = LEVEL;
   }
   private wasBefore = 0;

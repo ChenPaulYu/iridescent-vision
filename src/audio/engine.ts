@@ -6,6 +6,8 @@ const url = (name: string): string => `${import.meta.env.BASE_URL}sounds/${name}
 const dB = (x: number): number => 10 ** (x / 20);
 
 export const engine = createEngine((context, { defineGraph }: any) => {
+  // the song alone goes a third over full scale, and what is over is cut off with a crackle: all of it leaves through one door, lowered by as much
+  const out = new GainNode(context, { gain: 0.72 }); out.connect(context.destination); // prettier-ignore
   const song = new BufferPlayer(context);
   const make = (level: number, release = 0.02, polyphony = 1): Sampler => new Sampler(context, { volume: Math.min(1, level), release, polyphony, steal: "none" });
   const pull = make(dB(-4)), letGo = make(dB(-2)), fly = make(1, 0.02, 3); // prettier-ignore
@@ -14,7 +16,7 @@ export const engine = createEngine((context, { defineGraph }: any) => {
   const hits = Array.from({ length: 10 }, () => make(dB(-8), 0.02, 3));
   const hum = Array.from({ length: 3 }, () => make(dB(-10), 1.5));
   // her glass: pieces that come off, and a shard in the water
-  const finale = make(dB(-2.5)), takes_ = (n: number, level: number): Sampler[] => Array.from({ length: n }, () => make(dB(level), 0.05, 3)), blow = { knock: takes_(4, 0), run: takes_(6, -1) }; // a blow that only cracks her: the hammer, and the crack that tears on from it; and the last one // prettier-ignore
+  const finale = make(1), takes_ = (n: number, level: number): Sampler[] => Array.from({ length: n }, () => make(dB(level), 0.05, 3)), blow = { knock: takes_(4, 0), run: takes_(6, -1) }; // a blow that only cracks her: the hammer, and the crack that tears on from it; and the last one // prettier-ignore
   const glass = { break: Array.from({ length: 6 }, () => make(dB(-5), 0.05, 2)), water: Array.from({ length: 8 }, () => make(dB(-9), 0.05, 2)) }; // prettier-ignore
   // what the hand stirs: roots, water, stone, a sleeper's breath; and two sounds that last as long as it holds on
   const takes = (n: number, level: number, release = 0.05): Sampler[] => Array.from({ length: n }, () => make(dB(level), release, 3));
@@ -24,14 +26,15 @@ export const engine = createEngine((context, { defineGraph }: any) => {
   // the poem of the last room, one reading for every line; the analyser says how loud she is
   const voice = Array.from({ length: 6 }, () => make(1, 0.35)), ear = new AnalyserNode(context, { fftSize: 1024 }); // prettier-ignore
   // what is left of the music when the song is over; it steps back while she speaks
-  const plunge = make(1, 0.2), weight = make(1, 0.2), spray = make(1, 0.2), under = make(dB(-18), 0.2), rise = make(dB(-12), 0.4); for (const s of [plunge, weight, spray, under, rise]) s.output.connect(context.destination); // prettier-ignore
-  const after = make(1, 2.5), room = new BiquadFilterNode(context, { type: "lowpass", frequency: 1200, Q: 0 }), lean = new BiquadFilterNode(context, { type: "lowshelf", frequency: 170, gain: -6 }), voices = new BiquadFilterNode(context, { type: "peaking", frequency: 520, Q: 0.8, gain: 3 }), bed = new GainNode(context, { gain: 0 }); after.output.connect(room).connect(lean).connect(voices).connect(bed).connect(context.destination); // prettier-ignore
-  for (const v of voice) v.output.connect(ear); ear.connect(context.destination); // prettier-ignore
+  const plunge = make(1, 0.2), shards = make(dB(-2), 0.2), under = make(dB(-6), 0.2), rise = make(dB(-12), 0.4); for (const s of [plunge, shards, under, rise]) s.output.connect(out); // prettier-ignore
+  const after = make(1, 2.5), room = new BiquadFilterNode(context, { type: "lowpass", frequency: 1200, Q: 0 }), lean = new BiquadFilterNode(context, { type: "lowshelf", frequency: 170, gain: -6 }), voices = new BiquadFilterNode(context, { type: "peaking", frequency: 520, Q: 0.8, gain: 3 }), bed = new GainNode(context, { gain: 0 }); after.output.connect(room).connect(lean).connect(voices).connect(bed).connect(out); // prettier-ignore
+  for (const v of voice) v.output.connect(ear); ear.connect(out); // prettier-ignore
   // the song goes through her: what stretches her closes and tightens it
-  const skin = new BiquadFilterNode(context, { type: "lowpass", frequency: 22000, Q: 0 }); song.output.connect(skin).connect(context.destination); // prettier-ignore
-  for (const p of [finale, ...Object.values(blow).flat(), pull, letGo, fly, ...hits, ...hum, ...Object.values(glass).flat(), ...Object.values(hand).flat(), charge, field, rustle]) p.output.connect(context.destination);
-  roll.output.connect(lift).connect(context.destination);
-  return { song, pull, letGo, fly, roll, hits, hum, glass, hand, charge, field, rustle, voice, ear, skin, finale, blow, after, room, bed, plunge, weight, spray, under, rise };
+  const skin = new BiquadFilterNode(context, { type: "lowpass", frequency: 22000, Q: 0 }); const duck = new GainNode(context, { gain: 1 }); song.output.connect(skin).connect(duck).connect(out); // prettier-ignore
+  for (const p of [finale, ...Object.values(blow).flat(), pull, letGo, ...hum, ...Object.values(glass).flat(), ...Object.values(hand).flat(), charge, field, rustle]) p.output.connect(out);
+  // iron on her: the first half millisecond of it is many times louder than the rest, and is rounded off instead of cut
+  const tame = new GainNode(context, { gain: 1 / 6 }), round = new WaveShaperNode(context, { curve: Float32Array.from({ length: 4097 }, (_, i) => { const x = (i / 2048 - 1) * 6, a = Math.abs(x); return a < 0.3 ? x : Math.sign(x) * (0.3 + 0.3 * Math.tanh((a - 0.3) / 0.3)); }) }); for (const p of [...hits, fly]) p.output.connect(tame); roll.output.connect(lift).connect(tame); tame.connect(round).connect(out); // prettier-ignore
+  return { song, pull, letGo, fly, roll, hits, hum, glass, hand, charge, field, rustle, voice, ear, skin, duck, out, finale, blow, after, room, bed, plunge, shards, under, rise };
 });
 
 let startedAt: number | null = null;
@@ -51,7 +54,7 @@ export async function loadSound(progress: (done: number, all: number) => void): 
     ...Object.entries(glass).flatMap(([kind, all]) => all.map((s: Sampler, i: number): [string, (b: AudioBuffer) => void] => [`glass/${kind}${i + 1}`, (b) => (s.sound = b)])),
     ...Object.entries(hand).flatMap(([kind, all]) => all.map((s: Sampler, i: number): [string, (b: AudioBuffer) => void] => [`hand/${kind}${i + 1}`, (b) => (s.sound = b)])),
     ["glass/finale", (b) => (engine.finale.sound = b)], ...Object.entries(engine.blow).flatMap(([kind, all]) => all.map((s: Sampler, i: number): [string, (b: AudioBuffer) => void] => [`glass/${kind}${i + 1}`, (b) => (s.sound = b)])),
-    ["after/hum", (b) => (engine.after.sound = b)], ["water/splash", (b) => (engine.plunge.sound = b)], ["water/weight", (b) => (engine.weight.sound = b)], ["water/spray", (b) => (engine.spray.sound = b)], ["water/below", (b) => (engine.under.sound = b)], ["water/gather", (b) => (engine.rise.sound = b)],
+    ["after/hum", (b) => (engine.after.sound = b)], ["water/splash", (b) => (engine.plunge.sound = b)], ["water/shards", (b) => (engine.shards.sound = b)], ["water/below", (b) => (engine.under.sound = b)], ["water/gather", (b) => (engine.rise.sound = b)],
     ["hand/charge", (b) => (charge.sound = b)], ["hand/field", (b) => (field.sound = b)], ["hand/rustle", (b) => (rustle.sound = b)],
   ];
   let done = 0;
@@ -74,6 +77,8 @@ const ECHO = 2.6;
 export function loadVoice(poem: number, lines: number): void {
   for (let i = 0; i < lines; i++) loadAudioBuffer(engine.core.context, url(`voice/${poem + 1}-${i + 1}`)).then((b) => (engine.voice[i].sound = b)).catch((error: unknown) => console.warn(`no voice for line ${i + 1}`, error)); // prettier-ignore
 }
+/** The song makes room for a great blow, and comes back within a second. */
+export function makeRoom(): void { const g = engine.duck.gain, t = engine.core.context.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(0.4, t, 0.004); g.setTargetAtTime(1, t + 0.22, 0.28); } // prettier-ignore
 /** Says a line. If it does not follow the one before in the poem, that one is cut short. */
 export function speak(line: number, follows = false): void { if (!follows) for (const v of engine.voice) v.stopAll(); engine.voice[line]?.trigger(); } // prettier-ignore
 /** The music after the song. `open` 0 to 1: how much of the poem has been freed; `voice` 0 to 1: how loud she speaks. Call it once a frame. */

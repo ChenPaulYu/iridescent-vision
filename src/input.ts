@@ -1,6 +1,6 @@
 /** What the visitor's hand does. The gestures are those of the first release, each where its stuff is: throw the iron, pull the rubber, turn the sky, light the glass, catch the words. */
 import * as THREE from "three";
-import { afterwards, any, engine, once, speak, spoken, voiceLevel } from "./audio/engine";
+import { afterwards, any, engine, makeRoom, once, speak, spoken, voiceLevel } from "./audio/engine";
 import { PORTRAIT_LINK } from "./chamber/chamber";
 import { LEVEL } from "./lake/lake";
 import { clamp, CUE } from "./score";
@@ -132,17 +132,17 @@ export function listen(show: Show, canvas: HTMLCanvasElement): (dt: number) => v
   let hitAt = 0;
   let struckAt = 0; show.swarm.onHit = (k) => { const n = performance.now(); if (k < 0.16 || n - struckAt < 55 + 90 * (1 - k)) return; struckAt = n; const s = hits[Math.floor(Math.random() * hits.length)]; hitAt++; s.trigger({ velocity: 0.35 + 0.65 * k }); }; // prettier-ignore
   show.vines.onTight = () => { any(hand.creak, 0.9, -7); any(hand.knock, 0.45, -9); };
-  show.onDip = () => { engine.weight.trigger(); engine.plunge.trigger(); engine.spray.trigger(); setTimeout(() => engine.under.trigger(), 320); }; // the weight, the splash, the drops: all of it at once // prettier-ignore
+  show.onDip = () => { makeRoom(); engine.plunge.trigger(); setTimeout(() => engine.under.trigger(), 290); };
   show.onGather = () => engine.rise.trigger();
   show.onWin = (who, byHand) => { const v = byHand ? 0.9 : 0.4; if (who === 0) { any(hand.stone, v, -8); any(hand.knock, 0.6 * v, -8); } else if (who === 2) { letGo.stopAll(); letGo.trigger({ velocity: 0.55 * v, pitch: -4 }); } else any(hand.breath, v, 0); }; // prettier-ignore
   show.swarm.onRoll = () => once(roll);
   show.swarm.magnet.onPluck = (load) => { const n = performance.now(); if (n - plucked < 45) return; plucked = n; hits[Math.floor(Math.random() * hits.length)].trigger({ velocity: 0.22, pitch: 5 + Math.min(9, load * 0.2) }); }; // prettier-ignore
   let slammed = 0; show.swarm.magnet.onHome = (k, x, y) => { { const n = performance.now(); if (k > 0.35 && n - slammed > 110) { slammed = n; any(hand.knock, 0.5 + 0.5 * k, -11); } } show.struck = Math.min(1, show.struck + 0.12 * k); show.shove(-x * 0.12 * k, -(y - 3) * 0.04 * k, -5.5 * k); };
-  show.shell.onBurst = () => { any(blow.run, 1, 5); engine.finale.trigger(); };
+  show.shell.onBurst = () => { makeRoom(); engine.finale.trigger(); setTimeout(() => engine.shards.trigger(), 1350); }; // they hang in the air for a second, and then all of them fall into the water
   show.shell.onBreak = (pieces) => { if (pieces) any(glass.break, Math.min(1, 0.45 + pieces * 0.08)); }; // prettier-ignore
   show.chamber.verse.say = speak; show.chamber.verse.length = spoken; // prettier-ignore
   let splashed = 0;
-  show.shell.onSplash = (size) => { const now = performance.now(); if (now - splashed < 70) return; splashed = now; any(glass.water, Math.min(1, 0.35 + size * 0.12)); }; // a shower of shards is heard as a few
+  show.shell.onSplash = (size) => { const now = performance.now(); if (now - splashed < 70 || show.shell.burstAt >= 0) return; splashed = now; any(glass.water, Math.min(1, 0.35 + size * 0.12)); }; // a shower of shards is heard as a few
 
   /** Once a frame. */
   return (dt) => {
