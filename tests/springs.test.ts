@@ -31,7 +31,8 @@ describe("the soft mask", () => {
     const pull = (x: number, y: number, X: number, Y: number): void => { s.grab(new THREE.Vector3(x, y, 12)); s.drag(new THREE.Vector3(X, Y, 30)); for (let i = 0; i < 30; i++) s.step(); s.hang(); }; // prettier-ignore
     pull(6, 0, 34, 4); pull(-6, 0, -34, 4); for (let i = 0; i < 300; i++) s.step(); // prettier-ignore
     expect(s.hooks.length).toBe(2); expect(far(s, mask.cage)).toBeGreaterThan(15); expect(s.now.every(Number.isFinite)).toBe(true); // prettier-ignore
-    expect(s.unhook(new THREE.Vector3(0, 0, 30), 7)).toBe(false); expect(s.unhook(new THREE.Vector3(33, 5, 30), 7)).toBe(true); expect(s.holding).toBe(true); // prettier-ignore
+    expect(s.settled).toBe(true); const b = s.now.slice(); s.step(2); const d = Array.from(b, (x, i) => Math.abs(x - s.now[i])).sort((x, y) => x - y); expect(d[Math.floor(d.length * 0.95)]).toBeLessThan(0.06); // so slow that half the pictures are enough // prettier-ignore
+    expect(s.unhook(new THREE.Vector3(0, 0, 30), 7)).toBe(false); expect(s.unhook(new THREE.Vector3(33, 5, 30), 7)).toBe(true); expect(s.holding).toBe(true); expect(s.settled).toBe(false); // prettier-ignore
     s.release(); expect(s.drop()).toBe(true); expect(s.drop()).toBe(false); for (let i = 0; i < 180; i++) s.step(); expect(far(s, mask.cage)).toBeLessThan(0.6); // prettier-ignore
   });
 });

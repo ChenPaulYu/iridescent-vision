@@ -278,16 +278,22 @@ export class Show {
     const w = this.swarm, r = this.springs; let moved = false; // prettier-ignore
     if (t < CUE.soften) {
       if (t < w.clock - 0.5) w.reset();
-      while (w.clock + 1 / 60 <= t + 1e-6) w.step(t - w.clock > 0.25);
+      const until = performance.now() + this.patience; // iron that is far behind catches up over several pictures, instead of holding up one
+      while (w.clock + 1 / 60 <= t + 1e-6) { w.step(t - w.clock > 0.25); if (performance.now() > until) break; } // prettier-ignore
     }
     { const s = this.shoving, p = this.shoved; s.addScaledVector(p, -260 * dt).multiplyScalar(Math.exp(-32 * dt)); p.addScaledVector(s, dt); this.struck *= Math.exp(-3.2 * dt); } // no swinging: there and back once // prettier-ignore
     if (dt === 0 && !jumped) return moved;
     if (t < CUE.soften || t >= CUE.glass || dt === 0) { if (r.tension > 0 || r.hooks.length) { r.reset(); moved = true; } this.owed = 0; return moved; } // prettier-ignore
+    // on a phone, rubber that only breathes takes turns: she moves in one picture, her skin is laid over her in the next
+    if (this.forest.plain && r.settled) { this.owed += dt; this.turns = !this.turns; if (this.turns) return true; r.step(Math.min(6, this.owed * 60)); this.owed = 0; return false; } // prettier-ignore
     this.owed = Math.min(this.owed + dt, 3 / 60); // a slow machine gets fewer steps, never a jam
     while (this.owed >= 1 / 60) { this.owed -= 1 / 60; moved = r.step() || moved; } // prettier-ignore
     return moved;
   }
   private owed = 0;
+  private turns = false;
+  /** Milliseconds a picture may spend on iron. Without end, any second looks the same however it was reached. */
+  patience = Infinity;
   private pulled = 0;
   private lastStep = 0;
   /** Lets the three ages fight, as the song and the hand will have it. */

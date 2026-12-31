@@ -59,7 +59,7 @@ if (!still) {
   await engine.core.resume();
   if (!from) { swell(); await new Promise((r) => setTimeout(r, 550)); } // prettier-ignore
   await startSong(from, from ? 0.4 : 1.9); engine.charge.stopAll(); // prettier-ignore
-  last = performance.now(); let heavy = false; // prettier-ignore
+  last = performance.now(); show.patience = 7; let heavy = false; // prettier-ignore
   renderer.setAnimationLoop((now) => {
     const dt = Math.min(0.1, (now - last) / 1000);
     const before = last; last = now; // prettier-ignore
